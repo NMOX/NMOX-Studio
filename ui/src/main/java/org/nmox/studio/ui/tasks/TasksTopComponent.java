@@ -39,10 +39,12 @@ import javax.swing.ListSelectionModel;
 import javax.swing.TransferHandler;
 
 import org.nmox.studio.core.spi.ProjectAim;
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.FilePulse;
 import org.nmox.studio.core.util.PlainTables;
 import org.nmox.studio.core.util.Popups;
 import org.nmox.studio.core.util.SelfWriteTracker;
+import org.nmox.studio.rack.service.SpokenRefusal;
 import org.openide.DialogDescriptor;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
@@ -113,6 +115,7 @@ import org.openide.windows.TopComponent;
     "CTL_TasksTopComponent=Task Board",
     "TasksTopComponent_tooltip=Per-project task board (.nmoxtasks.json)",
     "TasksTopComponent_changedOutside={0} changed outside the IDE — reloaded; repeat your change",
+    "TasksTopComponent_boardLeft=The project or its board changed in the meantime — nothing was changed. Do it again.",
     "TasksTopComponent_unreadable={0} could not be read — the board is read-only so nothing overwrites it",
     "TasksTopComponent_conflicted={0} has unresolved merge conflicts — resolve them in git; NMOX Studio won’t write it until then",
     "# {0} - the board file's name; {1} - the name the unreadable bytes were kept under",
@@ -241,7 +244,8 @@ public final class TasksTopComponent extends TopComponent {
     private static final DataFlavor CARD_FLAVOR = new DataFlavor(
             String.class, "NMOX task card id");
 
-    private final SelfWriteTracker tracker = new SelfWriteTracker();
+    /** The version of the file {@link #board} was read from; each reading has its own, and a save keeps the one it began with. */
+    private volatile SelfWriteTracker tracker = new SelfWriteTracker();
     private final JPanel columnsPanel = new JPanel();
     private final JLabel boardLabel = new JLabel(" ");
     /** The v2.4.0 dashboard face; lives beside the strip in a CardLayout. */
@@ -272,6 +276,10 @@ public final class TasksTopComponent extends TopComponent {
     private boolean built;
     /** Newest-wins guard for async loads (the v1.100.0 idiom). */
     private volatile int loadSeq;
+    /** EDT-confined: how many changes the board has accepted; a load that began before one is read again. */
+    private int edits;
+    /** Who says which project is open; a test puts one of its own here. */
+    java.util.function.Supplier<ProjectAim> aims = ProjectAim::find;
     private ProjectAim.Listener aimListener;
     /** The live external-edit pulse over the bound .nmoxtasks.json
      *  (v2.7.0); re-aimed with the project, stopped with the tab. */
@@ -305,7 +313,7 @@ public final class TasksTopComponent extends TopComponent {
         if (!built) {
             built = true;
             buildUi();
-            ProjectAim aim = ProjectAim.find();
+            ProjectAim aim = aims.get();
             if (aim != null) {
                 aimListener = () -> java.awt.EventQueue.invokeLater(this::reload);
                 aim.addListener(aimListener);
@@ -351,31 +359,54 @@ public final class TasksTopComponent extends TopComponent {
 
     /** Re-reads the aimed project's board off the EDT, newest wins. */
     private void reload() {
-        ProjectAim aim = ProjectAim.find();
+        ProjectAim aim = aims.get();
         File dir = aim == null ? null : aim.projectDir();
         if (dir == null) {
             return;
         }
+        if (refused && dir.equals(boundDir)) {
+            // the board on screen holds a change that is not in the file:
+            // reading the file took it away without a word (3.24.13). It is
+            // tried again, and what happens then is said
+            restartFilePulse();
+            write(dir);
+            return;
+        }
         int seq = ++loadSeq;
+        int before = edits;
         IO_RP.post(() -> {
             // before the read: a pull that lands during it stays somebody else's
             SelfWriteTracker.Stamp seen = SelfWriteTracker.Stamp.of(TasksIO.fileFor(dir));
             TasksIO.LoadOutcome outcome = TasksIO.load(dir);
-            // A file we never read is never ours. Stamping it here was the
-            // whole of the loss: an unreadable .nmoxtasks.json came back as
-            // the starter board, this line said the starter WAS the file,
-            // and mutate()'s foreign-edit guard then waved the first card
-            // edit through onto a board nobody had seen. The stamp belongs
-            // to a read that happened.
-            if (!outcome.readOnly()) {
-                tracker.noteSync(seen);
-            }
             java.awt.EventQueue.invokeLater(() -> {
                 if (seq != loadSeq) {
                     return; // a newer aim/reload superseded this read
                 }
-                board = outcome.board();
+                if (dir.equals(boundDir) && refused) {
+                    restartFilePulse();
+                    return; // the save of a change made meanwhile was refused: it stays on screen
+                }
+                if (dir.equals(boundDir) && edits != before) {
+                    reload(); // a change was made while the file was read, and its save is on the lane
+                    return;
+                }
+                // A file we never read is never ours. Stamping it was the
+                // whole of the loss: an unreadable .nmoxtasks.json came back
+                // as the starter board, the stamp said the starter WAS the
+                // file, and mutate()'s foreign-edit guard then waved the first
+                // card edit through onto a board nobody had seen. The stamp
+                // belongs to a read that happened, and to the board on screen:
+                // noted on the lane, it let a change made just then write the
+                // board before the pull over the pulled one (3.24.13).
+                tracker = new SelfWriteTracker();
+                if (!outcome.readOnly()) {
+                    tracker.noteSync(seen);
+                }
+                if (!saysTheSame(dir, outcome)) {
+                    board = outcome.board();
+                }
                 boundDir = dir;
+                refused = false;
                 readOnly = outcome.readOnly();
                 readOnlyReason = readOnlyReason(outcome);
                 rebuild();
@@ -394,6 +425,23 @@ public final class TasksTopComponent extends TopComponent {
                 restartFilePulse();
             });
         });
+    }
+
+    /** True when a file read again says what the board on screen says: a dialog open over it may go on. */
+    private boolean saysTheSame(File dir, TasksIO.LoadOutcome outcome) {
+        return dir.equals(boundDir) && !readOnly && !outcome.readOnly()
+                && board.toJson().equals(outcome.board().toJson());
+    }
+
+    /**
+     * True when the board on screen is not the one {@code asked} was taken
+     * over, said where a new project's own sentence does not hide it
+     * (3.24.13). Every gesture that waited for a dialog or a menu asks this
+     * before it changes anything: until then a card, a column or a sprint
+     * was changed on whichever board was loaded by the time of the answer.
+     */
+    private boolean left(AskedIn<TaskBoard> asked) {
+        return asked.left(board, () -> SpokenRefusal.say(Bundle.TasksTopComponent_boardLeft()));
     }
 
     /**
@@ -428,29 +476,51 @@ public final class TasksTopComponent extends TopComponent {
         if (!mutation.getAsBoolean()) {
             return false;
         }
+        edits++;
         rebuild();
-        TaskBoard snapshot = board;
+        write(dir);
+        return true;
+    }
+
+    /** The last save of the board on screen was refused by the disk, so the file does not hold it. EDT. */
+    private boolean refused;
+
+    /** Writes the board on screen on the lane, never over somebody else's; what is refused is said. EDT. */
+    private void write(File dir) {
+        // the words of this moment: the board itself goes on changing here while the lane writes
+        String text = board.toJson();
+        SelfWriteTracker ours = tracker;
         IO_RP.post(() -> {
-            if (TasksIO.foreignEdit(dir, tracker)) {
+            if (TasksIO.foreignEdit(dir, ours)) {
                 java.awt.EventQueue.invokeLater(() -> {
-                    status(Bundle.TasksTopComponent_changedOutside(TasksIO.FILENAME));
+                    outcome(ours, false);
+                    SpokenRefusal.say(Bundle.TasksTopComponent_changedOutside(TasksIO.FILENAME));
                     reload();
                 });
                 return;
             }
             try {
-                TasksIO.save(dir, snapshot, tracker);
+                TasksIO.save(dir, text, ours);
+                java.awt.EventQueue.invokeLater(() -> outcome(ours, false));
             } catch (IOException ex) {
                 LOG.log(Level.WARNING, "Could not save " + TasksIO.FILENAME, ex);
                 // refusals speak: a full disk or a revoked permission used to
                 // leave the board on screen looking saved, with the only
                 // trace in a log file (3.4, the fault survey)
                 String why = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-                java.awt.EventQueue.invokeLater(() ->
-                        status(Bundle.TasksTopComponent_saveFailed(TasksIO.FILENAME, why)));
+                java.awt.EventQueue.invokeLater(() -> {
+                    outcome(ours, true);
+                    SpokenRefusal.say(Bundle.TasksTopComponent_saveFailed(TasksIO.FILENAME, why));
+                });
             }
         });
-        return true;
+    }
+
+    /** Notes how a save ended, unless the board it was of has left the screen. EDT. */
+    private void outcome(SelfWriteTracker of, boolean wasRefused) {
+        if (of == tracker) {
+            refused = wasRefused;
+        }
     }
 
     /**
@@ -490,7 +560,7 @@ public final class TasksTopComponent extends TopComponent {
         JButton addCard = new JButton(Bundle.TasksTopComponent_newCard());
         addCard.getAccessibleContext().setAccessibleName(Bundle.TasksTopComponent_newCardA11y());
         addCard.setToolTipText(Bundle.TasksTopComponent_newCardTip());
-        addCard.addActionListener(e -> newCardDialog(0));
+        addCard.addActionListener(e -> newCardDialog(board.column(0)));
         JButton addColumn = new JButton(Bundle.TasksTopComponent_newColumn());
         addColumn.getAccessibleContext().setAccessibleName(Bundle.TasksTopComponent_newColumnA11y());
         addColumn.setToolTipText(Bundle.TasksTopComponent_newColumnTip());
@@ -596,7 +666,7 @@ public final class TasksTopComponent extends TopComponent {
                         col.cards().size() == 1 ? Bundle.TasksTopComponent_card()
                                 : Bundle.TasksTopComponent_cards(),
                         col.overLimit() ? Bundle.TasksTopComponent_overLimitSuffix() : ""));
-        header.setComponentPopupMenu(columnMenu(index));
+        header.setComponentPopupMenu(columnMenu(col));
         // the column's own menu (Rename, Move, WIP limit, Delete) lived on a
         // label no key could reach (3.4): the header takes focus by Tab, shows
         // it, and Shift+F10 / the menu key open the same menu. What makes a
@@ -730,7 +800,7 @@ public final class TasksTopComponent extends TopComponent {
             }
         });
         InputBind.bind(list, KeyStroke.getKeyStroke(KeyEvent.VK_N, 0),
-                () -> newCardDialog(columnIndex));
+                () -> newCardDialog(board.column(columnIndex)));
         int menuMask = org.nmox.studio.core.util.KeyboardAccess.menuShortcutMask();
         InputBind.bind(list, KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, menuMask),
                 () -> moveSelected(list, columnIndex, -1, 0));
@@ -741,30 +811,32 @@ public final class TasksTopComponent extends TopComponent {
         InputBind.bind(list, KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, menuMask),
                 () -> moveSelected(list, columnIndex, 0, +1));
 
-        // context menu — clicked card wins (v1.270.0)
+        // context menu — clicked card wins (v1.270.0). It stays up while a
+        // project change or a pull draws the strip anew, so each row asks first
+        AskedIn<TaskBoard> drawn = AskedIn.reading(board);
         JPopupMenu menu = new JPopupMenu();
         JMenuItem edit = new JMenuItem(Bundle.TasksTopComponent_edit());
         edit.addActionListener(e -> {
-            if (list.getSelectedValue() != null) {
+            if (list.getSelectedValue() != null && !left(drawn)) {
                 editCardDialog(list.getSelectedValue());
             }
         });
         JMenuItem delete = new JMenuItem(Bundle.TasksTopComponent_delete());
         delete.addActionListener(e -> {
-            if (list.getSelectedValue() != null) {
+            if (list.getSelectedValue() != null && !left(drawn)) {
                 confirmRemoveCard(list.getSelectedValue());
             }
         });
         JMenuItem label = new JMenuItem(Bundle.TasksTopComponent_setLabel());
         label.addActionListener(e -> {
-            if (list.getSelectedValue() != null) {
+            if (list.getSelectedValue() != null && !left(drawn)) {
                 setLabelDialog(list.getSelectedValue());
             }
         });
         JMenuItem clockIn = new JMenuItem(Bundle.TasksTopComponent_clockIn());
         clockIn.addActionListener(e -> {
             TaskBoard.Card sel = list.getSelectedValue();
-            if (sel == null) {
+            if (sel == null || left(drawn)) {
                 return;
             }
             // ONE clock runs board-wide, so clocking in here clocks out
@@ -780,7 +852,7 @@ public final class TasksTopComponent extends TopComponent {
         JMenuItem clockOut = new JMenuItem(Bundle.TasksTopComponent_clockOut());
         clockOut.addActionListener(e -> {
             TaskBoard.Card sel = list.getSelectedValue();
-            if (sel == null) {
+            if (sel == null || left(drawn)) {
                 return;
             }
             long now = System.currentTimeMillis();
@@ -798,13 +870,13 @@ public final class TasksTopComponent extends TopComponent {
         });
         JMenuItem block = new JMenuItem(Bundle.TasksTopComponent_markBlocked());
         block.addActionListener(e -> {
-            if (list.getSelectedValue() != null) {
+            if (list.getSelectedValue() != null && !left(drawn)) {
                 blockDialog(list.getSelectedValue());
             }
         });
         JMenuItem unblock = new JMenuItem(Bundle.TasksTopComponent_unblock());
         unblock.addActionListener(e -> {
-            if (list.getSelectedValue() != null) {
+            if (list.getSelectedValue() != null && !left(drawn)) {
                 mutate(() -> board.unblock(list.getSelectedValue().id()));
             }
         });
@@ -949,7 +1021,8 @@ public final class TasksTopComponent extends TopComponent {
 
     // ---- dialogs ---------------------------------------------------------
 
-    private void newCardDialog(int preferredColumn) {
+    private void newCardDialog(TaskBoard.Column column) {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         JPanel form = new JPanel(new BorderLayout(0, 6));
         JTextField title = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField(28));
         title.getAccessibleContext().setAccessibleName(Bundle.TasksTopComponent_cardTitleA11y());
@@ -959,17 +1032,18 @@ public final class TasksTopComponent extends TopComponent {
         form.add(new JScrollPane(notes), BorderLayout.CENTER);
         form.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         DialogDescriptor d = new DialogDescriptor(form, Bundle.TasksTopComponent_newCardTitle());
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION) {
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked)) {
             if (title.getText().strip().isEmpty()) {
                 status(Bundle.TasksTopComponent_cardNeedsTitleNothingAdded());
                 return;
             }
-            mutate(() -> board.addCard(preferredColumn, title.getText(),
+            mutate(() -> board.addCard(board.indexOf(column), title.getText(),
                     notes.getText()) != null);
         }
     }
 
     private void editCardDialog(TaskBoard.Card card) {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         JPanel form = new JPanel(new BorderLayout(0, 6));
         JTextField title = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField(card.title(), 28));
         title.getAccessibleContext().setAccessibleName(Bundle.TasksTopComponent_cardTitleA11y());
@@ -979,7 +1053,7 @@ public final class TasksTopComponent extends TopComponent {
         form.add(new JScrollPane(notes), BorderLayout.CENTER);
         form.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         DialogDescriptor d = new DialogDescriptor(form, Bundle.TasksTopComponent_editCardTitle());
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked)
                 && !mutate(() -> board.editCard(card.id(), title.getText(),
                         notes.getText()))) {
             status(Bundle.TasksTopComponent_cardNeedsTitleUnchanged());
@@ -987,6 +1061,7 @@ public final class TasksTopComponent extends TopComponent {
     }
 
     private void confirmRemoveCard(TaskBoard.Card card) {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         // full ctor with NO as the initial value — a reflexive Enter must
         // not delete (v1.98.0)
         NotifyDescriptor d = new NotifyDescriptor(
@@ -994,15 +1069,16 @@ public final class TasksTopComponent extends TopComponent {
                         Bundle.TasksTopComponent_messageA11y()), Bundle.TasksTopComponent_deleteCardTitle(),
                 NotifyDescriptor.YES_NO_OPTION, NotifyDescriptor.QUESTION_MESSAGE,
                 null, NotifyDescriptor.NO_OPTION);
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.YES_OPTION) {
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.YES_OPTION && !left(asked)) {
             mutate(() -> board.removeCard(card.id()));
         }
     }
 
     private void newColumnDialog() {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         NotifyDescriptor.InputLine in =
                 new NotifyDescriptor.InputLine(Bundle.TasksTopComponent_nameLabel(), Bundle.TasksTopComponent_newColumnTitle());
-        if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
+        if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION && !left(asked)
                 && !mutate(() -> board.addColumn(in.getInputText(), 0))) {
             status(Bundle.TasksTopComponent_columnNeedsNameNothingAdded());
         }
@@ -1074,6 +1150,7 @@ public final class TasksTopComponent extends TopComponent {
         if (dir == null) {
             return;
         }
+        TaskBoard asked = board; // git answers up to five seconds later, for this board's project
         IO_RP.post(() -> {
             List<StandupReport.Commit> commits = new ArrayList<>();
             try {
@@ -1109,7 +1186,7 @@ public final class TasksTopComponent extends TopComponent {
                 // doesn't appear — the report stays honest without it
             }
             java.awt.EventQueue.invokeLater(() -> {
-                String md = StandupReport.build(board, commits,
+                String md = StandupReport.build(asked, commits,
                         System.currentTimeMillis(),
                         java.time.ZoneId.systemDefault());
                 JTextArea text = org.nmox.studio.core.util.TextDirection.followsReader(new JTextArea(md, 18, 52));
@@ -1162,6 +1239,7 @@ public final class TasksTopComponent extends TopComponent {
     /** Non-null prefills override the defaults — the roll-over's seam. */
     private void editSprint(String prefillName, java.time.LocalDate prefillStart,
             java.time.LocalDate prefillEnd) {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         javax.swing.JTextField name = org.nmox.studio.core.util.TextDirection.followsReader(new javax.swing.JTextField(prefillName != null
                 ? prefillName
                 : board.hasSprint() ? board.sprintName() : "", 18));
@@ -1197,7 +1275,7 @@ public final class TasksTopComponent extends TopComponent {
             panel.add(new javax.swing.JLabel(""));
         }
         DialogDescriptor d = new DialogDescriptor(panel, Bundle.TasksTopComponent_sprintTitle());
-        if (DialogDisplayer.getDefault().notify(d) != DialogDescriptor.OK_OPTION) {
+        if (DialogDisplayer.getDefault().notify(d) != DialogDescriptor.OK_OPTION || left(asked)) {
             return;
         }
         java.time.LocalDate s0;
@@ -1255,6 +1333,7 @@ public final class TasksTopComponent extends TopComponent {
     }
 
     private void closeSprint() {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         // closing archives and clears — irreversible bookkeeping, so the
         // reflexive Enter lands on No (the v1.98.0 safe default)
         NotifyDescriptor confirm = new NotifyDescriptor(
@@ -1265,7 +1344,7 @@ public final class TasksTopComponent extends TopComponent {
                 NotifyDescriptor.QUESTION_MESSAGE,
                 new Object[]{NotifyDescriptor.YES_OPTION, NotifyDescriptor.NO_OPTION},
                 NotifyDescriptor.NO_OPTION);
-        if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.YES_OPTION) {
+        if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.YES_OPTION || left(asked)) {
             return;
         }
         TaskBoard.ClosedSprint[] out = new TaskBoard.ClosedSprint[1];
@@ -1291,7 +1370,7 @@ public final class TasksTopComponent extends TopComponent {
                     Bundle.TasksTopComponent_nextSprintQuestion(),
                     Bundle.TasksTopComponent_nextSprintTitle(), NotifyDescriptor.YES_NO_OPTION,
                     NotifyDescriptor.QUESTION_MESSAGE, null, NotifyDescriptor.YES_OPTION);
-            if (DialogDisplayer.getDefault().notify(roll) == NotifyDescriptor.YES_OPTION) {
+            if (DialogDisplayer.getDefault().notify(roll) == NotifyDescriptor.YES_OPTION && !left(asked)) {
                 editSprint(SprintRoll.nextName(out[0].name()), next[0], next[1]);
             }
         }
@@ -1299,6 +1378,7 @@ public final class TasksTopComponent extends TopComponent {
 
     /** Board-level retro notes (v2.5.0) — the overview's Edit Retro…. */
     private void editRetroDialog() {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         JTextArea text = org.nmox.studio.core.util.TextDirection.followsReader(new JTextArea(board.retro(), 10, 44));
         text.setLineWrap(true);
         text.setWrapStyleWord(true);
@@ -1307,21 +1387,23 @@ public final class TasksTopComponent extends TopComponent {
         scroll.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         DialogDescriptor d = new DialogDescriptor(scroll,
                 Bundle.TasksTopComponent_retroTitle());
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION) {
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked)) {
             mutate(() -> { board.setRetro(text.getText()); return true; });
         }
     }
 
     private void setLabelDialog(TaskBoard.Card card) {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(
                 Bundle.TasksTopComponent_labelPrompt(), Bundle.TasksTopComponent_setLabelTitle());
         in.setInputText(card.label());
-        if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION) {
+        if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION && !left(asked)) {
             mutate(() -> board.setLabel(card.id(), in.getInputText()));
         }
     }
 
     private void blockDialog(TaskBoard.Card card) {
+        AskedIn<TaskBoard> asked = AskedIn.reading(board);
         JPanel form = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
         JTextField owner = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField(card.blockOwner(), 28));
         owner.getAccessibleContext().setAccessibleName(Bundle.TasksTopComponent_blockerOwnerA11y());
@@ -1333,7 +1415,7 @@ public final class TasksTopComponent extends TopComponent {
         form.add(action);
         form.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         DialogDescriptor d = new DialogDescriptor(form, Bundle.TasksTopComponent_markBlockedTitle());
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION) {
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked)) {
             if (action.getText().strip().isEmpty()) {
                 org.openide.awt.StatusDisplayer.getDefault().setStatusText(
                         Bundle.TasksTopComponent_blockerNeedsAction());
@@ -1344,51 +1426,68 @@ public final class TasksTopComponent extends TopComponent {
         }
     }
 
-    private JPopupMenu columnMenu(int index) {
+    /** The menu of one column: the column itself, not its place, which a pull or a move gives to another one. */
+    private JPopupMenu columnMenu(TaskBoard.Column col) {
+        AskedIn<TaskBoard> drawn = AskedIn.reading(board);
         JPopupMenu menu = new JPopupMenu();
         JMenuItem rename = new JMenuItem(Bundle.TasksTopComponent_rename());
         rename.addActionListener(e -> {
+            if (left(drawn)) {
+                return;
+            }
             NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(
                     Bundle.TasksTopComponent_nameLabel(), Bundle.TasksTopComponent_renameColumnTitle());
-            in.setInputText(board.column(index).name());
-            if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
-                    && !mutate(() -> board.renameColumn(index, in.getInputText()))) {
+            in.setInputText(col.name());
+            if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION && !left(drawn)
+                    && !mutate(() -> board.renameColumn(board.indexOf(col), in.getInputText()))) {
                 status(Bundle.TasksTopComponent_columnNeedsNameKept(
-                        board.column(index).name()));
+                        col.name()));
             }
         });
         JMenuItem wip = new JMenuItem(Bundle.TasksTopComponent_setWipLimit());
         wip.addActionListener(e -> {
+            if (left(drawn)) {
+                return;
+            }
             NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(
                     Bundle.TasksTopComponent_wipLimitPrompt(), Bundle.TasksTopComponent_wipLimitTitle());
-            in.setInputText(String.valueOf(board.column(index).wipLimit()));
-            if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION) {
+            in.setInputText(String.valueOf(col.wipLimit()));
+            if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION && !left(drawn)) {
                 try {
                     int limit = Integer.parseInt(in.getInputText().strip());
-                    mutate(() -> board.setWipLimit(index, limit));
+                    mutate(() -> board.setWipLimit(board.indexOf(col), limit));
                 } catch (NumberFormatException ignore) {
                     // not a number: keep the limit, and say so — a swallowed
                     // gesture reads as a broken dialog
                     status(Bundle.TasksTopComponent_wipLimitNotNumber(
-                            String.valueOf(board.column(index).wipLimit())));
+                            String.valueOf(col.wipLimit())));
                 }
             }
         });
         JMenuItem left = new JMenuItem(Bundle.TasksTopComponent_moveLeft());
         left.addActionListener(e -> {
-            if (!mutate(() -> board.moveColumn(index, index - 1))) {
+            if (left(drawn)) {
+                return;
+            }
+            if (!mutate(() -> board.moveColumn(board.indexOf(col), board.indexOf(col) - 1))) {
                 status(Bundle.TasksTopComponent_alreadyFirst());
             }
         });
         JMenuItem right = new JMenuItem(Bundle.TasksTopComponent_moveRight());
         right.addActionListener(e -> {
-            if (!mutate(() -> board.moveColumn(index, index + 1))) {
+            if (left(drawn)) {
+                return;
+            }
+            if (!mutate(() -> board.moveColumn(board.indexOf(col), board.indexOf(col) + 1))) {
                 status(Bundle.TasksTopComponent_alreadyLast());
             }
         });
         JMenuItem remove = new JMenuItem(Bundle.TasksTopComponent_deleteColumn());
         remove.addActionListener(e -> {
-            int n = board.column(index).cards().size();
+            if (left(drawn)) {
+                return;
+            }
+            int n = col.cards().size();
             NotifyDescriptor d = new NotifyDescriptor(
                     org.nmox.studio.core.util.PlainDialogs.plain(n == 0
                             ? Bundle.TasksTopComponent_deleteEmptyColumnQuestion()
@@ -1398,7 +1497,7 @@ public final class TasksTopComponent extends TopComponent {
                     Bundle.TasksTopComponent_deleteColumnTitle(), NotifyDescriptor.YES_NO_OPTION,
                     NotifyDescriptor.QUESTION_MESSAGE, null,
                     NotifyDescriptor.NO_OPTION);
-            if (DialogDisplayer.getDefault().notify(d) != NotifyDescriptor.YES_OPTION) {
+            if (DialogDisplayer.getDefault().notify(d) != NotifyDescriptor.YES_OPTION || left(drawn)) {
                 return;
             }
             // the refusal is checked BEFORE the mutation so the message is
@@ -1411,7 +1510,7 @@ public final class TasksTopComponent extends TopComponent {
                         Bundle.TasksTopComponent_boardKeepsOneColumn());
                 return;
             }
-            mutate(() -> board.removeColumn(index));
+            mutate(() -> board.removeColumn(board.indexOf(col)));
         });
         menu.add(rename);
         menu.add(wip);

@@ -1,5 +1,6 @@
 package org.nmox.studio.infra;
 
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.PlainText;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -280,6 +281,11 @@ public final class InfraDesignerTopComponent extends TopComponent {
                 org.openide.awt.StatusDisplayer.getDefault()
                         .setStatusText(Bundle.InfraDesigner_wireRefused(why));
             }
+
+            @Override
+            public void designLeft() {
+                org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.InfraDesigner_askedElsewhere());
+            }
         });
 
         add(new InfraPalette(graph, canvas::refusedWhileLocked), BorderLayout.LINE_START);
@@ -507,11 +513,8 @@ public final class InfraDesignerTopComponent extends TopComponent {
      * it; what was agreed to was the design that was shown.
      */
     boolean reloadedSince(int asked) {
-        if (asked == loadSeq) {
-            return false;
-        }
-        org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.InfraDesigner_askedElsewhere());
-        return true;
+        return AskedIn.readingNumber(asked).left(loadSeq,
+                () -> org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.InfraDesigner_askedElsewhere()));
     }
 
     /** The project the design on the canvas is saved in; not the aim, which can already be another's. */
@@ -621,7 +624,8 @@ public final class InfraDesignerTopComponent extends TopComponent {
             pendingReaim = true;
             return;
         }
-        if (saveDebounce.isRunning()) {
+        if (saveDebounce.isRunning() || designSync.heldBack()) {
+            designSync.letGo();
             saveDebounce.stop();
             save(); // boundDesignFile still points at the old project's file
         }
@@ -646,6 +650,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
         org.nmox.studio.infra.model.DesignSync.Stamp seen =
                 org.nmox.studio.infra.model.DesignSync.Stamp.of(designFile());
         loadSeq++;
+        designSync.letGo();
         loading = true;
         try {
             File file = designFile();
@@ -965,6 +970,7 @@ public final class InfraDesignerTopComponent extends TopComponent {
             // — a merge conflict resolved in git, a newer file replaced, a
             // permission fixed — so follow it rather than ask to keep them
             saveDebounce.stop();
+            designSync.letGo();
         }
         switch (designSync.check(onDisk, saveDebounce.isRunning())) {
             case RELOAD -> {
@@ -1159,7 +1165,8 @@ public final class InfraDesignerTopComponent extends TopComponent {
         // guard so a reopen re-publishes even the same aim)
         aimFollower.closed();
         externalCheck.stop();
-        if (saveDebounce.isRunning()) {
+        if (saveDebounce.isRunning() || designSync.heldBack()) {
+            designSync.letGo();
             saveDebounce.stop();
             save();
         }

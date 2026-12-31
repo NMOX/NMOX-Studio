@@ -533,8 +533,9 @@ public final class DockerPanelTopComponent extends TopComponent {
         actions.add(btn(Bundle.DockerPanelTopComponent_stop(), () -> eachSelectedContainer(c -> verbThenRefresh(client.lifecycle("stop", c.id()), Bundle.DockerPanelTopComponent_verbStop(c.name())))));
         actions.add(btn(Bundle.DockerPanelTopComponent_restart(), () -> eachSelectedContainer(c -> verbThenRefresh(client.lifecycle("restart", c.id()), Bundle.DockerPanelTopComponent_verbRestart(c.name())))));
         actions.add(btn(Bundle.DockerPanelTopComponent_remove(), () -> {
+            List<ContainerInfo> chosen = chosen(containersTable, containers);
             if (confirm(Bundle.DockerPanelTopComponent_confirmRemoveContainers())) {
-                eachSelectedContainer(c -> verbThenRefresh(client.lifecycle("rm", c.id()), Bundle.DockerPanelTopComponent_verbRemove(c.name())));
+                chosen.forEach(c -> verbThenRefresh(client.lifecycle("rm", c.id()), Bundle.DockerPanelTopComponent_verbRemove(c.name())));
             }
         }));
         actions.add(btn(Bundle.DockerPanelTopComponent_logs(), () -> eachSelectedContainer(this::showLogs)));
@@ -545,12 +546,23 @@ public final class DockerPanelTopComponent extends TopComponent {
         return p;
     }
 
-    private void eachSelectedContainer(Consumer<ContainerInfo> action) {
-        for (int row : containersTable.getSelectedRows()) {
-            if (row >= 0 && row < containers.size()) {
-                action.accept(containers.get(row));
+    /**
+     * What is selected now. Taken before a question: the refresh that comes
+     * every fifteen seconds empties the table, and the selection with it, so
+     * a Yes removed nothing and said nothing (3.24.13).
+     */
+    private static <T> List<T> chosen(JTable table, List<T> rows) {
+        List<T> out = new java.util.ArrayList<>();
+        for (int row : table.getSelectedRows()) {
+            if (row >= 0 && row < rows.size()) {
+                out.add(rows.get(row));
             }
         }
+        return out;
+    }
+
+    private void eachSelectedContainer(Consumer<ContainerInfo> action) {
+        chosen(containersTable, containers).forEach(action);
     }
 
     private void showLogs(ContainerInfo c) {
@@ -639,8 +651,9 @@ public final class DockerPanelTopComponent extends TopComponent {
         actions.add(btn(Bundle.DockerPanelTopComponent_layers(), () -> eachSelectedImage(img ->
                 client.history(img.ref()).thenAccept(h -> textDialog(Bundle.DockerPanelTopComponent_layersTitle(img.ref()), h)))));
         actions.add(btn(Bundle.DockerPanelTopComponent_remove(), () -> {
+            List<ImageInfo> chosen = chosen(imagesTable, images);
             if (confirm(Bundle.DockerPanelTopComponent_confirmRemoveImages())) {
-                eachSelectedImage(img -> verbThenRefresh(client.removeImage(img.ref(), true), Bundle.DockerPanelTopComponent_verbRmi(img.ref())));
+                chosen.forEach(img -> verbThenRefresh(client.removeImage(img.ref(), true), Bundle.DockerPanelTopComponent_verbRmi(img.ref())));
             }
         }));
         actions.add(btn(Bundle.DockerPanelTopComponent_removeAllDangling(), () ->
@@ -650,11 +663,7 @@ public final class DockerPanelTopComponent extends TopComponent {
     }
 
     private void eachSelectedImage(Consumer<ImageInfo> action) {
-        for (int row : imagesTable.getSelectedRows()) {
-            if (row >= 0 && row < images.size()) {
-                action.accept(images.get(row));
-            }
-        }
+        chosen(imagesTable, images).forEach(action);
     }
 
     /** A run dialog with the three things you always need: name, ports, env. */
@@ -737,12 +746,9 @@ public final class DockerPanelTopComponent extends TopComponent {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 4));
         actions.setBackground(BG);
         actions.add(btn(Bundle.DockerPanelTopComponent_remove(), () -> {
+            var chosen = chosen(volumesTable, volumes);
             if (confirm(Bundle.DockerPanelTopComponent_confirmRemoveVolumes())) {
-                for (int row : volumesTable.getSelectedRows()) {
-                    if (row < volumes.size()) {
-                        verbThenRefresh(client.removeVolume(volumes.get(row).name()), Bundle.DockerPanelTopComponent_verbRemoveVolume());
-                    }
-                }
+                chosen.forEach(v -> verbThenRefresh(client.removeVolume(v.name()), Bundle.DockerPanelTopComponent_verbRemoveVolume()));
             }
         }));
         actions.add(btn(Bundle.DockerPanelTopComponent_pruneUnused(), () -> {

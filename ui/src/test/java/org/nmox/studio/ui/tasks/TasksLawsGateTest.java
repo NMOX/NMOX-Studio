@@ -253,7 +253,7 @@ class TasksLawsGateTest {
         String body = src.substring(reload, src.indexOf("\n    }", reload));
         assertThat(body).as("a starter that replaced a malformed board says where the copy went")
                 .contains("status(Bundle.TasksTopComponent_rescued(");
-        int m = src.indexOf("private boolean mutate(");
+        int m = src.indexOf("private void write(File dir)");
         String mutate = src.substring(m, src.indexOf("\n    }", m));
         int caught = mutate.indexOf("catch (IOException ex)");
         assertThat(caught).isPositive();

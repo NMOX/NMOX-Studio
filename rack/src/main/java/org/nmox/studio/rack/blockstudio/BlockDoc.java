@@ -37,6 +37,16 @@ public final class BlockDoc {
     }
 
     /** Depth-first search by id; null when absent. */
+    /**
+     * Whether {@code block} itself is a piece of this document. Every document
+     * numbers its pieces from one, so a piece of another one has an id that is
+     * known here: a drag that ended on the next project took that project's own
+     * piece out and hung it on the tree that was left (3.24.13).
+     */
+    public boolean holds(Block block) {
+        return block != null && find(block.id()) == block;
+    }
+
     public Block find(String id) {
         return find(root, id);
     }
@@ -79,7 +89,7 @@ public final class BlockDoc {
      * own subtree.
      */
     public boolean insert(Block parent, Block child, int index) {
-        if (parent == null || child == null
+        if (!holds(parent) || child == null
                 || !BlockRules.accepts(parent.kind(), child.kind())
                 || find(child, parent.id()) != null
                 // aliasing guard (v1.82.0 review): a block already in the
@@ -111,7 +121,7 @@ public final class BlockDoc {
     public boolean move(String id, Block newParent, int index) {
         Block child = find(id);
         Block oldParent = parentOf(id);
-        if (child == null || oldParent == null || newParent == null
+        if (child == null || oldParent == null || !holds(newParent)
                 || !BlockRules.accepts(newParent.kind(), child.kind())
                 || find(child, newParent.id()) != null) {
             return false;

@@ -385,6 +385,20 @@ public abstract class CommandDevice extends RackDevice {
      * high gate driving downstream ENABLE cables (the v1.93.0 fix).
      */
     protected boolean launchWithEnv(List<String> command, Map<String, String> extraEnv) {
+        return launchFrom(this::commandDir, command, extraEnv);
+    }
+
+    /**
+     * {@link #launch} in the folder an earlier step of the same press ran in
+     * (3.24.13): the aimed project may have changed since, and the second
+     * command belongs to the first.
+     */
+    protected boolean launchIn(java.io.File start, List<String> command) {
+        return launchFrom(() -> start, command, Map.of());
+    }
+
+    private boolean launchFrom(java.util.function.Supplier<java.io.File> folder, List<String> command,
+            Map<String, String> extraEnv) {
         if (isDisposed()) {
             // a queued trigger routed after removal must not report
             // launched-for-real: exec() would refuse to spawn, and the
@@ -418,7 +432,7 @@ public abstract class CommandDevice extends RackDevice {
         // not the aimed one, and it is asked HERE, before the last run's
         // serving announcement is cleared: a Keep Safe leaves everything as
         // it was and returns false, so no caller raises a gate over nothing.
-        final java.io.File start = commandDir();
+        final java.io.File start = folder.get();
         String refused = startRefusal(start);
         if (refused != null) {
             refuseLaunch(refused);
@@ -427,6 +441,7 @@ public abstract class CommandDevice extends RackDevice {
         // captured per launch: a relaunch must not skew a still-running
         // command's elapsed-time readout
         final long launchedAt = System.currentTimeMillis();
+        final java.io.File ranFor = projectDir(); // a failure is this project's, whichever is open by then
         stopRequested = false;
         // a new run announces afresh: READY once, the URL when it changes
         clearServingAnnouncement();
@@ -475,7 +490,7 @@ public abstract class CommandDevice extends RackDevice {
                 return;
             }
             if (!ok) {
-                toastFailure(code);
+                toastFailure(code, ranFor);
             }
             emit(ok ? "ok" : "fail", Signal.trigger(ok));
             emit("done", Signal.trigger(ok));
@@ -519,10 +534,10 @@ public abstract class CommandDevice extends RackDevice {
             okLed.setOn(false);
             failLed.setOn(false);
         });
-        runStep(steps, 0, launchedAt);
+        runStep(steps, 0, launchedAt, projectDir());
     }
 
-    private void runStep(List<Step> steps, int index, long launchedAt) {
+    private void runStep(List<Step> steps, int index, long launchedAt, java.io.File ranFor) {
         Step step = steps.get(index);
         onEdt(() -> {
             statusLcd.setTextColor(RackStyle.LCD_AMBER);
@@ -544,7 +559,7 @@ public abstract class CommandDevice extends RackDevice {
             boolean stopped = stoppedByUserOrSignal(stopRequested, code);
             stopRequested = false;
             if (code == 0 && index + 1 < steps.size() && !stopped) {
-                runStep(steps, index + 1, launchedAt);
+                runStep(steps, index + 1, launchedAt, ranFor);
                 return;
             }
             long elapsed = System.currentTimeMillis() - launchedAt;
@@ -569,7 +584,7 @@ public abstract class CommandDevice extends RackDevice {
                 return;
             }
             if (!ok) {
-                toastFailure(code);
+                toastFailure(code, ranFor);
             }
             emit(ok ? "ok" : "fail", Signal.trigger(ok));
             emit("done", Signal.trigger(ok));
@@ -581,7 +596,7 @@ public abstract class CommandDevice extends RackDevice {
      * chained pipeline is noticed even with the rack window buried.
      * Rate-limited per device; STOP-button kills never toast.
      */
-    private void toastFailure(int code) {
+    private void toastFailure(int code, java.io.File ranFor) {
         long now = System.currentTimeMillis();
         if (now - lastToastAt < 10_000) {
             return;
@@ -592,7 +607,7 @@ public abstract class CommandDevice extends RackDevice {
                 org.openide.awt.NotificationDisplayer.getDefault().notify(
                         getTitle() + " failed (exit " + code + ")",
                         javax.swing.UIManager.getIcon("OptionPane.errorIcon"),
-                        "Project: " + projectDir().getName() + " — click to open the output",
+                        "Project: " + ranFor.getName() + " — click to open the output",
                         e -> org.nmox.studio.rack.engine.CommandExecutor.showOutput(busName()));
             } catch (RuntimeException | LinkageError ignored) {
                 // notification service unavailable (tests, stripped platform)

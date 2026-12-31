@@ -116,11 +116,11 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | H2 | A language server that only reads, and the address a file names | M | | done, 3.24.11 |
 | N1 | The first hour: Run, names, ports, hints | M | | done, 3.24.12 |
 | L1 | Nothing typed is lost quietly | M | | done, 3.24.12 |
-| G2 | One type and one ledger for "asked in" | M | G1 | todo |
-| G3 | Git: the chip and the GIT device | S | G2 | todo |
-| G4 | The Task Board | L | G2 | todo |
-| G5 | Block Studio | M | G2 | todo |
-| G6 | The rack window, the NPM explorer, and what is left in Infra | M | G2 | todo |
+| G2 | One type and one ledger for "asked in" | M | G1 | done, 3.24.13 |
+| G3 | Git: the chip and the GIT device | S | G2 | done, 3.24.13 |
+| G4 | The Task Board | L | G2 | done, 3.24.13 |
+| G5 | Block Studio | M | G2 | done, 3.24.13 |
+| G6 | The rack window, the NPM explorer, and what is left in Infra | M | G2 | done, 3.24.13 |
 | T1 | A commit that would run hooks asks first (ledger 166), one day | S | | todo |
 | T2 | The trust rule moves to `core` (D5, part two) | M | | todo |
 | T3 | DB Studio says what a connection does about TLS | S | | todo |
@@ -313,11 +313,18 @@ another. The GIT device runs `git add -A` in the folder taken when the
 command began, and the commit asks for the folder again after the message
 prompt: staged in one project, committed in the other.
 
-**Design.** Both carry the folder from the press to the last command. A
-dialog shows the folder's name with the number or the message.
+**Design.** The pull requests carry the folder from the press to the last
+command. The GIT device cannot: a project change closes its rack and the
+device with it, so what is left of the commit is dropped and said. (The
+first build carried the folder here too, and passed only over a rack that
+stays.) A dialog shows the folder's name with the number or the message.
+Found by the review and fixed here: a checkout that failed ran
+`git reset --hard`, which deleted what had been changed while the question
+was up.
 
 **Proof.** A failing test for each with two repositories in temporary
-folders, then the ledger entries of G2 move from open to guarded.
+folders, one of them over the rack the product uses, then the ledger
+entries of G2 move out of open.
 
 ### G4. The Task Board
 
@@ -328,9 +335,16 @@ different column. The board object handed to the save lane is the live
 one, and the event thread may change it while it is written.
 
 **Design.** Slice it. First the write: the lane gets a copy. Then the
-changes by position: they go by id. Then the questions, through G2's
-type. A pull that reloads the same project's board under a dialog is the
-same case as a change of project and gets the same answer.
+changes by position. A column has no id in the file, so a gesture keeps the
+column itself and asks the board where it stands. Then the questions,
+through G2's type. A pull that reloads the same project's board under a
+dialog is the same case as a change of project and gets the same answer. A
+reload that says what the board already said is none.
+
+Found while it was built, and fixed here: the file was noted as read before
+the board on screen was taken from it, so a change made in that moment wrote
+the older board over the pulled one, or was gone from the screen and with
+the next change from the file. A menu left open is a question too.
 
 **Proof.** A failing test per slice. The board's file format does not
 change, and `ProjectFileCorpusTest` shows it.
@@ -345,6 +359,8 @@ one project's component can be written into another's `src/components`.
 
 **Design.** A save is refused while a load is under way, in words. The
 newest load wins. Questions go through G2's type.
+The old project's components leave the canvas when the other one is opened,
+not when it has been read, so nothing can be edited that is saved nowhere.
 
 **Proof.** A failing test for each of the three, the first with a slow
 read.
@@ -358,6 +374,19 @@ current as saved. Export CI overwrites `nmox-rack.yml` unasked and not
 atomically. The NPM explorer reads its folder one event later than the
 press. In Infra a wire can be drawn between two nodes that are no longer
 in the graph.
+
+G2's list added more: Resume after a crash, API Studio's "changed on disk"
+balloon, Contract Studio's look-ups, BLACKBOX's export and VERITAS's "Re-run
+failed".
+
+**Design.** "Replace the rack?" compares its own answer, so no caller can
+forget to. What is read from a file is compared again after the read. A
+button in a window that stays open compares the project the window was
+opened in. Save marks what it wrote, not what is on screen by then. The
+wire is not only a question of the project: a cloud operation can take the
+canvas under the chooser. Export CI asks before it replaces a file that says
+something else, and replaces only the text the person said yes to. The NPM
+explorer has no question, only the folder taken too late.
 
 **Proof.** A failing test per item. After G6 the ledger of G2 has no open
 entry, and its ledger item closes.

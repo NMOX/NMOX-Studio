@@ -210,6 +210,57 @@ class LookupsWindowTest {
         assertThat(atOnce[0]).as("before the next network has answered").isNull();
     }
 
+    /** Another project is opened under the question; its own node is connected, and its answers are other ones. */
+    private void leaves(java.nio.file.Path theirs, NotifyDescriptor question, String typed) {
+        if (question instanceof NotifyDescriptor.InputLine line) {
+            line.setInputText(typed);
+        }
+        studio.aim.at = theirs.toFile();
+        studio.applyOnEdt(theirs.toFile());
+        studio.window.client = new org.nmox.studio.web3.engine.JsonRpcClient(LOCAL, studio.chain);
+        studio.window.connected = true;
+    }
+
+    @Test
+    @DisplayName("another project is opened under a question about the chain: its network is not asked, and it is said")
+    void askedForTheProjectThatWasLeft(@TempDir java.nio.file.Path theirs) throws Exception {
+        answers(COIN, Map.of("balanceOf", word(1)));
+        answers(ART, Map.of("ownerOf", "0x" + "0".repeat(24) + OTHER.substring(2)));
+        List<Runnable> gestures = List.of(
+                () -> button(studio.window, "Balance of\u2026").doClick(),
+                () -> button(studio.window, "Owner of\u2026").doClick(),
+                studio.window.lookups::inspectTransaction,
+                studio.window.lookups::eventHistory);
+        List<String> typed = List.of(OTHER, "7", TX, "");
+        for (int i = 0; i < gestures.size(); i++) {
+            studio.aim.at = dir;
+            studio.bind(dir);
+            studio.connect(LOCAL);
+            attach(i == 1 ? ART : COIN);
+            String answer = typed.get(i);
+            studio.person.then(question -> {
+                leaves(theirs, question, answer);
+                studio.chain.requests.clear();
+                return NotifyDescriptor.OK_OPTION;
+            });
+            Runnable gesture = gestures.get(i);
+            String[] said = new String[1];
+            studio.edt(() -> {
+                gesture.run();
+                try {
+                    said[0] = studio.status();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            studio.settle();
+
+            assertThat(said[0]).as("gesture " + i).isEqualTo(Bundle.Web3StudioTopComponent_askedElsewhere());
+            assertThat(studio.chain.requests.toString()).as("gesture " + i).doesNotContain("eth_getLogs")
+                    .doesNotContain("eth_getTransactionByHash").doesNotContain("eth_call").doesNotContain("eth_blockNumber");
+        }
+    }
+
     @Test
     @DisplayName("a balance is asked for by address and shown in the token's decimals, or raw when it tells none")
     void balance() throws Exception {

@@ -157,7 +157,8 @@ final class TokenStrip {
     private void lookupTokenOwner(InteractSession s) {
         NotifyDescriptor.InputLine ask = new NotifyDescriptor.InputLine(
                 Bundle.Web3StudioTopComponent_tokenIdPrompt(), Bundle.Web3StudioTopComponent_ownerOfDialogTitle());
-        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION) {
+        java.io.File asked = window.boundDir();
+        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION || window.leftSince(asked)) {
             return;
         }
         String tokenId = ask.getInputText().trim();
@@ -288,7 +289,8 @@ final class TokenStrip {
     private void lookupTokenBalance(InteractSession s) {
         NotifyDescriptor.InputLine ask = new NotifyDescriptor.InputLine(
                 Bundle.Web3StudioTopComponent_addressPrompt(), Bundle.Web3StudioTopComponent_balanceDialogTitle());
-        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION) {
+        java.io.File asked = window.boundDir();
+        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION || window.leftSince(asked)) {
             return;
         }
         String address = ask.getInputText().trim();

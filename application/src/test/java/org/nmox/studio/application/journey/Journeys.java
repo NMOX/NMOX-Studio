@@ -488,9 +488,10 @@ final class Journeys {
             hands.window("RackTopComponent");
             hands.button("tab:RackTopComponent/TIMELINE", "COMMIT");
             trusted(app, journal);
-            hands.dialog("Commit");
-            app.ask("fill", "dialog:Commit", "Commit message:", message);
-            hands.button("dialog:Commit", "OK");
+            String question = "Commit \u2014 " + project.getFileName(); // it says which project the commit is made in
+            hands.dialog(question);
+            app.ask("fill", "dialog:" + question, "Commit message:", message);
+            hands.button("dialog:" + question, "OK");
             Path log = project.resolve(".git/logs/HEAD");
             journal.await("there is a second commit", 60, () -> Files.readAllLines(log).size() == 2);
             app.picture("committed");
@@ -837,17 +838,18 @@ final class Journeys {
             }));
 
     /** The classes of the trust ledger that say they are GATED and have no door above, and why. */
-    static final Map<String, String> NO_DOOR = Map.of(
-            RACK, "the rack's own buttons: rack() presses them, device by device",
-            "org.nmox.studio.rack.devices.CommandProbe", "the rack's devices ask it for a tool's version: rack() presses them",
-            "org.nmox.studio.rack.engine.InteractiveProcess", "the REPL's START: rack() presses it",
-            "org.nmox.studio.rack.service.GitStatusLine", "nobody presses it: it reads the repository when a project opens, which is every journey here",
-            "org.nmox.studio.rack.service.GitWhere", "nobody presses it: the same reading",
-            "org.nmox.studio.editor.lsp.LanguageServers", "nobody presses it: opening a file asks for its server, and a stand-in for each server that may not start is on the PATH",
-            "org.nmox.studio.editor.lsp.LanguageServerInstaller", "its button is on a notice that appears only where a server is missing, which differs by machine",
-            "org.nmox.studio.rack.projectstudio.NewProjectDialog", "it installs into the folder it has just made, not into the clone",
-            "org.nmox.studio.ui.actions.NewExperimentAction", "it installs into the experiments home, not into the clone",
-            "org.nmox.studio.rack.docker.DockerPanelTopComponent", "its buttons show only when a docker daemon answers, and a journey gives the app none");
+    static final Map<String, String> NO_DOOR = Map.ofEntries(
+            Map.entry(RACK, "the rack's own buttons: rack() presses them, device by device"),
+            Map.entry("org.nmox.studio.rack.devices.CommandProbe", "the rack's devices ask it for a tool's version: rack() presses them"),
+            Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", "the REPL's START: rack() presses it"),
+            Map.entry("org.nmox.studio.rack.service.GitStatusLine", "nobody presses it: it reads the repository when a project opens, which is every journey here"),
+            Map.entry("org.nmox.studio.rack.service.GitPullRequests", "it asks GitHub, and a journey uses no network"),
+            Map.entry("org.nmox.studio.rack.service.GitWhere", "nobody presses it: the same reading"),
+            Map.entry("org.nmox.studio.editor.lsp.LanguageServers", "nobody presses it: opening a file asks for its server, and a stand-in for each server that may not start is on the PATH"),
+            Map.entry("org.nmox.studio.editor.lsp.LanguageServerInstaller", "its button is on a notice that appears only where a server is missing, which differs by machine"),
+            Map.entry("org.nmox.studio.rack.projectstudio.NewProjectDialog", "it installs into the folder it has just made, not into the clone"),
+            Map.entry("org.nmox.studio.ui.actions.NewExperimentAction", "it installs into the experiments home, not into the clone"),
+            Map.entry("org.nmox.studio.rack.docker.DockerPanelTopComponent", "its buttons show only when a docker daemon answers, and a journey gives the app none"));
 
     /** Buttons of the rack that are not pressed, and why. */
     static final Map<String, String> RACK_NOT_PRESSED = Map.of(

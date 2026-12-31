@@ -78,13 +78,13 @@ class RackUiThreadingTest {
                 .as("loadPatch no longer calls the EDT-blocking RackIO.load(rack, file)")
                 .doesNotContain("RackIO.load(rack, file)");
 
-        int export = src.indexOf("exportCi.addActionListener(");
-        assertThat(export).as("Export CI action exists").isPositive();
-        String exportBody = src.substring(export, src.indexOf("bar.add(exportCi)", export));
+        int export = src.indexOf("private void exportCi(");
+        assertThat(export).as("Export CI exists").isPositive();
+        String exportBody = src.substring(export, src.indexOf("\n    }", export));
         assertThat(exportBody)
                 .as("the mkdir + write ride the lane")
                 .contains("SAVE_RP.post(")
                 .contains("Files.createDirectories")
-                .contains("Files.writeString");
+                .contains("AtomicFiles.writeString");
     }
 }

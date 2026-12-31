@@ -99,7 +99,8 @@ final class ChainLookups {
         NotifyDescriptor descriptor = new NotifyDescriptor(form, Bundle.Web3StudioTopComponent_historyDialogTitle(),
                 NotifyDescriptor.OK_CANCEL_OPTION, NotifyDescriptor.PLAIN_MESSAGE,
                 null, NotifyDescriptor.OK_OPTION);
-        if (DialogDisplayer.getDefault().notify(descriptor) != NotifyDescriptor.OK_OPTION) {
+        java.io.File asked = window.boundDir();
+        if (DialogDisplayer.getDefault().notify(descriptor) != NotifyDescriptor.OK_OPTION || window.leftSince(asked)) {
             return;
         }
         String address = addressField.getText().trim();
@@ -189,7 +190,8 @@ final class ChainLookups {
     void inspectTransaction() {
         NotifyDescriptor.InputLine ask = new NotifyDescriptor.InputLine(
                 Bundle.Web3StudioTopComponent_txHashPrompt(), Bundle.Web3StudioTopComponent_inspectDialogTitle());
-        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION) {
+        java.io.File asked = window.boundDir();
+        if (DialogDisplayer.getDefault().notify(ask) != NotifyDescriptor.OK_OPTION || window.leftSince(asked)) {
             return;
         }
         String hash = ask.getInputText().trim();

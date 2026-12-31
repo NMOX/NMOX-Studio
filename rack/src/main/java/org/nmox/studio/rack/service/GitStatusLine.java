@@ -45,39 +45,7 @@ import org.openide.windows.TopComponent;
 @org.openide.util.NbBundle.Messages({
     "GitStatusLine_chipTooltip=<html>git — {0}<br>click for Switch Branch, Commit, Pull, Push and more</html>",
     "GitStatusLine_aimFirst=Aim a project first.",
-    "GitStatusLine_ghNotFound=GitHub CLI (gh) not found — install it (brew install gh) and run gh auth login.",
-    "GitStatusLine_exitCode=exit {0}",
-    "GitStatusLine_ghListFailed=gh could not list pull requests — {0}",
-    "GitStatusLine_ghNotPrList=gh answered with something that is not a PR list.",
-    "GitStatusLine_noOpenPulls=No open pull requests.",
-    "GitStatusLine_colNumber=#",
-    "GitStatusLine_colTitle=Title",
-    "GitStatusLine_colAuthor=Author",
-    "GitStatusLine_colBranch=Branch",
-    "GitStatusLine_pullsTableName=Open pull requests",
-    "GitStatusLine_openInBrowser=Open in Browser",
-    "GitStatusLine_reviewThreads=Review Threads…",
-    "GitStatusLine_checkout=Checkout…",
     "GitStatusLine_close=Close",
-    "GitStatusLine_pullsDialogTitle=Open pull requests",
-    "GitStatusLine_prOpenFailed=Could not open the PR in the Browser.",
-    "GitStatusLine_ghThreadsFailed=gh could not read the review threads — {0}",
-    "GitStatusLine_ghNotCommentList=gh returned something that is not a comment list.",
-    "GitStatusLine_noReviewComments=No review comments on #{0}.",
-    "GitStatusLine_showingFirstComments=[showing the first {0} comments]",
-    "GitStatusLine_threadsAreaName=Review threads of pull request {0}",
-    "GitStatusLine_threadsDialogTitle=Review threads — #{0} {1}",
-    "GitStatusLine_gitNotFoundCheckout=git not found — nothing was checked out.",
-    "GitStatusLine_gitStatusFailedCheckout=git status failed — nothing was checked out.",
-    "GitStatusLine_checkoutRefused=Checkout refused: {0}",
-    "GitStatusLine_checkoutConfirm=Check out pull request #{0} ({1}) into the aimed project?\nThe working tree switches branches; nothing is committed or pushed.{2}",
-    "GitStatusLine_checkoutTitle=Checkout pull request",
-    "GitStatusLine_checkoutCancelled=Checkout cancelled — nothing changed.",
-    "GitStatusLine_ghNotFoundCheckout=GitHub CLI (gh) not found — nothing was checked out.",
-    "GitStatusLine_leftoversReset=; the attempt's leftovers were reset, the tree is as it was",
-    "GitStatusLine_leftoversStaged=; the attempt left staged changes (git reset --hard restores them)",
-    "GitStatusLine_ghCheckoutFailed=gh could not check out #{0} — {1}",
-    "GitStatusLine_checkedOut=Checked out #{0} ({1}).",
     "GitStatusLine_diffReadFailed=Could not read the staged diff: {0}",
     "GitStatusLine_notARepo=Not a git repository, or git failed — nothing was sent.",
     "GitStatusLine_nothingStaged=Nothing staged — stage changes first (git add), then draft.",
@@ -139,6 +107,12 @@ public class GitStatusLine implements StatusLineElementProvider {
         return new GitStrip();
     }
 
+    /** Says {@code message} on the status line, from any thread. */
+    static void status(String message) {
+        java.awt.EventQueue.invokeLater(() -> org.openide.awt
+                .StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(message)));
+    }
+
     /** The line-blame note's lane: resolving a file's DataObject touches disk. */
     private static final RequestProcessor ANNOTATE_LANE = new RequestProcessor("Git Annotate", 1);
 
@@ -174,7 +148,7 @@ public class GitStatusLine implements StatusLineElementProvider {
             dir = null;
         }
         if (dir == null) {
-            GitStrip.status(Bundle.GitStatusLine_aimFirst());
+            status(Bundle.GitStatusLine_aimFirst());
             return;
         }
         File aimed = dir;
@@ -183,10 +157,10 @@ public class GitStatusLine implements StatusLineElementProvider {
             strip.chip.aim(aimed);
             if (!strip.chip.mayRunProcess()) {
                 String why = whyNot(strip.chip);
-                GitStrip.status(why != null ? why : Bundle.GitStatusLine_noRepository());
+                status(why != null ? why : Bundle.GitStatusLine_noRepository());
                 return;
             }
-            java.awt.EventQueue.invokeLater(pullRequests ? strip::showPullRequests : strip::draftCommitMessage);
+            java.awt.EventQueue.invokeLater(pullRequests ? strip.pullRequests::show : strip::draftCommitMessage);
         });
     }
 
@@ -324,6 +298,8 @@ public class GitStatusLine implements StatusLineElementProvider {
          */
         private final JLabel chipLabel = new org.nmox.studio.core.util.KeyboardAccess.Chip(this::showChipMenu);
         private final GitChip chip = new GitChip();
+        private final GitPullRequests pullRequests =
+                new GitPullRequests(chip, RP, this::saysWhyNot, () -> refreshCount());
         /**
          * Re-arms only while the chip is visible (see publish); a tick is
          * just a poke — the process itself runs on RP behind the boot guard.
@@ -508,277 +484,6 @@ public class GitStatusLine implements StatusLineElementProvider {
                 "Actions/Git/org-netbeans-modules-git-ui-push-PushAction.instance";
 
         /**
-         * Pull Requests (competitive-lens R6): lists the repo's open
-         * PRs via the USER'S OWN gh CLI — their auth, their config; the
-         * product never holds a forge token. Fixed-argv read-only spawn
-         * behind the structural mayRunProcess guard; every refusal
-         * speaks (no gh, no auth, not a GitHub repo — gh's own first
-         * error line is the honest message).
-         */
-        private void showPullRequests() {
-            if (!chip.mayRunProcess()) {
-                saysWhyNot();
-                return;
-            }
-            File dir = chip.aimedDir(); // the folder the guard above answered for, not whatever the rack aims at by now
-            if (dir == null) {
-                org.openide.awt.StatusDisplayer.getDefault()
-                        .setStatusText(Bundle.GitStatusLine_aimFirst());
-                return;
-            }
-            RP.post(() -> {
-                org.nmox.studio.core.process.ProcessSupport.BoundedResult r;
-                try {
-                    r = org.nmox.studio.core.process.ProcessSupport.runBounded(
-                            java.util.List.of("gh", "pr", "list", "--limit",
-                                    String.valueOf(org.nmox.studio.rack.engine
-                                            .GitPulls.LIMIT),
-                                    "--json", "number,title,author,headRefName,url"),
-                            dir, java.time.Duration.ofSeconds(10));
-                } catch (java.io.IOException ex) {
-                    status(Bundle.GitStatusLine_ghNotFound());
-                    return;
-                }
-                if (r.exitCode() != 0) {
-                    String first = (r.stderr() == null ? "" : r.stderr())
-                            .lines().findFirst().orElse(Bundle.GitStatusLine_exitCode(String.valueOf(r.exitCode())));
-                    status(Bundle.GitStatusLine_ghListFailed(first));
-                    return;
-                }
-                java.util.List<org.nmox.studio.rack.engine.GitPulls.Pull> pulls;
-                try {
-                    pulls = org.nmox.studio.rack.engine.GitPulls.parse(r.stdout());
-                } catch (RuntimeException notJson) {
-                    status(Bundle.GitStatusLine_ghNotPrList());
-                    return;
-                }
-                java.awt.EventQueue.invokeLater(() -> showPullsDialog(pulls));
-            });
-        }
-
-        private void showPullsDialog(
-                java.util.List<org.nmox.studio.rack.engine.GitPulls.Pull> pulls) {
-            if (pulls.isEmpty()) {
-                org.openide.awt.StatusDisplayer.getDefault()
-                        .setStatusText(Bundle.GitStatusLine_noOpenPulls());
-                return;
-            }
-            String[] cols = {Bundle.GitStatusLine_colNumber(), Bundle.GitStatusLine_colTitle(), Bundle.GitStatusLine_colAuthor(), Bundle.GitStatusLine_colBranch()};
-            Object[][] rows = new Object[pulls.size()][];
-            for (int i = 0; i < pulls.size(); i++) {
-                var p = pulls.get(i);
-                rows[i] = new Object[]{p.number(), p.title(), p.author(), p.branch()};
-            }
-            javax.swing.JTable table = org.nmox.studio.core.util.PlainTables
-                    .disableHtml(new javax.swing.JTable(rows, cols) {
-                        @Override
-                        public boolean isCellEditable(int r, int c) {
-                            return false;
-                        }
-                    });
-            table.getAccessibleContext().setAccessibleName(Bundle.GitStatusLine_pullsTableName());
-            table.setRowSelectionInterval(0, 0);
-            javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(table);
-            scroll.setPreferredSize(new java.awt.Dimension(560, 260));
-            Object open = Bundle.GitStatusLine_openInBrowser();
-            Object threads = Bundle.GitStatusLine_reviewThreads();
-            Object checkout = Bundle.GitStatusLine_checkout();
-            Object close = Bundle.GitStatusLine_close();
-            org.openide.NotifyDescriptor nd = new org.openide.NotifyDescriptor(
-                    scroll, Bundle.GitStatusLine_pullsDialogTitle(),
-                    org.openide.NotifyDescriptor.DEFAULT_OPTION,
-                    org.openide.NotifyDescriptor.PLAIN_MESSAGE,
-                    new Object[]{open, threads, checkout, close}, open);
-            Object choice = org.openide.DialogDisplayer.getDefault().notify(nd);
-            int row = table.getSelectedRow();
-            if (row < 0 || close.equals(choice)) {
-                return;
-            }
-            var pull = pulls.get(row);
-            if (open.equals(choice)) {
-                String url = pull.url();
-                org.nmox.studio.core.spi.EmbeddedBrowser browser =
-                        org.nmox.studio.core.spi.EmbeddedBrowser.find();
-                if (url.isBlank()
-                        || browser == null || !browser.open(url)) {
-                    org.openide.awt.StatusDisplayer.getDefault()
-                            .setStatusText(Bundle.GitStatusLine_prOpenFailed());
-                }
-            } else if (threads.equals(choice)) {
-                showReviewThreads(pull);
-            } else if (checkout.equals(choice)) {
-                checkoutPull(pull);
-            }
-        }
-
-        /**
-         * Review Threads (v2.62.0): the PR's review comments through the
-         * user's own gh — fixed argv, bounded, parsed by the pure
-         * GitReviews (cap + body clip), shown as TEXT in a text area so a
-         * body that begins with {@code <html>} stays characters (the
-         * v1.306.0 html-render class). Read-only: nothing is posted.
-         */
-        private void showReviewThreads(org.nmox.studio.rack.engine.GitPulls.Pull pull) {
-            // the v1.40.0 boot law, stated structurally at every spawn
-            if (!chip.mayRunProcess()) {
-                saysWhyNot();
-                return;
-            }
-            java.io.File dir = chip.aimedDir(); // the folder the guard above answered for
-            if (dir == null) {
-                status(Bundle.GitStatusLine_aimFirst());
-                return;
-            }
-            RP.post(() -> {
-                org.nmox.studio.core.process.ProcessSupport.BoundedResult r;
-                try {
-                    r = org.nmox.studio.core.process.ProcessSupport.runBounded(
-                            java.util.List.of("gh", "api",
-                                    "repos/{owner}/{repo}/pulls/" + pull.number() + "/comments"),
-                            dir, java.time.Duration.ofSeconds(15));
-                } catch (java.io.IOException ex) {
-                    status(Bundle.GitStatusLine_ghNotFound());
-                    return;
-                }
-                if (r.exitCode() != 0) {
-                    String first = (r.stderr() == null ? "" : r.stderr())
-                            .lines().findFirst().orElse(Bundle.GitStatusLine_exitCode(String.valueOf(r.exitCode())));
-                    status(Bundle.GitStatusLine_ghThreadsFailed(first));
-                    return;
-                }
-                java.util.List<org.nmox.studio.rack.engine.GitReviews.Comment> comments;
-                try {
-                    comments = org.nmox.studio.rack.engine.GitReviews.parse(r.stdout());
-                } catch (RuntimeException ex) {
-                    status(Bundle.GitStatusLine_ghNotCommentList());
-                    return;
-                }
-                if (comments.isEmpty()) {
-                    status(Bundle.GitStatusLine_noReviewComments(String.valueOf(pull.number())));
-                    return;
-                }
-                boolean truncated = org.nmox.studio.rack.engine.GitReviews.truncated(r.stdout());
-                String text = org.nmox.studio.rack.engine.GitReviews.render(comments)
-                        + (truncated ? "\n\n" + Bundle.GitStatusLine_showingFirstComments(
-                                String.valueOf(org.nmox.studio.rack.engine.GitReviews.LIMIT)) : "");
-                java.awt.EventQueue.invokeLater(() -> {
-                    javax.swing.JTextArea area = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new javax.swing.JTextArea(text, 24, 80));
-                    area.setEditable(false);
-                    area.setLineWrap(true);
-                    area.setWrapStyleWord(true);
-                    area.getAccessibleContext().setAccessibleName(
-                            Bundle.GitStatusLine_threadsAreaName(String.valueOf(pull.number())));
-                    org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor(
-                            new javax.swing.JScrollPane(area),
-                            Bundle.GitStatusLine_threadsDialogTitle(String.valueOf(pull.number()), pull.title()),
-                            org.openide.NotifyDescriptor.DEFAULT_OPTION,
-                            org.openide.NotifyDescriptor.PLAIN_MESSAGE,
-                            new Object[]{Bundle.GitStatusLine_close()}, Bundle.GitStatusLine_close()));
-                });
-            });
-        }
-
-        /**
-         * Checkout (v2.62.0): {@code gh pr checkout N} in the aimed repo —
-         * the one verb on the chip that MOVES the working tree, so it sits
-         * behind two guards in order: the pure GitCheckoutGuard refuses a
-         * tree with uncommitted changes out loud (a checkout never carries
-         * or clobbers work — untracked files alone are allowed, git leaves
-         * them in place), then a safe-default confirm names the branch
-         * (Enter = No, the v1.98.0 idiom). The chip refreshes afterwards.
-         */
-        private void checkoutPull(org.nmox.studio.rack.engine.GitPulls.Pull pull) {
-            // the v1.40.0 boot law, stated structurally at every spawn
-            if (!chip.mayRunProcess()) {
-                saysWhyNot();
-                return;
-            }
-            java.io.File dir = chip.aimedDir(); // the folder the guard above answered for
-            if (dir == null) {
-                status(Bundle.GitStatusLine_aimFirst());
-                return;
-            }
-            RP.post(() -> {
-                org.nmox.studio.core.process.ProcessSupport.BoundedResult st;
-                try {
-                    st = org.nmox.studio.core.process.ProcessSupport.runBounded(
-                            org.nmox.studio.core.util.GitFacts.own("status", "--porcelain"),
-                            dir, java.time.Duration.ofSeconds(10));
-                } catch (java.io.IOException ex) {
-                    status(Bundle.GitStatusLine_gitNotFoundCheckout());
-                    return;
-                }
-                if (st.exitCode() != 0) {
-                    status(Bundle.GitStatusLine_gitStatusFailedCheckout());
-                    return;
-                }
-                org.nmox.studio.rack.engine.GitCheckoutGuard.Verdict verdict =
-                        org.nmox.studio.rack.engine.GitCheckoutGuard.judge(st.stdout(),
-                                org.nmox.studio.core.util.GitFacts.inProgress(
-                                        org.nmox.studio.core.util.GitFacts.repoRoot(dir)));
-                if (!verdict.allowed()) {
-                    status(Bundle.GitStatusLine_checkoutRefused(verdict.reason()));
-                    return;
-                }
-                java.awt.EventQueue.invokeLater(() -> {
-                    String note = verdict.reason().isBlank() ? "" : "\n\n" + verdict.reason();
-                    org.openide.NotifyDescriptor confirm = new org.openide.NotifyDescriptor(
-                            Bundle.GitStatusLine_checkoutConfirm(String.valueOf(pull.number()), pull.branch(), note),
-                            Bundle.GitStatusLine_checkoutTitle(),
-                            org.openide.NotifyDescriptor.YES_NO_OPTION,
-                            org.openide.NotifyDescriptor.QUESTION_MESSAGE,
-                            new Object[]{org.openide.NotifyDescriptor.YES_OPTION,
-                                org.openide.NotifyDescriptor.NO_OPTION},
-                            org.openide.NotifyDescriptor.NO_OPTION);
-                    if (org.openide.DialogDisplayer.getDefault().notify(confirm)
-                            != org.openide.NotifyDescriptor.YES_OPTION) {
-                        status(Bundle.GitStatusLine_checkoutCancelled());
-                        return;
-                    }
-                    RP.post(() -> {
-                        org.nmox.studio.core.process.ProcessSupport.BoundedResult co;
-                        try {
-                            co = org.nmox.studio.core.process.ProcessSupport.runBounded(
-                                    java.util.List.of("gh", "pr", "checkout",
-                                            String.valueOf(pull.number())),
-                                    dir, java.time.Duration.ofSeconds(60));
-                        } catch (java.io.IOException ex) {
-                            status(Bundle.GitStatusLine_ghNotFoundCheckout());
-                            return;
-                        }
-                        if (co.exitCode() != 0) {
-                            String first = (co.stderr() == null ? "" : co.stderr())
-                                    .lines().findFirst().orElse(Bundle.GitStatusLine_exitCode(String.valueOf(co.exitCode())));
-                            // gh can die AFTER staging the PR's files (measured on a
-                            // shallow clone: "cannot set up tracking information") —
-                            // a tree the guard proved clean must not stay dirty from
-                            // an attempt the user never saw succeed; HEAD is unchanged,
-                            // so reset --hard restores exactly the pre-attempt tracked
-                            // state and never touches untracked files
-                            String after = porcelain(dir);
-                            if (org.nmox.studio.rack.engine.GitCheckoutGuard
-                                    .leftoversToRestore(st.stdout(), after)) {
-                                try {
-                                    org.nmox.studio.core.process.ProcessSupport.runBounded(
-                                            org.nmox.studio.core.util.GitFacts.own("reset", "--hard"),
-                                            dir, java.time.Duration.ofSeconds(30));
-                                    first += Bundle.GitStatusLine_leftoversReset();
-                                } catch (java.io.IOException ex) {
-                                    first += Bundle.GitStatusLine_leftoversStaged();
-                                }
-                                java.awt.EventQueue.invokeLater(() -> refreshCount());
-                            }
-                            status(Bundle.GitStatusLine_ghCheckoutFailed(String.valueOf(pull.number()), first));
-                            return;
-                        }
-                        status(Bundle.GitStatusLine_checkedOut(String.valueOf(pull.number()), pull.branch()));
-                        java.awt.EventQueue.invokeLater(() -> refreshCount());
-                    });
-                });
-            });
-        }
-
-        /**
          * Draft Commit Message with KVASIR: the STAGED diff (fixed-argv
          * read-only git spawn, the GitFacts family — no project code
          * executes, so no trust gate) goes to the API behind the key
@@ -843,24 +548,6 @@ public class GitStatusLine implements StatusLineElementProvider {
                 }
                 java.awt.EventQueue.invokeLater(() -> showDraft(drafted.message()));
             });
-        }
-
-        /** Porcelain of the aimed tree after an attempt; "" when git cannot answer. */
-        private static String porcelain(java.io.File dir) {
-            try {
-                org.nmox.studio.core.process.ProcessSupport.BoundedResult r =
-                        org.nmox.studio.core.process.ProcessSupport.runBounded(
-                                org.nmox.studio.core.util.GitFacts.own("status", "--porcelain"),
-                                dir, java.time.Duration.ofSeconds(10));
-                return r.exitCode() == 0 && r.stdout() != null ? r.stdout() : "";
-            } catch (java.io.IOException ex) {
-                return "";
-            }
-        }
-
-        private static void status(String message) {
-            java.awt.EventQueue.invokeLater(() -> org.openide.awt
-                    .StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(message)));
         }
 
         /** The editable draft — Copy puts it on the clipboard; never commits. */
@@ -950,7 +637,7 @@ public class GitStatusLine implements StatusLineElementProvider {
             history.addActionListener(e -> openHistory());
             menu.add(history);
             JMenuItem pulls = new JMenuItem(Bundle.GitStatusLine_pullRequests());
-            pulls.addActionListener(e -> showPullRequests());
+            pulls.addActionListener(e -> pullRequests.show());
             menu.add(pulls);
             // 3.2.0: GitHub's own New Pull Request page for the branch the
             // chip names — the step after the push, one click from where the

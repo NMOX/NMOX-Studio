@@ -148,6 +148,40 @@ public final class AtomicFiles {
         }
     }
 
+    /** What a save waits between its tries on Windows: 0.6 seconds in all. Elsewhere a refusal is final. */
+    private static final long[] WAITS_MILLIS = java.io.File.separatorChar == '\\'
+            ? new long[]{10, 20, 40, 80, 150, 300} : new long[0];
+
+    /** The step that puts the new file in the place of the old one. */
+    interface Replacing {
+        void run() throws IOException;
+    }
+
+    /**
+     * Windows refuses to replace a file while another program has it open,
+     * and a virus scanner or the search index opens every file for a moment
+     * after it changed. A save that met that moment was reported as failed
+     * (3.24.13, one Windows build in ten).
+     */
+    static void patiently(Replacing step, long[] waits) throws IOException {
+        for (long wait : waits) {
+            try {
+                step.run();
+                return;
+            } catch (java.nio.file.NoSuchFileException gone) {
+                throw gone;
+            } catch (java.nio.file.FileSystemException held) {
+                try {
+                    Thread.sleep(wait);
+                } catch (InterruptedException stop) {
+                    Thread.currentThread().interrupt();
+                    throw held;
+                }
+            }
+        }
+        step.run();
+    }
+
     /**
      * Writes UTF-8 text so that readers never observe a partial file.
      *
@@ -175,12 +209,14 @@ public final class AtomicFiles {
                 TEMP_PREFIX + embedded(target.getFileName().toString()) + ".", TEMP_SUFFIX);
         try {
             Files.writeString(tmp, content, StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException fsCannotAtomicMove) {
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-            }
+            patiently(() -> {
+                try {
+                    Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException fsCannotAtomicMove) {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }, WAITS_MILLIS);
             if (keep != null) {
                 try {
                     Files.setPosixFilePermissions(target, keep);

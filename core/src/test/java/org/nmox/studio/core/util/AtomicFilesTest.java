@@ -175,4 +175,49 @@ class AtomicFilesTest {
         assertThat(Files.readString(file)).isEqualTo("new");
         assertThat(dir.resolve("gone")).doesNotExist();
     }
+
+    @Test
+    @DisplayName("a file another program holds for a moment is replaced when it lets go; one it keeps is refused in the system's words")
+    void aFileHeldForAMomentIsReplaced() throws Exception {
+        int[] tries = {0};
+        AtomicFiles.patiently(() -> {
+            if (++tries[0] < 3) {
+                throw new java.nio.file.AccessDeniedException("Dockerfile");
+            }
+        }, new long[]{1, 1, 1});
+        assertThat(tries[0]).isEqualTo(3);
+
+        tries[0] = 0;
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> AtomicFiles.patiently(() -> {
+            tries[0]++;
+            throw new java.nio.file.AccessDeniedException("Dockerfile");
+        }, new long[]{1, 1})).isInstanceOf(java.nio.file.AccessDeniedException.class);
+        assertThat(tries[0]).as("one try more than there are waits, and then it gives up").isEqualTo(3);
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: only Windows refuses to replace a file that is open")
+    @DisplayName("Windows: a save while another program has the file open lands when that program lets go")
+    void onWindowsASaveOutlastsAReader(@TempDir Path dir) throws Exception {
+        Path target = Files.writeString(dir.resolve("Dockerfile"), "FROM old\n");
+        // java.io opens without the right to delete, as a scanner does
+        java.io.FileInputStream reader = new java.io.FileInputStream(target.toFile());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Files.move(
+                Files.writeString(dir.resolve("other"), "x"), target,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING))
+                .as("the fixture: the file is held").isInstanceOf(java.nio.file.FileSystemException.class);
+        java.util.concurrent.CompletableFuture<Void> letsGo = java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                reader.close();
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            }
+        }, java.util.concurrent.CompletableFuture.delayedExecutor(100, java.util.concurrent.TimeUnit.MILLISECONDS));
+
+        AtomicFiles.writeString(target, "FROM new\n");
+
+        letsGo.join();
+        assertThat(target).content().isEqualTo("FROM new\n");
+    }
 }

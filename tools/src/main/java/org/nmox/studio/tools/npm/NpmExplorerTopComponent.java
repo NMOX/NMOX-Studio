@@ -513,9 +513,9 @@ public final class NpmExplorerTopComponent extends TopComponent {
         }
         
         if (npmService != null) {
-            SwingUtilities.invokeLater(() -> {
-                npmService.runCommand(currentProjectDir, command);
-            });
+            // the folder of the press: a refresh that waits in the queue may show another project next
+            File pressedIn = currentProjectDir;
+            SwingUtilities.invokeLater(() -> npmService.runCommand(pressedIn, command));
         }
     }
 

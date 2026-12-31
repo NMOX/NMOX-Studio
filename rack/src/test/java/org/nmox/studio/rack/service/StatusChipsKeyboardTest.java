@@ -112,7 +112,7 @@ class StatusChipsKeyboardTest {
         assertThat(body).as("the boot guard precedes the chip's verbs")
                 .contains("if (!strip.chip.mayRunProcess())")
                 .contains("Bundle.GitStatusLine_noRepository()");
-        assertThat(body.indexOf("mayRunProcess")).isLessThan(body.indexOf("strip::showPullRequests"));
+        assertThat(body.indexOf("mayRunProcess")).isLessThan(body.indexOf("strip.pullRequests::show"));
     }
 
     private static JLabel firstLabel(Container c) {

@@ -83,6 +83,8 @@ final class ClassCensus {
     private final Map<String, String> superOf = new HashMap<>();
     private final Map<String, List<String>> interfacesOf = new HashMap<>();
     private final Map<String, String> moduleOf = new HashMap<>();
+    private final Map<String, String> sourceOf = new HashMap<>();
+    private final Map<String, Set<String>> fieldsOf = new TreeMap<>();
 
     /** Reads {@code <root>/<module>/target/classes} for each module that has Java of its own. */
     static ClassCensus ofModules(Path root, List<String> modules) throws IOException {
@@ -118,6 +120,14 @@ final class ClassCensus {
         String source = sourceClass(type, model.findAttribute(Attributes.sourceFile())
                 .map(attribute -> attribute.sourceFile().stringValue()).orElse(null));
         moduleOf.put(type, module);
+        sourceOf.put(type, source);
+        model.fields().forEach(field -> {
+            String descriptor = field.fieldType().stringValue();
+            if (descriptor.startsWith("L")) {
+                fieldsOf.computeIfAbsent(source, k -> new TreeSet<>())
+                        .add(descriptor.substring(1, descriptor.length() - 1));
+            }
+        });
         model.superclass().ifPresent(parent -> superOf.put(type, parent.asInternalName()));
         interfacesOf.put(type, model.interfaces().stream().map(ClassEntry::asInternalName).toList());
         for (PoolEntry entry : model.constantPool()) {
@@ -188,6 +198,26 @@ final class ClassCensus {
     /** Which module compiled {@code type}, or null for a class that is not the product's. */
     String moduleOf(String type) {
         return moduleOf.get(type);
+    }
+
+    /** The full name of the class {@code type}'s source file is named after, or null for a class that is not the product's. */
+    String sourceOf(String type) {
+        return sourceOf.get(type);
+    }
+
+    /** The full name of the class a source file is named after → the classes its fields are declared as, in internal form. */
+    Map<String, Set<String>> fieldsOf() {
+        return fieldsOf;
+    }
+
+    /** What {@code type} extends, in internal form, or null. */
+    String superOf(String type) {
+        return superOf.get(type);
+    }
+
+    /** Every class read, in internal form. */
+    Set<String> types() {
+        return new TreeSet<>(moduleOf.keySet());
     }
 
     /** The full name of the class a source file is named after → how many sites match, a call and a reference alike. */

@@ -531,7 +531,7 @@ class GitDeviceTrustTest {
     void commitAsksBeforeTheMessage() throws Exception {
         Path repo = GitFixtures.repository(home.resolve("work/repo"));
         AtomicInteger prompts = new AtomicInteger();
-        GitDevice.commitMessage = () -> {
+        GitDevice.commitMessage = folder -> {
             prompts.incrementAndGet();
             return "a message";
         };

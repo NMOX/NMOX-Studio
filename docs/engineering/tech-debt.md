@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-42 items.
+43 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -46,6 +46,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
@@ -134,6 +135,36 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.13 (2026-12-31)
+
+### 181. What the look at the questions left
+Status: open [correctness] A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX.
+
+Found while packages G4 to G6 were built. No answer reaches another project
+through any of them.
+
+- When the board changed under a dialog, the change is refused and said. What
+  was typed in the dialog is gone.
+- On a board that is read only, some dialogs still open and then give a
+  reason of their own over the sentence that says why the board is read only.
+- Block Studio's **Open Component...** reads the picked file without a limit
+  on its size, and **Save Component** does not look whether `src/components`
+  is a link out of the project.
+- The rack window remembers what was last saved, and keeps that memory when
+  another project is opened. So it can ask "replace the rack?" when nothing
+  is unsaved.
+- **Save Patch** pressed in the moment before another project is opened is
+  refused with an error. Nothing is written wrong, but the rack is not saved.
+  It also reads the folder and the rack one after the other, while the
+  platform may open a project on a thread of its own: a new project without a
+  patch could get the rack of the one before. Found by reading only.
+- A Task Board with a card that has no id, or with two spaces in a title,
+  does not equal itself after it is read again. If the file is only touched
+  under a dialog, the answer is refused, and that is said.
+- A Block Studio edit that the disk refused is said and stays on screen, and
+  it is gone after the window was closed and opened.
+- BLACKBOX writes its export on the event thread.
 
 ## Added by 3.24.12 (2026-12-30)
 

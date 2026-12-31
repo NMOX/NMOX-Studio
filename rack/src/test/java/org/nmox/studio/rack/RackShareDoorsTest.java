@@ -77,7 +77,7 @@ class RackShareDoorsTest {
         assertThat(captured).as("the aim is captured at pick time").isPositive()
                 .isLessThan(importBody.indexOf("SAVE_RP.post("));
         assertThat(importBody).contains("mountShared(doc, aimedAt)");
-        int guard = body.indexOf("if (!aimedAt.equals(rack.getProjectDir()))");
+        int guard = body.indexOf("if (AskedIn.project(aimedAt).left(rack.getProjectDir(),");
         assertThat(guard).as("the moved-aim guard sits between the manifest dialog and the replace question")
                 .isGreaterThan(dialog).isLessThan(confirm);
         assertThat(body.substring(guard, confirm)).as("a moved aim refuses out loud and returns")

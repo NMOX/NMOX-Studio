@@ -24,6 +24,7 @@ import org.openide.util.lookup.ServiceProvider;
     "RackService_resumeTitle=Resume last session?",
     "RackService_resumeOne={0} was running when the IDE closed \u2014 click to bring it back",
     "RackService_resumeMany={0} were running when the IDE closed \u2014 click to bring them back",
+    "RackService_resumeLeft=Nothing was brought back: {0} is not the open project any more. Open it again and start there what you need.",
     "RackService_theCurrentProject=the current project",
     "RackService_switchOne={0} is still running in {1}.\nStop and switch to {2}?",
     "RackService_switchMany={0} are still running in {1}.\nStop and switch to {2}?",
@@ -387,13 +388,14 @@ public class RackService {
 
     /** After aiming: if the last session here died with tools running, offer them back. */
     private void offerResume() {
-        java.io.File file = sessionFile(rack.getProjectDir());
+        File aimed = rack.getProjectDir();
+        java.io.File file = sessionFile(aimed);
         if (file == null || !file.isFile()) {
             return;
         }
         SessionState state = readSnapshot(file);
         if (state == null || !state.fresh()
-                || !state.project().equals(rack.getProjectDir().getAbsolutePath())) {
+                || !state.project().equals(aimed.getAbsolutePath())) {
             return;
         }
         java.util.List<org.nmox.studio.rack.model.RackDevice> matches = state.matchAgainst(rack);
@@ -404,12 +406,7 @@ public class RackService {
         // offer itself just has to stop being silent about them.
         // Types the catalog no longer carries (uninstalled plugin,
         // ledger 44) stay out — a device we can't build can't resume.
-        java.util.List<SessionState.Entry> recreate = new java.util.ArrayList<>();
-        for (SessionState.Entry e : state.unmatchedAgainst(rack)) {
-            if (org.nmox.studio.rack.devices.DeviceCatalog.byId(e.typeId()).isPresent()) {
-                recreate.add(e);
-            }
-        }
+        java.util.List<SessionState.Entry> recreate = recreatable(state, rack);
         if (matches.isEmpty() && recreate.isEmpty()) {
             return;
         }
@@ -434,11 +431,34 @@ public class RackService {
                         javax.swing.UIManager.getIcon("OptionPane.informationIcon"),
                         count == 1 ? Bundle.RackService_resumeOne(names.toString())
                                 : Bundle.RackService_resumeMany(names.toString()),
-                        e -> resumeSession(rack, matches, recreate));
+                        e -> {
+                            // the balloon stays up: by the click another project can be open
+                            if (!resumeLeft(rack, aimed)) {
+                                // and this one's devices can be others than when it was offered
+                                resumeSession(rack, state.matchAgainst(rack), recreatable(state, rack));
+                            }
+                        });
             } catch (RuntimeException | LinkageError ignored) {
                 // notifications unavailable (tests, stripped platform)
             }
         });
+    }
+
+    /** What the session ran and this rack does not hold, of the types the catalog still has. */
+    private static java.util.List<SessionState.Entry> recreatable(SessionState state, Rack rack) {
+        java.util.List<SessionState.Entry> recreate = new java.util.ArrayList<>();
+        for (SessionState.Entry e : state.unmatchedAgainst(rack)) {
+            if (org.nmox.studio.rack.devices.DeviceCatalog.byId(e.typeId()).isPresent()) {
+                recreate.add(e);
+            }
+        }
+        return recreate;
+    }
+
+    /** EDT. True, and said, when the rack is another project's than {@code aimed}'s, whose session it was. */
+    private static boolean resumeLeft(Rack rack, File aimed) {
+        return org.nmox.studio.core.util.AskedIn.project(aimed).left(rack.getProjectDir(), () -> SpokenRefusal.say(
+                Bundle.RackService_resumeLeft(org.nmox.studio.core.util.PlainText.visible(aimed.getName()))));
     }
 
     /**
@@ -457,6 +477,9 @@ public class RackService {
         if (aimed != null && !WorkspaceTrust.neverOffered(aimed) && !WorkspaceTrust.mayStart(aimed)
                 && !TrustAnswers.ask(aimed, resumeQuestion)) {
             return; // Keep Safe, or a reason nobody can say yes to: the question has said which
+        }
+        if (resumeLeft(rack, aimed)) {
+            return; // the question ran the event thread, and the devices were for this folder
         }
         // what each device decides after that answer is not another press
         TrustAnswers.asRelayed(() -> {

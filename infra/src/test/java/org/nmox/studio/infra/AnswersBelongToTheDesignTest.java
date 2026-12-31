@@ -266,6 +266,33 @@ class AnswersBelongToTheDesignTest {
     }
 
     @Test
+    @DisplayName("Wire to\u2026, answered after another project was opened, draws no wire in its design")
+    void aWireForTheProjectThatWasLeft() throws Exception {
+        for (File project : List.of(ours, theirs)) {
+            InfraGraph graph = new InfraGraph();
+            graph.connect(graph.addNode(NodeKind.VPC, 0, 0), graph.addNode(NodeKind.DROPLET, 200, 0));
+            graph.disconnect(graph.getWires().get(0));
+            GraphIO.save(graph, new File(project, GraphIO.DEFAULT_FILENAME));
+        }
+        call("load");
+        Field f = InfraDesignerTopComponent.class.getDeclaredField("canvas");
+        f.setAccessible(true);
+        org.nmox.studio.infra.ui.FlowCanvas canvas = (org.nmox.studio.infra.ui.FlowCanvas) f.get(window);
+        InfraNode vpc = window.getGraph().getNodes().stream().filter(n -> n.kind == NodeKind.VPC).findFirst().orElseThrow();
+        answers.add(question -> {
+            reaim(theirs);
+            return NotifyDescriptor.OK_OPTION;
+        });
+        press(() -> canvas.wireFrom(vpc));
+
+        assertThat(asked).hasSize(1);
+        assertThat(window.getGraph().getNodes()).as("the other design is shown").hasSize(2).doesNotContain(vpc);
+        assertThat(window.getGraph().getWires()).isEmpty();
+        assertThat(org.openide.awt.StatusDisplayer.getDefault().getStatusText())
+                .isEqualTo(Bundle.InfraDesigner_askedElsewhere());
+    }
+
+    @Test
     @DisplayName("Destroy from the node menu: a menu, too, stays open while the design changes")
     void aMenuOfTheProjectThatWasLeft() throws Exception {
         ourServer = design(ours, "ours-1", "88");
@@ -387,6 +414,27 @@ class AnswersBelongToTheDesignTest {
         assertThat(src.substring(start, src.indexOf("private void handleExternalStamp(", start)))
                 .contains("int seq = loadSeq; SAVES.classify(")
                 .contains("if (seq == loadSeq) { // else it is news of a design no longer shown handleExternalStamp(stamp);");
+    }
+
+    /** The conflict balloon stops the pending save, so nothing but the question itself knows of the edits. */
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"another project", "the tab is closed"})
+    @DisplayName("edits held by a conflict go through the save when the window leaves them")
+    void heldEditsAreNotDropped(String leaving) throws Exception {
+        Field f = InfraDesignerTopComponent.class.getDeclaredField("designSync");
+        f.setAccessible(true);
+        org.nmox.studio.infra.model.DesignSync sync = (org.nmox.studio.infra.model.DesignSync) f.get(window);
+        SwingUtilities.invokeAndWait(() -> {
+            window.getGraph().node(ourServer).label = "held by the balloon";
+            sync.check(new org.nmox.studio.infra.model.DesignSync.Stamp(1, 1), true);
+            if (leaving.startsWith("another")) {
+                reaim(theirs);
+            } else {
+                window.componentClosed();
+            }
+        });
+        settle();
+        assertThat(Files.readString(ours.toPath().resolve(GraphIO.DEFAULT_FILENAME))).contains("held by the balloon");
     }
 
     @Test

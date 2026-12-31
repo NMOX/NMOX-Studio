@@ -64,6 +64,10 @@ final class BlockCanvas extends JComponent {
 
         void editParams(Block block);
 
+        /** Called when a gesture was for a document that is no longer here; nothing was changed. */
+        default void left() {
+        }
+
         /**
          * Navigation (v1.94.0): an ELEMENT piece whose tag names a
          * SIBLING component jumps there on double-click/F3. Returns
@@ -339,9 +343,10 @@ final class BlockCanvas extends JComponent {
 
     /** The keyboard insert: same doc path as a palette drop. */
     boolean insertKind(BlockKind kind, Block parent, int index) {
-        if (doc == null) {
-            // the add-menu popup outlives a re-aim: a menu item clicked
-            // after the doc was swapped away must be a no-op, not an NPE
+        if (doc == null || !doc.holds(parent)) {
+            // the add-menu popup outlives a re-aim and a pull: a menu item
+            // clicked after the doc was swapped away adds nothing, and says so
+            host.left();
             return false;
         }
         host.aboutToChange();
@@ -492,6 +497,10 @@ final class BlockCanvas extends JComponent {
     void setDoc(BlockDoc doc) {
         this.doc = doc;
         this.selectedId = null;
+        // a piece that is being held belongs to the document that leaves
+        this.dragId = null;
+        this.dropPreview = null;
+        this.paletteDrag = null;
         refresh();
     }
 

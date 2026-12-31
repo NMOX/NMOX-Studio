@@ -110,6 +110,32 @@ class ReaimWritesFirstTest {
         assertThat(Files.readString(file(dir))).as("in its own").contains("typed-during-the-read");
     }
 
+    /** Types, and leaves the edit as the "changed on disk" balloon does: on screen, with no save waiting for it. */
+    private void heldEdit(String typed) throws Exception {
+        ((JTextField) field(window, "urlField")).setText(typed);
+        ((javax.swing.Timer) field(window, "saveDebounce")).stop();
+        java.lang.reflect.Field held = ApiClientTopComponent.class.getDeclaredField("editsHeld");
+        held.setAccessible(true);
+        held.setBoolean(window, true);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"onProjectReaimed", "componentClosed"})
+    @DisplayName("edits that the balloon said are unsaved go through the save when the window leaves them")
+    void heldEditsAreNotDropped(String leaving) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                heldEdit("http://127.0.0.1:1/held-by-the-balloon");
+                call(window, leaving);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+        SecretWindowFixture.awaitReaders();
+        fx.settle(window);
+        assertThat(Files.readString(file(dir))).contains("held-by-the-balloon");
+    }
+
     @Test
     @DisplayName("a held save lane (a keychain prompt behind a token) does not hold the event thread at a re-aim with nothing to save")
     void cleanReaimDoesNotFreeze() throws Exception {

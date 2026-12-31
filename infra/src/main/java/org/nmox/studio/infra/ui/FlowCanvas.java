@@ -78,6 +78,10 @@ public class FlowCanvas extends JPanel {
          */
         default void wireRefused(InfraNode from, InfraNode to, boolean duplicate) {
         }
+
+        /** An answer came for a design that is not on the canvas any more; nothing was changed. */
+        default void designLeft() {
+        }
     }
 
     public static final int NODE_W = 150;
@@ -336,6 +340,16 @@ public class FlowCanvas extends JPanel {
         }
         InfraNode to = wireChooser.apply(from, targets);
         if (to == null) {
+            return;
+        }
+        // the question ran the event thread: another design, or this one as a
+        // pull left it, has other nodes, and a wire goes by their ids, which
+        // repeat; a cloud operation can have taken the canvas as well
+        if (!graph.getNodes().contains(from) || !graph.getNodes().contains(to)) {
+            callbacks.designLeft();
+            return;
+        }
+        if (refusedWhileLocked()) {
             return;
         }
         boolean duplicate = wired(from, to);

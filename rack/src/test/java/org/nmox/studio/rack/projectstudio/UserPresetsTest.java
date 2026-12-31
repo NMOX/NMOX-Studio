@@ -109,11 +109,11 @@ class UserPresetsTest {
         // pinned in order by RackShareDoorsTest).
         assertThat(src)
                 .as("a kept rack mounts through the import door")
-                .contains("item.addActionListener(a -> importFile(custom.file()));");
+                .contains("item.addActionListener(a -> importFile(custom.file(), rack.getProjectDir()));");
         assertThat(src)
                 .as("never straight through Load Patch: ~ would stay unexpanded and nothing would arrive at rest")
                 .doesNotContain("loadPatch(custom.file())");
-        int door = src.indexOf("private void importFile(File picked)");
+        int door = src.indexOf("private void importFile(File picked, File aimedAt)");
         assertThat(door).as("the import door exists").isPositive();
         String body = src.substring(door, src.indexOf("public void showGallery()", door));
         assertThat(body).as("the read rides the save lane, off the EDT").contains("SAVE_RP.post(")

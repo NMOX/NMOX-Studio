@@ -80,15 +80,16 @@ class SendLaneAndCloseGateTest {
     }
 
     @Test
-    @DisplayName("componentClosed saves only when the debounce says dirty")
+    @DisplayName("componentClosed saves only when there are edits that the file does not have")
     void closeSavesOnlyWhenDirty() throws Exception {
         String src = source();
         int m = src.indexOf("public void componentClosed()");
         assertThat(m).isPositive();
         String body = src.substring(m, src.indexOf("\n    }", m));
         assertThat(body)
-                .as("dirty = an armed debounce (the onProjectReaimed idiom)")
-                .contains("boolean dirty = saveDebounce.isRunning();");
+                .as("dirty = an armed debounce, or edits a conflict held back (the onProjectReaimed idiom)")
+                .contains("boolean dirty = editsWait();");
+        assertThat(src).contains("return saveDebounce.isRunning() || editsHeld;");
         assertThat(body)
                 .as("the save is guarded, not unconditional")
                 .contains("if (dirty) {");

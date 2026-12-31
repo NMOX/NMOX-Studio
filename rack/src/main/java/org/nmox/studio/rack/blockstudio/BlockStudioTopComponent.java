@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.blockstudio;
 
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.core.util.PlainTables;
 import java.awt.BorderLayout;
@@ -116,6 +117,12 @@ import org.openide.windows.TopComponent;
     "BlockStudioTopComponent_unrescued={0} is not a workspace this version can read and no copy of it could be kept — Block Studio won’t write over it",
     "BlockStudioTopComponent_readFailed=Could not read {0}: {1}{2}",
     "BlockStudioTopComponent_saveFailed=Save failed: {0}",
+    "# {0} - project name",
+    "# {1} - why",
+    "BlockStudioTopComponent_editNotSaved=Your last edit in Block Studio for {0} was not saved: {1}",
+    "# {0} - project name",
+    "# {1} - file name",
+    "BlockStudioTopComponent_editNotSavedChanged=Your last edit in Block Studio for {0} was not saved, because {1} changed on disk",
     "# {0} - the workspace file's name",
     "BlockStudioTopComponent_externalEditWins={0} changed on disk (a pull, a checkout or another tool), so Block Studio read it again \u2014 your latest edit was not written over it",
     "# {0} - the workspace file's name; {1} - the file's format number; {2} - the format this build writes",
@@ -126,6 +133,9 @@ import org.openide.windows.TopComponent;
     "BlockStudioTopComponent_previewing=Previewing at {0} — refresh the browser after edits",
     "BlockStudioTopComponent_previewFailed=Preview failed to start: {0}",
     "BlockStudioTopComponent_previewStopped=Preview stopped",
+    "# {0} - the workspace file's name",
+    "BlockStudioTopComponent_stillReading=Block Studio is still reading {0} — nothing was done. Do it again in a moment.",
+    "BlockStudioTopComponent_left=The project or its components changed in the meantime — nothing was changed. Do it again.",
     "BlockStudioTopComponent_aimFirst=Aim a project first",
     "BlockStudioTopComponent_removeConfirm=Remove component <{0}> from this workspace? A saved src/components/{0}.js file is not touched.",
     "BlockStudioTopComponent_removeTitle=Delete Component",
@@ -214,7 +224,13 @@ public final class BlockStudioTopComponent extends TopComponent {
      *  the preview's HTTP thread reads this, never the live docs. */
     private volatile java.util.Map<String, String> libraryCache = java.util.Map.of();
     private boolean loading;
+    /** Newest wins: a load that was overtaken lands nowhere. EDT-confined. */
+    private int loadSeq;
+    /** An edit was made while the file was being read again; the read replaces it, and that is said. */
+    private boolean editDuringLoad;
     private boolean shownOnce;
+    /** Test seam: the file chosen, where there is no screen to choose it on. */
+    java.util.function.Supplier<File> chosenForTest;
 
     // ---- multi-component workspace (v4) ----
     private BlockWorkspace workspace;
@@ -250,6 +266,11 @@ public final class BlockStudioTopComponent extends TopComponent {
             @Override
             public void editParams(Block block) {
                 editParamsDialog(block);
+            }
+
+            @Override
+            public void left() {
+                refuse(Bundle.BlockStudioTopComponent_left());
             }
 
             @Override
@@ -502,6 +523,20 @@ public final class BlockStudioTopComponent extends TopComponent {
             persist();
         }
         File dir = RackService.getDefault().getRack().getProjectDir();
+        int seq = ++loadSeq;
+        if (dir == null || !dir.equals(projectDir)) {
+            // the folder is the new one from here on: the old project's
+            // components leave with it, or Save writes them into this one
+            if (editDuringLoad) {
+                // made while the old project's file was being read again; that read lands nowhere now
+                sayNotSavedOver(projectDir);
+            }
+            workspace = null;
+            editDuringLoad = false;
+            undo.clear();
+            canvas.setDoc(null);
+            refreshComponentCombo();
+        }
         projectDir = dir;
         restartPulse(dir);
         stopPreview(); // a re-aim serves the OLD component — never lie
@@ -511,9 +546,7 @@ public final class BlockStudioTopComponent extends TopComponent {
         org.nmox.studio.rack.blockstudio.search.BlockSearchProvider.clear();
         if (dir == null) {
             lockedReason = null;
-            workspace = null;
-            refreshComponentCombo();
-            canvas.setDoc(null);
+            loading = false;
             codePane.setText("");
             setStatus(Bundle.BlockStudioTopComponent_aimToCompose());
             return;
@@ -534,8 +567,25 @@ public final class BlockStudioTopComponent extends TopComponent {
                 BlockActiveMemory.apply(dir, ws);
             }
             SwingUtilities.invokeLater(() -> {
-                undo.clear();
+                if (seq != loadSeq) {
+                    return; // a newer load is on the lane behind this one
+                }
+                boolean editLost = editDuringLoad || saver.isRunning();
+                editDuringLoad = false;
+                saver.stop();
                 lockedReason = result.lockedReason();
+                if (ws != null && workspace != null && result.note() == null
+                        && workspace.toJson().similar(ws.toJson())) {
+                    // the file was touched and says what is here: the pieces
+                    // stay, and with them the undo and a question that is open
+                    loading = false;
+                    regenerate();
+                    if (note != null) {
+                        setStatus(note);
+                    }
+                    return;
+                }
+                undo.clear();
                 workspace = ws;
                 canvas.setDoc(ws == null ? null : ws.activeDoc());
                 refreshComponentCombo();
@@ -548,7 +598,8 @@ public final class BlockStudioTopComponent extends TopComponent {
                     return;
                 }
                 regenerate();
-                String say = result.note() != null ? result.note() : note;
+                String say = result.note() != null ? result.note()
+                        : editLost ? Bundle.BlockStudioTopComponent_externalEditWins(BlockIO.WORKSPACE_FILE) : note;
                 if (say != null) {
                     setStatus(say);
                 }
@@ -571,9 +622,23 @@ public final class BlockStudioTopComponent extends TopComponent {
         return lockedReason;
     }
 
-    /** What a gesture with no workspace says: the lock's reason, else aim first. */
+    /** What a gesture with no workspace says: that it is being read, the lock's reason, else aim first. */
     private String noWorkspaceReason() {
+        if (loading) {
+            return Bundle.BlockStudioTopComponent_stillReading(BlockIO.WORKSPACE_FILE);
+        }
         return lockedReason != null ? lockedReason : Bundle.BlockStudioTopComponent_aimFirst();
+    }
+
+    /** Says why a gesture did nothing, here and where the end of a load does not paint over it. */
+    private void refuse(String why) {
+        setStatus(why);
+        org.nmox.studio.rack.service.SpokenRefusal.say(why);
+    }
+
+    /** True when the components are not the ones {@code asked} was taken over; that is said. */
+    private boolean left(AskedIn<BlockWorkspace> asked) {
+        return asked.left(workspace, () -> refuse(Bundle.BlockStudioTopComponent_left()));
     }
 
     void persist() {
@@ -583,7 +648,11 @@ public final class BlockStudioTopComponent extends TopComponent {
             setStatus(lockedReason);
             return;
         }
-        if (dir == null || ws == null || loading) {
+        if (loading) {
+            editDuringLoad = ws != null;
+            return;
+        }
+        if (dir == null || ws == null) {
             return;
         }
         JSONObject json = ws.toJson();
@@ -607,7 +676,15 @@ public final class BlockStudioTopComponent extends TopComponent {
                 selfWrites.noteSync(BlockIO.workspaceFile(dir));
                 BlockActiveMemory.remember(dir, openTag);
             } catch (IOException ex) {
-                SwingUtilities.invokeLater(() -> setStatus(Bundle.BlockStudioTopComponent_saveFailed(ex.getMessage())));
+                String why = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                SwingUtilities.invokeLater(() -> {
+                    if (dir.equals(projectDir)) {
+                        setStatus(Bundle.BlockStudioTopComponent_saveFailed(why));
+                    }
+                    // the window may show another project by now, and its load paints over the label
+                    org.nmox.studio.rack.service.SpokenRefusal.say(
+                            Bundle.BlockStudioTopComponent_editNotSaved(dir.getName(), why));
+                });
             }
         });
     }
@@ -690,11 +767,21 @@ public final class BlockStudioTopComponent extends TopComponent {
      * binds read-only there), and the loss of the unsaved edit is said. EDT.
      */
     void readAgainOverPendingEdits(File dir) {
-        if (dir == null || !dir.equals(projectDir)) {
-            return; // the aim moved: the new aim's load already owns the canvas
+        if (dir == null) {
+            return;
+        }
+        if (!dir.equals(projectDir)) {
+            sayNotSavedOver(dir); // the aim moved: the new aim's load already owns the canvas
+            return;
         }
         saver.stop(); // nothing of this session's is written over the file
         loadForAim(Bundle.BlockStudioTopComponent_externalEditWins(BlockIO.WORKSPACE_FILE));
+    }
+
+    /** Says that an edit of a project that is no longer shown was given up for what is on disk. */
+    private static void sayNotSavedOver(File dir) {
+        org.nmox.studio.rack.service.SpokenRefusal.say(
+                Bundle.BlockStudioTopComponent_editNotSavedChanged(dir.getName(), BlockIO.WORKSPACE_FILE));
     }
 
     // ---- live preview (v1.80.0): in-memory serve + registry truth ----
@@ -770,8 +857,8 @@ public final class BlockStudioTopComponent extends TopComponent {
     }
 
     void addComponent() {
-        if (workspace == null) {
-            setStatus(noWorkspaceReason());
+        if (workspace == null || loading) {
+            refuse(noWorkspaceReason());
             return;
         }
         BlockDoc fresh = workspace.add();
@@ -783,18 +870,20 @@ public final class BlockStudioTopComponent extends TopComponent {
     }
 
     private void removeComponent() {
-        if (workspace == null) {
-            setStatus(noWorkspaceReason());
+        if (workspace == null || loading) {
+            refuse(noWorkspaceReason());
             return;
         }
-        String tag = workspace.activeDoc().root().param("tag");
+        AskedIn<BlockWorkspace> asked = AskedIn.reading(workspace);
+        BlockDoc shown = workspace.activeDoc();
+        String tag = shown.root().param("tag");
         NotifyDescriptor.Confirmation confirm = new NotifyDescriptor.Confirmation(
                 org.nmox.studio.core.util.PlainDialogs.plain(Bundle.BlockStudioTopComponent_removeConfirm(tag), "Message"),
                 Bundle.BlockStudioTopComponent_removeTitle(), NotifyDescriptor.OK_CANCEL_OPTION);
-        if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.OK_OPTION) {
+        if (DialogDisplayer.getDefault().notify(confirm) != NotifyDescriptor.OK_OPTION || left(asked)) {
             return;
         }
-        workspace.remove(workspace.active());
+        workspace.remove(workspace.components().indexOf(shown));
         undo.clear();
         canvas.setDoc(workspace.activeDoc());
         refreshComponentCombo();
@@ -966,6 +1055,7 @@ public final class BlockStudioTopComponent extends TopComponent {
     // ---- params ----
 
     private void editParamsDialog(Block block) {
+        AskedIn<BlockWorkspace> asked = AskedIn.reading(workspace);
         JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 8, 4));
         java.util.Map<String, JTextField> fields = new java.util.LinkedHashMap<>();
         for (BlockKind.Param p : block.kind().params()) {
@@ -976,7 +1066,7 @@ public final class BlockStudioTopComponent extends TopComponent {
             form.add(field);
         }
         DialogDescriptor dd = new DialogDescriptor(form, BlockText.of(block.kind()));
-        if (DialogDisplayer.getDefault().notify(dd) == NotifyDescriptor.OK_OPTION) {
+        if (DialogDisplayer.getDefault().notify(dd) == NotifyDescriptor.OK_OPTION && !left(asked)) {
             // The ROOT's tag is the component's IDENTITY, not an ordinary
             // param: sibling components reference it by name (the v1.85
             // composition), so its edit routes through the workspace's
@@ -1033,8 +1123,8 @@ public final class BlockStudioTopComponent extends TopComponent {
     private void saveComponent() {
         BlockDoc doc = canvas.doc();
         File dir = projectDir;
-        if (doc == null || dir == null) {
-            setStatus(noWorkspaceReason());
+        if (doc == null || dir == null || loading) {
+            refuse(noWorkspaceReason());
             return;
         }
         List<String> problems = BlockCodegen.validate(doc);
@@ -1073,8 +1163,8 @@ public final class BlockStudioTopComponent extends TopComponent {
     void saveAllComponents() {
         BlockWorkspace ws = workspace;
         File dir = projectDir;
-        if (ws == null || dir == null) {
-            setStatus(noWorkspaceReason());
+        if (ws == null || dir == null || loading) {
+            refuse(noWorkspaceReason());
             return;
         }
         java.util.List<String[]> jobs = new java.util.ArrayList<>();
@@ -1128,19 +1218,21 @@ public final class BlockStudioTopComponent extends TopComponent {
      */
     private void openComponent() {
         File dir = projectDir;
-        if (dir == null) {
-            setStatus(noWorkspaceReason());
+        if (dir == null || workspace == null || loading) {
+            refuse(noWorkspaceReason());
             return;
         }
+        AskedIn<BlockWorkspace> asked = AskedIn.reading(workspace);
         File components = new File(dir, "src/components");
-        File picked = new org.openide.filesystems.FileChooserBuilder(BlockStudioTopComponent.class)
+        File picked = chosenForTest != null ? chosenForTest.get()
+                : new org.openide.filesystems.FileChooserBuilder(BlockStudioTopComponent.class)
                 .setTitle(Bundle.BlockStudioTopComponent_openTitle())
                 .setDefaultWorkingDirectory(components.isDirectory() ? components : dir)
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.BlockStudioTopComponent_openFilter(), "js"))
                 .setFilesOnly(true)
                 .showOpenDialog();
-        if (picked == null) {
+        if (picked == null || left(asked)) {
             return;
         }
         RP.post(() -> {
@@ -1153,7 +1245,11 @@ public final class BlockStudioTopComponent extends TopComponent {
                 if (!problems.isEmpty()) {
                     throw new BlockParser.ParseException(problems.get(0));
                 }
-                SwingUtilities.invokeLater(() -> importParsed(parsed, picked.getName()));
+                SwingUtilities.invokeLater(() -> {
+                    if (!left(asked)) { // and again: the file was read in between
+                        importParsed(parsed, picked.getName());
+                    }
+                });
             } catch (BlockParser.ParseException ex) {
                 SwingUtilities.invokeLater(() -> {
                     setStatus(Bundle.BlockStudioTopComponent_notAComponent(ex.getMessage()));
@@ -1176,8 +1272,8 @@ public final class BlockStudioTopComponent extends TopComponent {
      * without the file chooser.
      */
     void importParsed(BlockDoc parsed, String sourceName) {
-        if (workspace == null) {
-            setStatus(noWorkspaceReason());
+        if (workspace == null || loading) {
+            refuse(noWorkspaceReason());
             return;
         }
         String tag = parsed.root().param("tag");
