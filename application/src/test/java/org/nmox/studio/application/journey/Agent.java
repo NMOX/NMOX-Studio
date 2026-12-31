@@ -141,6 +141,7 @@ public final class Agent {
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));
             case "caret" -> onEdt(() -> caret(ask.get(1), Integer.parseInt(ask.get(2))));
+            case "key" -> onEdt(() -> key(ask.get(1), ask.get(2)));
             case "marks" -> onEdt(() -> marks(ask.get(1)));
             case "output" -> onEdt(Agent::output);
             case "text" -> onEdt(() -> text(ask.get(1)));
@@ -590,6 +591,23 @@ public final class Agent {
         pane.requestFocusInWindow();
         focused(pane);
         pane.setCaretPosition(pane.getDocument().getDefaultRootElement().getElement(line - 1).getStartOffset());
+        return List.of();
+    }
+
+    /**
+     * Presses a key in the editor of that file. The keymap decides what it
+     * means, as for a person: {@code dispatchEvent} hands a key to the
+     * platform's own dispatchers before the editor sees it.
+     */
+    private static List<String> key(String fileName, String stroke) throws Exception {
+        JTextComponent pane = editor(fileName);
+        focused(pane);
+        javax.swing.KeyStroke key = javax.swing.KeyStroke.getKeyStroke(stroke);
+        for (int id : new int[]{java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_RELEASED}) {
+            // later, not now: what the key starts may open a modal dialog
+            EventQueue.invokeLater(() -> pane.dispatchEvent(new java.awt.event.KeyEvent(pane, id, System.currentTimeMillis(),
+                    key.getModifiers(), key.getKeyCode(), java.awt.event.KeyEvent.CHAR_UNDEFINED)));
+        }
         return List.of();
     }
 
