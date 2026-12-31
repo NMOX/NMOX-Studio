@@ -31,7 +31,8 @@ class DebuggerMissingTest {
     private List<String> python(int code, String words, String managed) throws IOException {
         if (BaseUtilities.isWindows()) {
             Path script = Files.writeString(dir.resolve("python.cmd"), "@echo %* | findstr EXTERNALLY >nul && (echo " + managed + "& exit /b 0)\r\n"
-                    + "@echo " + words + " 1>&2\r\n@exit /b " + code + "\r\n");
+                    // an echo with nothing to say says that echo is off
+                    + (words.isEmpty() ? "" : "@echo " + words + " 1>&2\r\n") + "@exit /b " + code + "\r\n");
             return List.of(script.toString());
         }
         Path script = Files.writeString(dir.resolve("python"), "#!/bin/sh\ncase \"$2\" in *EXTERNALLY*) echo " + managed + "; exit 0;; esac\n"
