@@ -44,6 +44,11 @@ js-debug 1.151.0 (U2), and what its journeys found.
 6. **"It is said now" was written before it was seen.** The sentence for a
    browser that does not come hung on an answer that js-debug never sends: it
    prints its error and hangs up. The unit test had a fake that answered.
+7. **A red that comes once in twenty builds was a hole, not a slow machine.**
+   The test of Save Patch lost against the watcher once on Linux. Its own
+   order was at fault, and the order it should have tested was open in the
+   product: a pull read under the press made the old rack count as ours. The
+   other windows were read too: each lets its saves land before it reads.
 
 ## 2026-12-31: v3.24.17
 

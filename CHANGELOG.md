@@ -29,6 +29,10 @@ there is no such file. Breakpoints in Node programs were not affected.
 - **A debug session closes when the program has ended.** The session of a
   child process could stay in the Debugging window for good, and the
   debugger's buttons with it. What the child printed last is no longer lost.
+- **Save Patch never writes over a rack that was just pulled.** A pull that
+  was read in the moment between the press and the write counted as your own
+  file, and the rack from before it was written back. It is refused now, and
+  the pulled rack stays on screen.
 
 ### Changed
 
