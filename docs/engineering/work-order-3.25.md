@@ -126,7 +126,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | T3 | DB Studio says what a connection does about TLS | S | | todo |
 | P2 | The release's two waits, and a red that reads as green | M | | todo |
 | P3 | The journeys' promotion (B1d of the last plan) | S | ten green nights | todo |
-| I1 | Counting that subtracts our own machines, and the report door | S | | todo |
+| I1 | Counting that subtracts our own machines, and the report door | S | | done, 3.24.14 |
 | N2 | What a runner can show now | L | | todo |
 | H3 | The pictures at the door | L | G1, N1 | todo |
 | H4 | One feature list on the README | S | H1 | todo |
@@ -680,6 +680,12 @@ cure recorded, are either explained or left out of the blocking set.
 - `scripts/funnel-report.sh` subtracts what our own workflows download,
   counted from the runs of each release and not from a constant. What is
   left today is the same six files per release: find what takes them.
+  **Found (2026-12-31).** One machine takes every file of every release
+  once, back to 1.8.3, the checksums and the parts list included; the
+  second disk image is the maintainer's own `brew reinstall`
+  (`post-ship.sh`). Nothing else is left in 3.24.7 to 3.24.11, and the
+  module files say the same of updates from inside the app: 9 fetches, 8
+  of them the gauntlet's.
 - Read what Help ▸ Report a Problem… and Ask a Question… put into the
   page they open: the version, the system, and nothing private. A report
   that needs three questions back is a report that was not heard.
@@ -781,7 +787,8 @@ requests. 8 visitors and 17 views in fourteen days, no referrer. The most
 visited page is the Postman migration tutorial, with 3 visitors. 778
 releases; 24, 3, 0 and 0 in the last four weeks, newest first. Less our
 own workflows, each of the last twelve releases leaves 2 disk images, 1
-Windows installer, 1 Debian package, 1 tar and 1 zip.
+Windows installer, 1 Debian package, 1 tar and 1 zip. (I1 found whose they
+are: a machine that takes every file once, and our own cask reinstall.)
 
 **The ledger.** 39 open, 28 standing by decision, 10 closed with a
 remainder. 30 of the 39 open rows were checked against the source.
