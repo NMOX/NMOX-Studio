@@ -85,7 +85,6 @@ class OpenPageRacesTest {
         String first = org.nmox.studio.rack.blockstudio.GeneratedMarker.text();
         Path victim = Files.writeString(mine.resolve("x-card.js"), first + "\n// mine\n");
         Files.createDirectories(clone.resolve("src/components"));
-        org.junit.jupiter.api.Assumptions.assumeFalse(java.io.File.separatorChar == '\\', "links need a right there");
         Files.createSymbolicLink(clone.resolve("src/components/x-card.js"), Path.of("../../../mine/src/components/x-card.js"));
         assertThat(BlockIO.writeComponent(clone.toFile(), "x-card", first + "\n// from the clone\n")).isTrue();
         assertThat(Files.readString(victim)).as("a file of another project").contains("// mine");

@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * starts that server, so the row of Tools, Language Servers must not say
  * that the 7 serves.
  */
-@DisabledOnOs(value = OS.WINDOWS, disabledReason = "the layout is Homebrew's")
+@DisabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: the layout is Homebrew's, which is not there")
 class ServersRowTellsTheLaunchTest {
 
     @TempDir
