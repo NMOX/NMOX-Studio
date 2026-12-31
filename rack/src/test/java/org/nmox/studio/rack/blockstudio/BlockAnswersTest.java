@@ -1,0 +1,454 @@
+package org.nmox.studio.rack.blockstudio;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.EventQueue;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.rack.service.Heard;
+import org.nmox.studio.rack.service.RackService;
+import org.openide.DialogDescriptor;
+import org.openide.DialogDisplayer;
+import org.openide.NotifyDescriptor;
+import org.openide.util.Lookup;
+import org.openide.util.RequestProcessor;
+import org.openide.util.lookup.Lookups;
+import org.openide.util.lookup.ProxyLookup;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Block Studio acts on the components it was asked about (3.24.13). A
+ * question runs the event thread, so another project can be opened under it;
+ * and while the new project's file was being read, the window already named
+ * the new folder and still held the old canvas: Save wrote one project's
+ * component into the other's {@code src/components}.
+ */
+class BlockAnswersTest {
+
+    @TempDir Path tmp;
+    private Path shop;
+    private Path blog;
+    private File before;
+    private BlockStudioTopComponent studio;
+    private final List<String> refused = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final Person person = new Person();
+
+    @BeforeAll
+    static void noRealPreferences() {
+        BlockActiveMemory.useMemoryStoreForTests();
+    }
+
+    @BeforeEach
+    void twoProjects() throws Exception {
+        before = RackService.getDefault().getRack().getProjectDir();
+        shop = project("shop", "shop-cart", "shop-list");
+        blog = project("blog", "blog-post", "blog-list");
+        aim(shop);
+        SwingUtilities.invokeAndWait(() -> studio = new BlockStudioTopComponent());
+        studio.openBrowser = false;
+        SwingUtilities.invokeAndWait(studio::componentOpened);
+        SwingUtilities.invokeAndWait(studio::componentShowing);
+        settle();
+        assertThat(tags()).containsExactly("shop-cart", "shop-list");
+        Heard.into(refused);
+    }
+
+    @AfterEach
+    void close() throws Exception {
+        Heard.stop();
+        SwingUtilities.invokeAndWait(studio::componentClosed);
+        settle();
+        RackService.getDefault().getRack().setProjectDir(before);
+    }
+
+    private Path project(String name, String... tags) throws Exception {
+        Path dir = Files.createDirectory(tmp.resolve(name));
+        BlockWorkspace ws = new BlockWorkspace();
+        ws.activeDoc().root().setParam("tag", tags[0]);
+        for (int i = 1; i < tags.length; i++) {
+            ws.add().root().setParam("tag", tags[i]);
+        }
+        ws.setActive(0);
+        Files.writeString(dir.resolve(BlockIO.WORKSPACE_FILE), ws.toJson().toString(2) + "\n");
+        return dir;
+    }
+
+    private static void aim(Path dir) {
+        RackService.getDefault().getRack().setProjectDir(dir.toFile());
+    }
+
+    // ---- while the new project's file is being read ----------------------
+
+    @Test
+    @DisplayName("Save and Save All while the other project is being read write nothing into it, and say so")
+    void aSaveDuringTheLoad() throws Exception {
+        Runnable go = holdLane();
+        aim(blog);
+        SwingUtilities.invokeAndWait(() -> { });
+
+        edt(() -> assertThat(((BlockCanvas) field("canvas")).doc())
+                .as("no edit goes into components that are saved nowhere any more").isNull());
+        edt(() -> call("saveComponent"));
+        edt(studio::saveAllComponents);
+        go.run();
+        settle();
+
+        assertThat(blog.resolve("src")).as("the shop's components are not the blog's").doesNotExist();
+        assertThat(shop.resolve("src")).doesNotExist();
+        assertThat(refused).hasSize(2).containsOnly(
+                Bundle.BlockStudioTopComponent_stillReading(BlockIO.WORKSPACE_FILE));
+        assertThat(tags()).containsExactly("blog-post", "blog-list");
+
+        edt(() -> call("saveComponent"));
+        settle();
+        assertThat(blog.resolve("src/components/blog-post.js")).as("the control: read, it is saved").exists();
+    }
+
+    @Test
+    @DisplayName("a save while the same project's pulled file is being read is refused too: it would write the components from before the pull")
+    void aSaveDuringAReload() throws Exception {
+        Runnable go = holdLane();
+        edt(() -> studio.readAgainOverPendingEdits(shop.toFile()));
+
+        edt(() -> call("saveComponent"));
+        edt(studio::saveAllComponents);
+        go.run();
+        settle();
+
+        assertThat(shop.resolve("src")).doesNotExist();
+        assertThat(refused).hasSize(2).containsOnly(Bundle.BlockStudioTopComponent_stillReading(BlockIO.WORKSPACE_FILE));
+    }
+
+    @Test
+    @DisplayName("two project changes in a row: the first one's components are never on screen under the second one's name")
+    void theNewestLoadWins() throws Exception {
+        Path docs = project("docs", "docs-page");
+        Runnable go = holdLane();
+        aim(blog);
+        SwingUtilities.invokeAndWait(() -> { });
+        CountDownLatch blogIsRead = new CountDownLatch(1);
+        CountDownLatch docsMayRead = new CountDownLatch(1);
+        lane().post(() -> {
+            blogIsRead.countDown();
+            await(docsMayRead);
+        });
+        aim(docs);
+        SwingUtilities.invokeAndWait(() -> { });
+        go.run();
+        await(blogIsRead);
+
+        edt(() -> call("saveComponent"));
+        docsMayRead.countDown();
+        settle();
+
+        assertThat(docs.resolve("src")).as("the blog's component is not the docs'").doesNotExist();
+        assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_stillReading(BlockIO.WORKSPACE_FILE));
+        assertThat(tags()).containsExactly("docs-page");
+    }
+
+    @Test
+    @DisplayName("an edit made while a pulled file is being read is not kept, and that is said")
+    void anEditDuringAReload() throws Exception {
+        Runnable go = holdLane();
+        edt(() -> reload(Bundle.BlockStudioTopComponent_reloaded(BlockIO.WORKSPACE_FILE)));
+        person.typed = "shop-basket";
+        edt(this::editRoot);
+        edt(() -> {
+            // the edit's own save comes due while the file is still being read
+            ((javax.swing.Timer) field("saver")).stop();
+            studio.persist();
+        });
+        go.run();
+        settle();
+
+        assertThat(tags()).containsExactly("shop-cart", "shop-list");
+        assertThat(refused).isEmpty();
+        String[] status = new String[1];
+        edt(() -> status[0] = studio.statusText());
+        assertThat(status[0]).isEqualTo(Bundle.BlockStudioTopComponent_externalEditWins(BlockIO.WORKSPACE_FILE));
+    }
+
+    // ---- under a question ------------------------------------------------
+
+    @Test
+    @DisplayName("Delete, answered after another project was opened, deletes nothing there and says so")
+    void deleteUnderAChange() throws Exception {
+        person.meanwhile = () -> openAndLoad(blog);
+
+        edt(() -> call("removeComponent"));
+        settle();
+
+        assertThat(person.asked).hasSize(1);
+        assertThat(tags()).containsExactly("blog-post", "blog-list");
+        assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_left());
+        assertThat(components(shop)).contains("shop-cart").contains("shop-list");
+    }
+
+    @Test
+    @DisplayName("Delete, answered while the other project is still being read, deletes nothing and says so")
+    void deleteUnderAnUnfinishedLoad() throws Exception {
+        Runnable go = holdLane();
+        person.meanwhile = () -> {
+            aim(blog);
+            pump();
+        };
+
+        edt(() -> call("removeComponent"));
+        go.run();
+        settle();
+
+        assertThat(tags()).containsExactly("blog-post", "blog-list");
+        assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_left());
+    }
+
+    @Test
+    @DisplayName("the parameters of a piece, confirmed after another project was opened, change nothing and say so")
+    void parametersUnderAChange() throws Exception {
+        String shopBefore = components(shop);
+        String blogBefore = components(blog);
+        person.typed = "typed-tag";
+        person.meanwhile = () -> openAndLoad(blog);
+
+        edt(this::editRoot);
+        settle();
+
+        assertThat(tags()).containsExactly("blog-post", "blog-list");
+        assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_left());
+        assertThat(components(shop)).isEqualTo(shopBefore);
+        assertThat(components(blog)).isEqualTo(blogBefore);
+    }
+
+    @Test
+    @DisplayName("Open Component, chosen after another project was opened, replaces nothing there and says so")
+    void openUnderAChange() throws Exception {
+        Path file = componentNamed("blog-post");
+        String blogBefore = components(blog);
+        BlockDoc[] onCanvas = new BlockDoc[1];
+        choose(file);
+        person.meanwhile = () -> {
+            openAndLoad(blog);
+            onCanvas[0] = studio.currentDoc();
+        };
+
+        edt(() -> call("openComponent"));
+        settle();
+
+        edt(() -> assertThat(studio.currentDoc()).as("the blog's own blog-post").isSameAs(onCanvas[0]));
+        assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_left());
+        assertThat(components(blog)).isEqualTo(blogBefore);
+    }
+
+    @Test
+    @DisplayName("the project changes while the chosen file is being read: it goes nowhere, and that is said")
+    void openReadUnderAChange() throws Exception {
+        choose(componentNamed("blog-post"));
+        String blogBefore = components(blog);
+        Runnable go = holdLane();
+
+        edt(() -> call("openComponent"));
+        aim(blog);
+        SwingUtilities.invokeAndWait(() -> { });
+        go.run();
+        settle();
+
+        assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_left());
+        assertThat(components(blog)).isEqualTo(blogBefore);
+    }
+
+    @Test
+    @DisplayName("the control: with no change under the question, all three do what was asked")
+    void nothingUnderTheQuestion() throws Exception {
+        person.typed = "shop-basket";
+        edt(this::editRoot);
+        settle();
+        assertThat(tags()).containsExactly("shop-basket", "shop-list");
+
+        choose(componentNamed("shop-card"));
+        edt(() -> call("openComponent"));
+        settle();
+        assertThat(tags()).containsExactly("shop-basket", "shop-list", "shop-card");
+
+        edt(() -> call("removeComponent"));
+        settle();
+        assertThat(tags()).containsExactly("shop-basket", "shop-list");
+        assertThat(refused).isEmpty();
+    }
+
+    // ---- the window ------------------------------------------------------
+
+    /** The chooser, which needs a screen, answers with {@code file} after what happens meanwhile. */
+    private void choose(Path file) {
+        studio.chosenForTest = () -> {
+            person.meanwhile.run();
+            return file.toFile();
+        };
+    }
+
+    /** A file Block Studio made, somewhere else. */
+    private Path componentNamed(String tag) throws Exception {
+        BlockWorkspace other = new BlockWorkspace();
+        other.activeDoc().root().setParam("tag", tag);
+        return Files.writeString(tmp.resolve(tag + ".js"), BlockCodegen.generate(other.activeDoc()).code());
+    }
+
+    private void editRoot() {
+        try {
+            Method m = BlockStudioTopComponent.class.getDeclaredMethod("editParamsDialog", Block.class);
+            m.setAccessible(true);
+            m.invoke(studio, studio.currentDoc().root());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** What the watch over the file does when somebody else changed it. */
+    private void reload(String note) {
+        try {
+            Method m = BlockStudioTopComponent.class.getDeclaredMethod("loadForAim", String.class);
+            m.setAccessible(true);
+            m.invoke(studio, note);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Object field(String name) {
+        try {
+            Field f = BlockStudioTopComponent.class.getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(studio);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void call(String method) {
+        try {
+            Method m = BlockStudioTopComponent.class.getDeclaredMethod(method);
+            m.setAccessible(true);
+            m.invoke(studio);
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException(e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private List<String> tags() throws Exception {
+        List<String> out = new ArrayList<>();
+        edt(() -> out.addAll(studio.currentWorkspace().tags()));
+        return out;
+    }
+
+    private static String components(Path project) throws Exception {
+        return Files.readString(project.resolve(BlockIO.WORKSPACE_FILE));
+    }
+
+    // ---- threads ---------------------------------------------------------
+
+    private void edt(Runnable gesture) throws Exception {
+        SwingUtilities.invokeAndWait(() -> Lookups.executeWith(
+                new ProxyLookup(Lookups.fixed(person), Lookup.getDefault()), gesture));
+    }
+
+    /** EDT, under a question: the other events run until now. */
+    private static void pump() {
+        SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        EventQueue.invokeLater(loop::exit);
+        loop.enter();
+    }
+
+    /** EDT, under a question: another project is opened, read and shown. */
+    private static void openAndLoad(Path dir) {
+        aim(dir);
+        pump();
+        SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        lane().post(() -> EventQueue.invokeLater(loop::exit));
+        loop.enter();
+    }
+
+    private static RequestProcessor lane() {
+        try {
+            Field f = BlockStudioTopComponent.class.getDeclaredField("RP");
+            f.setAccessible(true);
+            return (RequestProcessor) f.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Runnable holdLane() {
+        CountDownLatch go = new CountDownLatch(1);
+        lane().post(() -> await(go));
+        return go::countDown;
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(20, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void settle() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            BlockStudioTopComponent.drainIoLane();
+            SwingUtilities.invokeAndWait(() -> { });
+        }
+    }
+
+    /** A person who fills in what is asked and says yes, after {@link #meanwhile}. */
+    private static final class Person extends DialogDisplayer {
+
+        final List<String> asked = new ArrayList<>();
+        Runnable meanwhile = () -> { };
+        String typed = "typed";
+
+        @Override
+        public Object notify(NotifyDescriptor question) {
+            asked.add(question.getTitle());
+            meanwhile.run();
+            if (question instanceof DialogDescriptor form) {
+                fields((Component) form.getMessage()).get(0).setText(typed);
+            }
+            return NotifyDescriptor.OK_OPTION;
+        }
+
+        private static List<JTextComponent> fields(Component root) {
+            List<JTextComponent> out = new ArrayList<>();
+            if (root instanceof JTextComponent text) {
+                out.add(text);
+            } else if (root instanceof Container c) {
+                for (Component child : c.getComponents()) {
+                    out.addAll(fields(child));
+                }
+            }
+            return out;
+        }
+
+        @Override
+        public java.awt.Dialog createDialog(DialogDescriptor descriptor) {
+            throw new UnsupportedOperationException();
+        }
+    }
+}

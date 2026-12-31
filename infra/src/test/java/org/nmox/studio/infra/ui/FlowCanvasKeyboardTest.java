@@ -54,6 +54,11 @@ class FlowCanvasKeyboardTest {
         public void wireRefused(InfraNode from, InfraNode to, boolean duplicate) {
             events.add("refused " + from.id + ">" + to.id);
         }
+
+        @Override
+        public void designLeft() {
+            events.add("design left");
+        }
     });
 
     FlowCanvasKeyboardTest() {
@@ -117,6 +122,36 @@ class FlowCanvasKeyboardTest {
         canvas.setLocked(false);
         key("W");
         assertThat(offered).as("the lock was the only reason").containsExactly(List.of(droplet));
+    }
+
+    @Test
+    @DisplayName("another design came in under the chooser, with the same ids: no wire is drawn in it, and the window is told")
+    void theDesignChangesUnderTheChooser() {
+        canvas.wireChooser = (from, targets) -> {
+            graph.clear();
+            InfraNode other = graph.addNode(NodeKind.VPC, 0, 0);
+            InfraNode server = graph.addNode(NodeKind.DROPLET, 200, 0);
+            assertThat(graph.canConnect(other, server)).as("the fixture: a wire it could take").isTrue();
+            return targets.get(0);
+        };
+        key("RIGHT");
+        key("W");
+
+        assertThat(graph.getWires()).isEmpty();
+        assertThat(events).contains("design left");
+    }
+
+    @Test
+    @DisplayName("a cloud operation takes the canvas under the chooser: no wire")
+    void theCanvasIsLockedUnderTheChooser() {
+        canvas.wireChooser = (from, targets) -> {
+            canvas.setLocked(true);
+            return targets.get(0);
+        };
+        key("RIGHT");
+        key("W");
+
+        assertThat(graph.getWires()).isEmpty();
     }
 
     @Test

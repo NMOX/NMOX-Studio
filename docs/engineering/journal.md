@@ -20,6 +20,34 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.13
+
+An answer goes to the project it was asked about (G2 to G6 of the 3.25 work
+order), and a failed checkout keeps its hands off.
+
+1. **Read the old code beside the new.** The worst find of the review was
+   not in the change. `git reset --hard` had stood behind a failed checkout
+   since 2.62.0, with a comment that proved it safe: the tree was clean when
+   it was looked at. It was looked at before the question.
+2. **A test over a stand-in proves the stand-in.** The GIT device carried the
+   folder of the press to its last command, and the test showed the commit in
+   the right place. In the product the device is gone by then: a project
+   change mounts another rack. The bare `Rack` of the test keeps it.
+3. **A list is only as good as what it can see.** `AskedInLedgerTest` read
+   every dialog of the platform and none of our own. Two of those were open.
+   And its control passed with the wrong count, because it asked who was
+   named and not how often.
+4. **What is said must be seen.** Four tests were green alone and red in the
+   whole module: a trust sentence holds the status line for fifteen seconds.
+   It does so for a person too.
+5. **The soak's rare red was the product's.** One Windows build in ten: the
+   system refused to replace a file that something had open. The report's
+   second dialog was called "Error", and that was the whole answer. It took a
+   runner to print it.
+6. **Two gits, two opinions.** The product's git goes by the system's
+   settings and the fixture's by none, so on Windows a file that the one
+   restored was a change to the other.
+
 ## 2026-12-30: v3.24.12
 
 Nothing typed is lost quietly (L1), and the first hour (N1), of the 3.25

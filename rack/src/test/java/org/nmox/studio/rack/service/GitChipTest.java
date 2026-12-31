@@ -231,7 +231,9 @@ class GitChipTest {
                 .contains("refreshCount();");
         assertThat(strip).as("the tooltip says why there is no count")
                 .contains("waiting ? Bundle.GitStatusLine_chipTooltipWaiting(");
-        assertThat(strip.split("saysWhyNot\\(\\);", -1).length - 1)
+        String pulls = Files.readString(Path.of("src/main/java/org/nmox/studio/rack/service/GitPullRequests.java"),
+                StandardCharsets.UTF_8);
+        assertThat((strip + pulls).split("saysWhyNot(\\.run)?\\(\\);|if \\(refusedIn\\(dir\\)\\)", -1).length - 1)
                 .as("each verb that needs git says why it did nothing").isGreaterThanOrEqualTo(4);
     }
 
@@ -262,30 +264,40 @@ class GitChipTest {
         String source = Files.readString(Path.of(
                 "src/main/java/org/nmox/studio/rack/service/GitStatusLine.java"),
                 StandardCharsets.UTF_8);
+        String pulls = Files.readString(Path.of(
+                "src/main/java/org/nmox/studio/rack/service/GitPullRequests.java"),
+                StandardCharsets.UTF_8);
 
         // exactly the LAWFUL spawn sites: the status refresh (1), the
-        // commit-message draft's stat+diff pair (2, v2.50.0), gh pr list
-        // (1, v2.51.0), and v2.62.0's review threads (gh api, 1) + checkout
-        // (git status + gh pr checkout + the failed-attempt porcelain re-read
-        // and reset --hard, 4; porcelain() is a private helper reached only
+        // commit-message draft's stat+diff pair (2, v2.50.0); and in the
+        // pull requests' own class gh pr list (1, v2.51.0), and v2.62.0's review threads (gh api, 1) + checkout
+        // (git status + gh pr checkout + the failed-attempt porcelain re-read,
+        // diff-index and reset --merge, 5; the helpers are reached only
         // from the guarded checkoutPull) — a new site fails here until it
         // takes the guard below
         assertThat(source.split("runBounded", -1).length - 1)
                 .as("only the enumerated process launch sites")
-                .isEqualTo(9);
+                .isEqualTo(3);
+        assertThat(pulls.split("runs\\.run\\(", -1).length - 1).isEqualTo(7);
+        assertThat(pulls).as("and one way to start them, which refuses once trust was taken back")
+                .containsOnlyOnce("ProcessSupport::runTrusted").doesNotContain("runBounded");
 
         // and every spawning method opens with the boot guard, before
         // any process code
         for (String sig : new String[] {"private void refreshCount()",
                 "private void draftCommitMessage()",
-                "private void showPullRequests()",
+                "void show()",
                 "private void showReviewThreads(",
                 "private void checkoutPull("}) {
-            String body = method(source, sig);
-            assertThat(body).as(sig).contains("if (!chip.mayRunProcess())");
-            assertThat(body.indexOf("mayRunProcess"))
+            boolean ofTheChip = source.contains(sig);
+            String body = ofTheChip ? method(source, sig)
+                    : pulls.substring(pulls.indexOf(sig), pulls.indexOf("\n    }", pulls.indexOf(sig)));
+            // what follows from a list asks about the list's folder, not the chip's (3.24.13)
+            String guard = ofTheChip || sig.equals("void show()") ? "if (!chip.mayRunProcess())" : "if (refusedIn(dir))";
+            assertThat(body).as(sig).contains(guard);
+            assertThat(body.indexOf(guard))
                     .as("guard precedes the spawn in " + sig)
-                    .isLessThan(body.indexOf("runBounded"));
+                    .isLessThan(body.indexOf(ofTheChip ? "runBounded" : "runs.run("));
         }
 
         // the timer only pokes refreshCount (through RP) — no second path

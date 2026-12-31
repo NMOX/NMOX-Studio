@@ -187,6 +187,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_cannotSave=API Studio can't save its workspace",
     "ApiClientTopComponent_notPersisted=Changes are not being persisted: {0}",
     "ApiClientTopComponent_changedOnDisk={0} changed on disk — Reload?",
+    "ApiClientTopComponent_reloadLeft=Nothing was reloaded: the workspace this message was about is not open any more.",
     "ApiClientTopComponent_unsavedEditsReload=You have unsaved edits; click to reload from disk and discard them",
     "ApiClientTopComponent_reloaded=Reloaded {0}",
     "ApiClientTopComponent_pickedUpChanges=Picked up changes made outside the studio",
@@ -1931,9 +1932,14 @@ public final class ApiClientTopComponent extends TopComponent {
             // screen until the user reloads, and a further edit's save is
             // refused by writeSnapshot's check rather than written over it
             saveDebounce.stop();
+            Workspace shown = workspace; // the balloon stays up, and its Reload is about this one
             balloon(Bundle.ApiClientTopComponent_changedOnDisk(WorkspaceIO.FILENAME),
                     Bundle.ApiClientTopComponent_unsavedEditsReload(),
                     false, e -> {
+                        if (org.nmox.studio.core.util.AskedIn.reading(shown).left(workspace,
+                                () -> verdict(Bundle.ApiClientTopComponent_reloadLeft(), FAIL_RED))) {
+                            return; // what was typed since belongs to another workspace
+                        }
                         saveDebounce.stop();
                         loadWorkspace();
                     });

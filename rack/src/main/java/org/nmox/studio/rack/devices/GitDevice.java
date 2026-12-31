@@ -3,6 +3,8 @@ package org.nmox.studio.rack.devices;
 import java.awt.Color;
 import java.io.File;
 import java.util.List;
+import org.nmox.studio.core.util.AskedIn;
+import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.rack.ui.controls.LcdDisplay;
 import org.nmox.studio.rack.ui.controls.Led;
 import org.nmox.studio.rack.ui.controls.RackButton;
@@ -73,13 +75,21 @@ public class GitDevice extends CommandDevice {
             refuseLaunch(refused);
             return;
         }
-        String msg = commitMessage.get();
+        final AskedIn<File> pressedIn = AskedIn.project(projectDir());
+        String msg = commitMessage.apply(start);
         if (msg != null && !msg.isBlank()) {
+            // the rack goes with its project, and this device with the rack
+            if (left(pressedIn, start, false)) {
+                return;
+            }
             // decided just above, for this folder
             execDecided(org.nmox.studio.core.util.GitFacts.own("add", "-A"), java.util.Map.of(), start, line -> {
             }, code -> {
+                if (left(pressedIn, start, code == 0)) {
+                    return;
+                }
                 if (code == 0) {
-                    launch(org.nmox.studio.core.util.GitFacts.own("commit", "-m", msg));
+                    launchIn(start, org.nmox.studio.core.util.GitFacts.own("commit", "-m", msg));
                 } else {
                     onEdt(() -> statusLcd.setText("ADD FAILED [" + code + "]"));
                 }
@@ -87,16 +97,42 @@ public class GitDevice extends CommandDevice {
         }
     }
 
-    /** Asks for the commit message; null when the person cancelled. Tests replace it. */
-    static java.util.function.Supplier<String> commitMessage = GitDevice::askCommitMessage;
+    /**
+     * Another project was opened since COMMIT was pressed: the rest is not
+     * done, and that is said on the status line, because this faceplate is
+     * no longer on screen. Carried on, git would get the variables of the
+     * other project's rack and {@code .env} file.
+     */
+    private boolean left(AskedIn<File> pressedIn, File start, boolean staged) {
+        if (pressedIn.left(projectDir(), () -> sayNotCommitted(start, "another project was opened", staged))) {
+            return true;
+        }
+        if (isDisposed()) {
+            sayNotCommitted(start, "this device was removed", staged);
+            return true;
+        }
+        return false;
+    }
+
+    private void sayNotCommitted(File start, String because, boolean staged) {
+        String name = PlainText.visible(start.getName());
+        org.nmox.studio.rack.service.SpokenRefusal.say(getTitle() + ": nothing was committed in " + name
+                + ", because " + because + ". "
+                + (staged ? "The changes are staged. " : "") + "Open " + name + " and press COMMIT again.");
+    }
+
+    /** Asks for the message of a commit in a folder; null when the person cancelled. Tests replace it. */
+    static java.util.function.Function<File, String> commitMessage = GitDevice::askCommitMessage;
 
     /** Puts the commit-message prompt back to production. */
     static void resetCommitMessage() {
         commitMessage = GitDevice::askCommitMessage;
     }
 
-    private static String askCommitMessage() {
-        NotifyDescriptor.InputLine input = new NotifyDescriptor.InputLine("Commit message:", "Commit");
+    private static String askCommitMessage(File start) {
+        // the name is in the title: the platform reads an & in the label as a mnemonic
+        NotifyDescriptor.InputLine input = new NotifyDescriptor.InputLine("Commit message:",
+                "Commit \u2014 " + PlainText.plain(PlainText.visible(start.getName())));
         return DialogDisplayer.getDefault().notify(input) == NotifyDescriptor.OK_OPTION
                 ? input.getInputText() : null;
     }

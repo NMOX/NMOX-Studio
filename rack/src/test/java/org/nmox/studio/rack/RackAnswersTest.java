@@ -1,0 +1,491 @@
+package org.nmox.studio.rack;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.EventQueue;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import javax.swing.JButton;
+import javax.swing.JList;
+import javax.swing.SwingUtilities;
+import org.json.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.rack.devices.DeviceCatalog;
+import org.nmox.studio.rack.gallery.RackGallery;
+import org.nmox.studio.rack.model.Rack;
+import org.nmox.studio.rack.model.RackDevice;
+import org.nmox.studio.rack.model.RackIO;
+import org.nmox.studio.rack.projectstudio.RackPresets;
+import org.nmox.studio.rack.service.RackService;
+import org.openide.DialogDescriptor;
+import org.openide.DialogDisplayer;
+import org.openide.NotifyDescriptor;
+import org.openide.util.Lookup;
+import org.openide.util.RequestProcessor;
+import org.openide.util.lookup.Lookups;
+import org.openide.util.lookup.ProxyLookup;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The rack window replaces the rack it was asked about (3.24.13). Every
+ * question runs the event thread, and another project opened under one brings
+ * its own devices into the same rack: the yes was given for the devices that
+ * were there. Over the product's rack, which reads each project's own patch.
+ */
+class RackAnswersTest {
+
+    @TempDir Path tmp;
+    private final Rack rack = RackService.getDefault().getRack();
+    private File before;
+    private Path shop;
+    private Path blog;
+    private RackTopComponent window;
+    private final Person person = new Person();
+    private final AskedOfThePerson events = new AskedOfThePerson(person);
+
+    @BeforeEach
+    void twoProjects() throws Exception {
+        Toolkit.getDefaultToolkit().getSystemEventQueue().push(events);
+        before = rack.getProjectDir();
+        shop = project("shop", "console");
+        blog = project("blog", "http");
+        rack.setProjectDir(shop.toFile());
+        settle();
+        SwingUtilities.invokeAndWait(() -> {
+            window = new RackTopComponent();
+            window.componentOpened();
+        });
+        assertThat(types()).as("the fixture: the shop's own rack").containsExactly("console");
+    }
+
+    @AfterEach
+    void close() throws Exception {
+        SwingUtilities.invokeAndWait(window::componentClosed);
+        settle();
+        // an export opens what it wrote; an editor left open is another class's "current file"
+        // (the window system of a test keeps a closed window as the active one, so another becomes that first)
+        SwingUtilities.invokeAndWait(() -> {
+            org.openide.windows.TopComponent plain = new org.openide.windows.TopComponent();
+            plain.open();
+            plain.requestActive();
+            List.copyOf(org.openide.windows.TopComponent.getRegistry().getOpened())
+                    .forEach(org.openide.windows.TopComponent::close);
+        });
+        rack.setProjectDir(before);
+        settle();
+        SwingUtilities.invokeAndWait(events::leave);
+    }
+
+    private Path project(String name, String type) throws Exception {
+        Path dir = Files.createDirectory(tmp.resolve(name));
+        Files.writeString(dir.resolve(RackIO.DEFAULT_FILENAME), patch(type));
+        return dir;
+    }
+
+    private static String patch(String type) {
+        return "{\"version\":1,\"devices\":[{\"type\":\"" + type + "\",\"state\":{}}],\"cables\":[]}";
+    }
+
+    /** Something a yes would throw away, so that the question is asked. */
+    private void unsavedDevice() throws Exception {
+        edt(() -> rack.addDevice(DeviceCatalog.byId("sonar").orElseThrow().create()));
+    }
+
+    private void toTheBlog() {
+        rack.setProjectDir(blog.toFile());
+        pump();
+    }
+
+    private void theBlogsRackStands() throws Exception {
+        settle();
+        assertThat(types()).as("the blog's own rack").containsExactly("http");
+        assertThat(person.told).containsExactly(Bundle.RackTopComponent_notReplaced());
+    }
+
+    // ---- "replace the rack?" ----------------------------------------------
+
+    @Test
+    @DisplayName("Load Patch: a yes for the shop's rack leaves the blog's alone, and that is said")
+    void loadPatch() throws Exception {
+        unsavedDevice();
+        person.under(1, this::toTheBlog);
+
+        edt(() -> button(Bundle.RackTopComponent_loadPatch()).doClick());
+
+        theBlogsRackStands();
+    }
+
+    @Test
+    @DisplayName("Load Patch: the project changes while the file is being read")
+    void loadPatchDuringTheRead() throws Exception {
+        CountDownLatch go = holdLane();
+        edt(() -> button(Bundle.RackTopComponent_loadPatch()).doClick());
+        rack.setProjectDir(blog.toFile());
+        go.countDown();
+
+        theBlogsRackStands();
+        assertThat(person.asked).as("nothing was unsaved, so nothing was asked").isEmpty();
+    }
+
+    @Test
+    @DisplayName("a preset: a yes for the shop's rack leaves the blog's alone")
+    void preset() throws Exception {
+        unsavedDevice();
+        person.under(1, this::toTheBlog);
+
+        edt(() -> call("mountPreset", new Class<?>[]{RackPresets.class}, RackPresets.values()[0]));
+
+        theBlogsRackStands();
+    }
+
+    @Test
+    @DisplayName("a shared rack: the project changes under the second question, the one about replacing")
+    void sharedRack() throws Exception {
+        unsavedDevice();
+        person.under(2, this::toTheBlog);
+
+        edt(() -> call("mountShared", new Class<?>[]{JSONObject.class, File.class},
+                new JSONObject(patch("tempo")), shop.toFile()));
+
+        theBlogsRackStands();
+        assertThat(person.asked).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("the gallery: the project changes under \u201creplace the rack?\u201d for one of the product's own racks")
+    void gallery() throws Exception {
+        unsavedDevice();
+        person.under(2, this::toTheBlog);
+
+        edt(window::showGallery);
+
+        theBlogsRackStands();
+        assertThat(person.asked).hasSize(2);
+    }
+
+    // ---- an import --------------------------------------------------------
+
+    @Test
+    @DisplayName("Import: the project changes under the chooser: the file is not offered to the blog")
+    void importUnderTheChooser() throws Exception {
+        File shared = Files.writeString(tmp.resolve("shared.json"), patch("tempo")).toFile();
+        window.chosenForTest = () -> {
+            toTheBlog();
+            return shared;
+        };
+
+        edt(() -> call("importRack", new Class<?>[0]));
+        settle();
+
+        assertThat(types()).containsExactly("http");
+        assertThat(person.asked).as("no list of what comes with it").isEmpty();
+        assertThat(person.told).containsExactly(Bundle.RackTopComponent_importAimMoved());
+    }
+
+    @Test
+    @DisplayName("the gallery's Import: the project changes under the gallery: no chooser for a project nobody chose it in")
+    void importFromTheGallery() throws Exception {
+        List<String> chooser = new ArrayList<>();
+        window.chosenForTest = () -> {
+            chooser.add("opened");
+            return null;
+        };
+        person.galleryOption = 2;
+        person.under(1, this::toTheBlog);
+
+        edt(window::showGallery);
+        settle();
+
+        assertThat(chooser).isEmpty();
+        assertThat(person.told).containsExactly(Bundle.RackTopComponent_galleryAimMoved());
+    }
+
+    // ---- what was saved ---------------------------------------------------
+
+    @Test
+    @DisplayName("a device added while Save Patch is writing is unsaved work, and is asked about")
+    void addedDuringTheSave() throws Exception {
+        CountDownLatch go = holdLane();
+        edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+        unsavedDevice();
+        go.countDown();
+        settle();
+        person.answers = false;
+
+        edt(() -> button(Bundle.RackTopComponent_loadPatch()).doClick());
+        settle();
+
+        assertThat(person.asked).hasSize(1);
+        assertThat(types()).containsExactly("console", "sonar");
+    }
+
+    @Test
+    @DisplayName("the shop's save lands after the blog was opened: the blog's unsaved work is still asked about")
+    void savedInAnotherProject() throws Exception {
+        edt(() -> {
+            button(Bundle.RackTopComponent_savePatch()).doClick();
+            lane().post(() -> { }).waitFinished(); // written, and what follows from it waits for this event
+            rack.setProjectDir(blog.toFile());
+            rack.addDevice(DeviceCatalog.byId("sonar").orElseThrow().create());
+        });
+        settle();
+        person.answers = false;
+
+        edt(() -> button(Bundle.RackTopComponent_loadPatch()).doClick());
+        settle();
+
+        assertThat(person.asked).hasSize(1);
+        assertThat(types()).containsExactly("http", "sonar");
+    }
+
+    // ---- the CI pipeline ----------------------------------------------------
+
+    private void export() throws Exception {
+        edt(() -> button(Bundle.RackTopComponent_exportCi()).doClick());
+        settle();
+    }
+
+    @Test
+    @DisplayName("Export CI: a pipeline the person has worked on is not written over without a yes")
+    void exportOverSomebodysWork() throws Exception {
+        Path pipeline = shop.resolve(".github/workflows/nmox-rack.yml");
+        export();
+        String ours = Files.readString(pipeline);
+        export();
+        assertThat(person.asked).as("the same text again is nothing to ask about").isEmpty();
+
+        Files.writeString(pipeline, "mine\n");
+        person.answers = false;
+        export();
+        assertThat(person.asked).hasSize(1);
+        assertThat(pipeline).hasContent("mine\n");
+
+        person.answers = true;
+        export();
+        assertThat(Files.readString(pipeline)).isEqualTo(ours);
+    }
+
+    @Test
+    @DisplayName("Export CI: the yes is for the shop's file, and for what stood in it")
+    void exportUnderAChange() throws Exception {
+        Path pipeline = shop.resolve(".github/workflows/nmox-rack.yml");
+        Files.createDirectories(pipeline.getParent());
+        Files.writeString(pipeline, "mine\n");
+        person.under(1, () -> {
+            toTheBlog();
+            try {
+                Files.writeString(pipeline, "mine, and more\n");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            person.answers = false; // to the next one
+        });
+
+        export();
+
+        assertThat(person.asked).as("asked again: another text stands there").hasSize(2);
+        assertThat(pipeline).hasContent("mine, and more\n");
+        assertThat(blog.resolve(".github")).doesNotExist();
+    }
+
+    @Test
+    @DisplayName("the control: with no change under the question, each does what was asked")
+    void nothingUnderTheQuestion() throws Exception {
+        unsavedDevice();
+        edt(() -> button(Bundle.RackTopComponent_loadPatch()).doClick());
+        settle();
+        assertThat(types()).containsExactly("console");
+
+        window.chosenForTest = () -> tmp.resolve("shared.json").toFile();
+        Files.writeString(tmp.resolve("shared.json"), patch("tempo"));
+        edt(() -> call("importRack", new Class<?>[0]));
+        settle();
+        assertThat(types()).containsExactly("tempo");
+
+        edt(window::showGallery);
+        settle();
+        assertThat(types()).isNotEmpty().isNotEqualTo(List.of("tempo"));
+        assertThat(person.told).isEmpty();
+    }
+
+    // ---- the window -------------------------------------------------------
+
+    private List<String> types() throws Exception {
+        List<String> out = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> rack.getDevices().stream().map(RackDevice::getTypeId).forEach(out::add));
+        return out;
+    }
+
+    private JButton button(String text) {
+        return all(window, JButton.class).stream().filter(b -> text.equals(b.getText())).findFirst().orElseThrow();
+    }
+
+    private static <T> List<T> all(Component root, Class<T> type) {
+        List<T> out = new ArrayList<>();
+        if (type.isInstance(root)) {
+            out.add(type.cast(root));
+        }
+        if (root instanceof Container c) {
+            for (Component child : c.getComponents()) {
+                out.addAll(all(child, type));
+            }
+        }
+        return out;
+    }
+
+    private void call(String method, Class<?>[] types, Object... args) {
+        try {
+            Method m = RackTopComponent.class.getDeclaredMethod(method, types);
+            m.setAccessible(true);
+            m.invoke(window, args);
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException(e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // ---- threads ----------------------------------------------------------
+
+    /** What any event asks is asked of the person: a gesture's, and what a worker posts after it. */
+    private static final class AskedOfThePerson extends EventQueue {
+
+        private final Person person;
+
+        AskedOfThePerson(Person person) {
+            this.person = person;
+        }
+
+        @Override
+        protected void dispatchEvent(java.awt.AWTEvent event) {
+            Lookups.executeWith(new ProxyLookup(Lookups.fixed(person), Lookup.getDefault()),
+                    () -> super.dispatchEvent(event));
+        }
+
+        void leave() {
+            pop();
+        }
+    }
+
+    private static void edt(Runnable gesture) throws Exception {
+        SwingUtilities.invokeAndWait(gesture);
+    }
+
+    private static void pump() {
+        SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        EventQueue.invokeLater(loop::exit);
+        loop.enter();
+    }
+
+    private static RequestProcessor lane() {
+        try {
+            Field f = RackTopComponent.class.getDeclaredField("SAVE_RP");
+            f.setAccessible(true);
+            return (RequestProcessor) f.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static CountDownLatch holdLane() {
+        CountDownLatch go = new CountDownLatch(1);
+        lane().post(() -> {
+            try {
+                assertThat(go.await(20, TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        return go;
+    }
+
+    private static void settle() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            lane().post(() -> { }).waitFinished();
+            org.nmox.studio.rack.service.Heard.patchesAreRead();
+            SwingUtilities.invokeAndWait(() -> { });
+        }
+    }
+
+    /** Says yes to every question, after what happens under it; keeps what it was only told. */
+    private static final class Person extends DialogDisplayer {
+
+        final List<String> asked = new ArrayList<>();
+        final List<String> told = new ArrayList<>();
+        boolean answers = true;
+        /** The gallery's buttons: 0 mounts, 2 imports a file. */
+        int galleryOption;
+        private int at;
+        private Runnable meanwhile = () -> { };
+
+        void under(int question, Runnable happens) {
+            at = question;
+            meanwhile = happens;
+        }
+
+        @Override
+        public Object notify(NotifyDescriptor question) {
+            if (question instanceof NotifyDescriptor.Message) {
+                told.add(text(question.getMessage()));
+                return NotifyDescriptor.OK_OPTION;
+            }
+            asked.add(question.getTitle());
+            boolean yes = answers;
+            Function<NotifyDescriptor, Object> answer = q -> yes ? NotifyDescriptor.YES_OPTION : NotifyDescriptor.NO_OPTION;
+            if (question instanceof DialogDescriptor gallery) {
+                chooseOneOfOurs((Component) gallery.getMessage());
+                answer = q -> q.getOptions()[galleryOption];
+            } else if (question.getOptions() != null && question.getOptions().length == 2
+                    && question.getOptions()[0] instanceof String) {
+                answer = q -> q.getOptions()[0]; // Mount
+            }
+            if (asked.size() == at) {
+                meanwhile.run();
+            }
+            return answer.apply(question);
+        }
+
+        private static String text(Object message) {
+            return message instanceof Component c ? String.join("", all(c, javax.swing.text.JTextComponent.class).stream()
+                    .map(javax.swing.text.JTextComponent::getText).toList()) : String.valueOf(message);
+        }
+
+        /** The shelf is listed off the event thread: it is waited for, and a preset is selected. */
+        private static void chooseOneOfOurs(Component gallery) {
+            JList<?> shelf = all(gallery, JList.class).get(0);
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            while (shelf.getModel().getSize() == 0 && System.nanoTime() < until) {
+                pump();
+                Thread.onSpinWait();
+            }
+            for (int i = 0; i < shelf.getModel().getSize(); i++) {
+                if (((RackGallery.Entry) shelf.getModel().getElementAt(i)).source() == RackGallery.Source.PRESET) {
+                    shelf.setSelectedIndex(i);
+                    return;
+                }
+            }
+            throw new IllegalStateException("the gallery lists no preset");
+        }
+
+        @Override
+        public java.awt.Dialog createDialog(DialogDescriptor descriptor) {
+            throw new UnsupportedOperationException();
+        }
+    }
+}

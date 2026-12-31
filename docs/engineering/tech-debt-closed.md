@@ -30,6 +30,47 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.13 (2026-12-31)
+
+### 180. Questions whose answer can reach another project
+Status: closed v3.24.13
+
+A dialog runs the event thread and a balloon stays up, so the project can
+change under both. `asked-in.txt` lists every question of a window that
+follows the project; these are its rows marked open. Each was found by
+reading. `AskedInLedgerTest` holds the list.
+
+- The Task Board: thirteen dialogs change the board that is loaded when they
+  close, most of them by position (package G4 of the work order).
+- Block Studio: Remove, Open and the parameters of a block (G5).
+- The rack window: Load Patch, the presets, the gallery's "replace the
+  rack?", the same question after a shared rack's list, and an import, whose
+  folder is taken after the chooser. The Infra Designer: a wire from a node
+  that has left the canvas (G6). The NPM explorer reads its folder one event
+  after the press; no question is involved, so it has no row (G6).
+- Found while the list was made, and in no package yet: **Resume** in the
+  balloon after a crash puts one project's devices into the rack of the
+  project that is open when it is clicked. API Studio's "changed on disk"
+  balloon reloads whatever is open, and what was typed there in the last
+  moment is lost. In Contract Studio a transaction, a token's owner and a
+  balance are looked up on the network that is chosen after the question,
+  and the event history is named with the contracts known after it.
+- Found by the review, in windows that stay open beside the rack: BLACKBOX's
+  **Export to project** writes the flight log into the project open by then,
+  and VERITAS's **Re-run failed** starts nothing and says nothing.
+- Smaller, from the same review: the status line's "Checked out" does not
+  name the project, a folder that was deleted under the question is reported
+  as a missing `gh`, and a device's failure notice names the project that is
+  open, not the one the command ran in.
+
+**Closed by packages G4 to G6 of the work order.** An answer now acts on what
+it was asked about, or does nothing and says so. `asked-in.txt` has no open
+row left. Found on the way and mended as well: the Task Board could write an
+older board over a pulled one; Block Studio's Save during a load wrote one
+project's component into another's `src/components`; Save Patch marked a rack
+as saved that was changed during the save, or was another project's; and
+Export CI wrote over an edited `nmox-rack.yml` unasked.
+
 ## Closed by 3.24.12 (2026-12-30)
 
 ### 161. A few names make a Go starter that cannot build

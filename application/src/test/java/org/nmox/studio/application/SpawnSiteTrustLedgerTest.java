@@ -491,9 +491,8 @@ class SpawnSiteTrustLedgerTest {
                 + "runs in: the neutral folder (runBounded with no folder), and --global names the "
                 + "person's own configuration file whatever the folder"),
             Map.entry("org.nmox.studio.rack.service.GitStatusLine",
-                "GATED: fixed `git`/`gh` argv on the aim — porcelain (v1.40.0), gh pr list / gh api "
-                + "review comments (read-only, v2.51.0/v2.62.0), and gh pr checkout behind the "
-                + "GitCheckoutGuard clean-tree refusal + a safe-default confirm (v2.62.0). The argv "
+                "GATED: fixed `git` argv on the aim — porcelain (v1.40.0) and the staged diff of a "
+                + "commit draft (v2.50.0). The argv "
                 + "is fixed and that was never the whole question: git honours the repository's own "
                 + ".git/config, which can name programs to run (core.fsmonitor for status, measured "
                 + "3.5.7). Every spawn is behind GitChip.mayRunProcess, which since 3.5.7 also "
@@ -502,6 +501,14 @@ class SpawnSiteTrustLedgerTest {
                 + "itself names from there, both inside a trusted folder, the home folder never. "
                 + "Every git argv is GitFacts.own's, which switches core.fsmonitor off: a clone "
                 + "recorded in the index is statused under its own configuration"),
+            Map.entry("org.nmox.studio.rack.service.GitPullRequests",
+                "GATED: fixed `gh` argv on the aim — gh pr list / gh api review comments (read-only, "
+                + "v2.51.0/v2.62.0), and gh pr checkout behind the GitCheckoutGuard clean-tree refusal + a "
+                + "safe-default confirm (v2.62.0), with GitFacts.own's git status and reset around it. The "
+                + "press is behind GitChip.mayRunProcess, whose rule the GitStatusLine row above explains; what "
+                + "follows from the list runs in the list's own folder, asked about again by the same rule "
+                + "(3.24.13). All six go through one door, ProcessSupport.runTrusted, so a trust taken back "
+                + "under a dialog refuses the start"),
             Map.entry("org.nmox.studio.web3.ui.DocsContract",
                 "BLESSED: the docs forge's fixed `forge build` in a throwaway fixture project the "
                 + "scene itself just wrote, only when -Dnmox.shots.staged runs the forge (v2.164.0) and "
@@ -1213,7 +1220,7 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.ui.browser.fx.ComplexTextShaping", 1), Map.entry("org.nmox.studio.rack.devices.CommandProbe", 1),
             Map.entry("org.nmox.studio.infra.ops.OpsHub", 1), Map.entry("org.nmox.studio.infra.ops.ui.ReducedMotion", 1), Map.entry("org.nmox.studio.rack.service.GitWhere", 2),
             Map.entry("org.nmox.studio.infra.ops.remote.ProcessRemoteRunner", 1), Map.entry("org.nmox.studio.rack.projectstudio.EnvironmentDoctor", 1),
-            Map.entry("org.nmox.studio.ui.actions.GitSetupAction", 1), Map.entry("org.nmox.studio.rack.service.GitStatusLine", 9),
+            Map.entry("org.nmox.studio.ui.actions.GitSetupAction", 1), Map.entry("org.nmox.studio.rack.service.GitStatusLine", 3), Map.entry("org.nmox.studio.rack.service.GitPullRequests", 1),
             Map.entry("org.nmox.studio.web3.ui.DocsContract", 1), Map.entry("org.nmox.studio.rack.projectstudio.ImagePress", 1),
             Map.entry("org.nmox.studio.tools.npm.NpmService", 2), Map.entry("org.nmox.studio.rack.engine.PortScanner", 1),
             Map.entry("org.nmox.studio.editor.blame.LineBlame", 1), Map.entry("org.nmox.studio.ui.tasks.TasksTopComponent", 1),

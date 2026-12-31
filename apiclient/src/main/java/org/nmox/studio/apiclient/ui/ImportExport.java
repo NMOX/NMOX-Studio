@@ -162,10 +162,9 @@ final class ImportExport {
 
     /** EDT: what was read lands in the project it was asked for, or nowhere, and that is said. */
     private void stillIn(java.io.File from, Runnable land) {
-        if (java.util.Objects.equals(from, window.boundDir())) {
+        if (!org.nmox.studio.core.util.AskedIn.project(from).left(window.boundDir(), () -> window.verdict(
+                Bundle.ApiClientTopComponent_askedElsewhere(), ApiClientTopComponent.FAIL_RED))) {
             land.run();
-        } else {
-            window.verdict(Bundle.ApiClientTopComponent_askedElsewhere(), ApiClientTopComponent.FAIL_RED);
         }
     }
 

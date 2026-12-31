@@ -231,8 +231,13 @@ final class TasksIO {
     /** Atomic save, noted on {@code tracker} as our own write. */
     static void save(File projectDir, TaskBoard board, SelfWriteTracker tracker)
             throws IOException {
+        save(projectDir, board.toJson(), tracker);
+    }
+
+    /** The same for a board put into words already: one that goes on changing is not read on another thread. */
+    static void save(File projectDir, String board, SelfWriteTracker tracker) throws IOException {
         File f = fileFor(projectDir);
-        AtomicFiles.writeString(f.toPath(), board.toJson());
+        AtomicFiles.writeString(f.toPath(), board);
         tracker.noteSync(f);
     }
 

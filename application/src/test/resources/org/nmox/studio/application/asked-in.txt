@@ -1,0 +1,192 @@
+# Every question asked by a window that follows the project, and what happens
+# to its answer when the project has changed under it. AskedInLedgerTest reads
+# this file, and says there who is asked and what each word means.
+#
+#   <package>.<Class>.<method> | <classes> | <why>
+#
+# guarded n      the answer is compared through core.util.AskedIn
+# captured n     what it acts on was taken before the question
+# display n      nothing follows from the answer
+# open n by k    a known defect, item k of docs/engineering/tech-debt.md
+#
+# "new" is a constructor and "static" a field that is set when the class is
+# loaded. A row says "captured" on a reader's word: read the method before you
+# write it.
+
+apiclient.ui.ApiClientTopComponent.new | captured 6, display 2 | the questions of a send are asked for the send that waits, the AI's for a text already put together; the credentials balloon only opens the Variables dialog of what is shown by then
+apiclient.ui.ApiClientTopComponent.onForeignWorkspaceEdit | guarded 1, display 2 | "changed on disk" stays up; its click compares the workspace it was raised for
+apiclient.ui.ApiClientTopComponent.writeRefused | display 1 | a balloon without a click
+apiclient.ui.ApiClientTopComponent.writeSnapshot | display 1 | a balloon without a click
+
+apiclient.ui.CollectionsPane.deleteSelected | guarded 1 | the workspace the dialog was opened over
+apiclient.ui.CollectionsPane.renameSelected | guarded 1 | the workspace the dialog was opened over
+
+apiclient.ui.Environments.askEnvironmentName | guarded 1 | the workspace the dialog was opened over; its callers get no name when it was left
+apiclient.ui.Environments.deleteEnvironment | guarded 1 | the workspace the dialog was opened over
+apiclient.ui.Environments.editVariables | guarded 1, captured 1 | the dialog's rows are compared in closeVariables; "store it plain?" is asked over the dialog and changes the dialog
+
+apiclient.ui.FormPanel.new | captured 1 | the file goes to the request the row was made for, or nowhere
+
+apiclient.ui.HistoryPane.clearHistory | guarded 1 | the workspace the dialog was opened over
+
+apiclient.ui.ImportExport.exportHttp | captured 1 | the collection is taken before the chooser
+apiclient.ui.ImportExport.importCurl | guarded 1 | the workspace the dialog was opened over
+apiclient.ui.ImportExport.importHar | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
+apiclient.ui.ImportExport.importHttpFile | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
+apiclient.ui.ImportExport.importInsomnia | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
+apiclient.ui.ImportExport.importOpenApi | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
+apiclient.ui.ImportExport.importPostman | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
+apiclient.ui.ImportExport.importPostmanEnv | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
+
+apiclient.ui.ResponsePane.saveResponseBody | captured 1 | the bytes are taken before the chooser
+
+apiclient.ui.ServingOffers.onServings | guarded 1 | the balloon's click compares the folder it was offered in
+
+apiclient.ui.WorkspaceFile.readWorkspace | display 4 | balloons without a click
+
+dbstudio.ui.ConnectionOffers.createFromDockerOffer | guarded 1 | showConnectionDialog keeps what was typed for the project it was typed in
+dbstudio.ui.ConnectionOffers.createFromSuggestion | guarded 1 | showConnectionDialog keeps what was typed for the project it was typed in
+dbstudio.ui.ConnectionOffers.maybeOfferEnv | guarded 1 | the balloon's click compares the folder whose .env was read
+dbstudio.ui.ConnectionOffers.showDockerOffers | captured 1 | the container is this computer's and no project's; the dialog the click opens compares for itself
+
+dbstudio.ui.DbStudioTopComponent.addConnection | guarded 1 | showConnectionDialog keeps what was typed for the project it was typed in
+dbstudio.ui.DbStudioTopComponent.applyReloadedWorkspace | display 1 | a balloon without a click
+dbstudio.ui.DbStudioTopComponent.backendFor | captured 1 | the password's question names its project, and the answer is kept there
+dbstudio.ui.DbStudioTopComponent.balloon | display 1 | a balloon without a click
+dbstudio.ui.DbStudioTopComponent.editSelected | guarded 1 | showConnectionDialog keeps what was typed for the project it was typed in
+dbstudio.ui.DbStudioTopComponent.removeSelected | guarded 1 | the folder the connection is of
+dbstudio.ui.DbStudioTopComponent.testSelected | captured 1 | the password's question names its project, and the answer is kept there
+dbstudio.ui.DbStudioTopComponent.writeSnapshot | display 1 | a balloon without a click
+
+dbstudio.ui.ResultsPane.exportResult | captured 1 | the rows are taken before the chooser
+
+dbstudio.ui.SavedQueries.manageSavedQueries | guarded 2, display 1 | Rename and Delete compare the folder; the list itself is only closed
+dbstudio.ui.SavedQueries.saveCurrentQuery | guarded 1 | the folder the text was written in
+
+dbstudio.ui.StatementRuns.applyEdits | captured 1 | the statements run on the session the rows were read from
+
+infra.CloudOperations.deploy | guarded 1, display 1 | the reading of the design that was shown; the dry run is only closed
+infra.CloudOperations.destroyNode | guarded 1 | the reading of the design that was shown
+infra.CloudOperations.destroyStack | guarded 1 | the reading of the design that was shown
+infra.CloudOperations.refreshDrift | guarded 1 | the reading of the design that was shown
+
+infra.InfraDesignerTopComponent.buildToolbar | captured 1 | a cloud account's token belongs to no project
+infra.InfraDesignerTopComponent.handleExternalStamp | guarded 1, display 1 | Reload compares the reading it was offered for; the other balloon has no click
+infra.InfraDesignerTopComponent.load | display 1 | a balloon without a click
+infra.InfraDesignerTopComponent.sayReadOnly | display 2 | balloons without a click
+infra.InfraDesignerTopComponent.sayUnsavedLinks | display 1 | a balloon without a click
+infra.InfraDesignerTopComponent.writeRefused | display 1 | a balloon without a click
+infra.InfraDesignerTopComponent.writeSnapshot | display 1 | a balloon without a click
+
+infra.ui.FlowCanvas.new | captured 1 | the two nodes are looked for in the design after the choice, by the caller of the field, and the lock is asked again
+
+project.ProjectExplorerTopComponent.newProject | captured 1 | the dialog makes a project of its own and opens it
+project.ProjectExplorerTopComponent.openProjectDialog | captured 1 | the answer is the project to open
+
+rack.RackTopComponent.askToReplaceCi | captured 1 | the question names the file, and the yes replaces only that file with the text it was asked about
+rack.RackTopComponent.buildToolbar | captured 1 | Project… answers with the project to open
+rack.RackTopComponent.confirmReplace | guarded 1 | every "replace the rack?" compares the project of the press itself, so no caller can forget to
+rack.RackTopComponent.importRack | guarded 1 | the project of the press, compared after the chooser
+rack.RackTopComponent.mountShared | guarded 1 | the project the import was asked for; "replace the rack?", asked after it, has a row of its own
+rack.RackTopComponent.removeKept | captured 1 | a kept rack is a file of the person's own and no project's
+rack.RackTopComponent.shareSnapshot | captured 1 | the rack is turned into text before the dialog
+rack.RackTopComponent.shareToFile | captured 1 | the rack is turned into text before the chooser
+rack.RackTopComponent.showGallery | guarded 1 | the project the gallery was opened for; "replace the rack?" has a row of its own
+
+rack.blockstudio.BlockStudioTopComponent.editParamsDialog | guarded 1 | the workspace the dialog was opened over
+rack.blockstudio.BlockStudioTopComponent.openComponent | guarded 1 | the workspace the chooser was opened over, and again when the file has been read
+rack.blockstudio.BlockStudioTopComponent.removeComponent | guarded 1 | the workspace the dialog was opened over
+
+rack.devices.CommandDevice.toastFailure | display 1 | the click shows the output that was kept
+
+rack.devices.BlackboxDevice.showTimeline | guarded 1 | the window stays up; "Export to project" compares the project it was opened in
+rack.devices.GitDevice.resetCommitMessage | captured 1 | the project of the press is compared after the message and again after staging, by the caller of the field; what is not committed is said
+rack.devices.GitDevice.static | captured 1 | the project of the press is compared after the message and again after staging, by the caller of the field; what is not committed is said
+
+rack.devices.HttpDevice.showConsole | captured 1 | the exchanges are a copy, and Replay sends the one that is chosen in the list
+rack.devices.KvasirDevice.onExplain | captured 1 | the question sent is the text that was shown
+rack.devices.KvasirDevice.promptForKey | captured 1 | a provider's key belongs to no project
+rack.devices.KvasirDevice.showFullText | captured 2 | the window holds the text it was opened with; the question sent is that text
+
+rack.devices.SonarDevice.showField | captured 2 | the ports are this computer's; the process is the one the row names, and no project's
+rack.devices.TestDevice.showFailures | guarded 1 | the window stays up; "Re-run failed" compares the project it was opened in, and says why it starts nothing
+
+rack.docker.DockerPanelTopComponent.buildContainersTab | captured 1 | containers are this computer's and no project's
+rack.docker.DockerPanelTopComponent.buildImagesTab | captured 2 | images are this computer's and no project's; the rows are read after the answer
+rack.docker.DockerPanelTopComponent.buildVolumesTab | captured 2 | volumes are this computer's and no project's; the rows are read after the answer
+rack.docker.DockerPanelTopComponent.quickRun | captured 1 | the image is taken before the dialog, and no folder goes with it
+rack.docker.DockerPanelTopComponent.refreshEngineTab | captured 2 | what is pruned is this computer's and no project's
+rack.docker.DockerPanelTopComponent.textDialog | display 1 | only closed
+
+rack.docker.DockerizeTab.lookThenAsk | guarded 1 | the folder the preview was made for
+
+rack.projectstudio.NewProjectDialog.new | captured 1 | the chooser fills the dialog's own field
+rack.projectstudio.ProjectConfigDialog.buildDependenciesTab | captured 2 | the dialog keeps the folder it was opened for
+rack.projectstudio.ProjectStudioTopComponent.buildToolbar | captured 3 | New makes a project of its own, Open answers with the project to open, and the settings keep the folder they were opened for
+
+rack.service.AskKvasirDialog.open | captured 1 | the conversation is about the text it was opened with
+
+rack.service.GitPullRequests.checkoutPull | captured 1 | the folder of the press comes with the pull request; the question names it
+rack.service.GitPullRequests.showPullsDialog | captured 1 | the folder of the press comes with the list, whose title names it
+rack.service.GitPullRequests.showReviewThreads | display 1 | only read
+
+rack.service.GitStatusLine.draftCommitMessage | captured 1 | the diff is of the folder taken before the question
+rack.service.GitStatusLine.showDraft | display 1 | the draft goes to the clipboard at most
+rack.service.GitStatusLine.static | captured 1 | the balloon's click asks about the folder it names
+
+rack.service.RackService.new | captured 1 | "stop what runs?" is asked by the project change itself
+rack.service.RackService.offerResume | guarded 1 | Resume stays up; its click compares the project whose session it was, and the trust question after it does too
+
+rack.ui.RackPanel.resetDialogs | captured 1 | a cable is made between the two devices of the dialog, and Rack.connect refuses one that has left
+rack.ui.RackPanel.static | captured 1 | a cable is made between the two devices of the dialog, and Rack.connect refuses one that has left
+rack.ui.controls.LcdDisplay.resetPrompter | captured 1 | the text goes to the display that was pressed
+rack.ui.controls.LcdDisplay.static | captured 1 | the text goes to the display that was pressed
+
+tools.npm.NpmService.runCommand | captured 1 | the install offered is for the folder the command ran in
+
+tools.vscode.RecommendedExtensionsSheet.show | captured 1 | the sheet is of one folder, and closes when the project changes
+tools.vscode.VsCodeFilesNotice.balloon | captured 1 | the click opens the sheet of the folder it names
+
+ui.MainWindow.new | display 1 | What's New is only read
+ui.browser.fx.FxBrowserPanel.new | captured 1 | the style is set on the element of the page that was picked
+
+ui.irc.IrcTopComponent.deleteNetwork | captured 1 | a chat network belongs to no project
+ui.irc.IrcTopComponent.handleNumeric | captured 1 | a chat network belongs to no project
+ui.irc.IrcTopComponent.notifyMention | captured 1 | a chat network belongs to no project
+ui.irc.IrcTopComponent.treeMenu | captured 2 | a chat network belongs to no project
+
+ui.tasks.TasksTopComponent.blockDialog | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.closeSprint | guarded 2 | the board the dialog was opened over, and again when the next sprint is offered
+ui.tasks.TasksTopComponent.columnMenu | guarded 3 | the board the menu was drawn from, before the question and after it
+ui.tasks.TasksTopComponent.confirmRemoveCard | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.editCardDialog | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.editRetroDialog | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.editSprint | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.newCardDialog | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.newColumnDialog | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.setLabelDialog | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.showSprintReport | display 1 | only read
+ui.tasks.TasksTopComponent.showStandup | display 1 | only read
+
+web3.ui.ChainLookups.eventHistory | guarded 1 | the folder the dialog was opened in
+web3.ui.ChainLookups.inspectTransaction | guarded 1 | the folder the dialog was opened in
+web3.ui.ChainLookups.showHistory | captured 2 | the window holds its rows, and they are taken before the chooser
+web3.ui.ChainLookups.showInspection | display 1 | only read
+
+web3.ui.ImportedAbis.importAbi | guarded 1 | the folder the dialog was opened in
+web3.ui.ImportedAbis.removeImported | guarded 1 | the folder the dialog was opened in
+
+web3.ui.InteractPane.attachToAddress | guarded 1 | the folder the dialog was opened in
+web3.ui.InteractPane.deploy | captured 1 | client, network and folder are taken before the question
+web3.ui.InteractPane.send | captured 1 | client and network are taken before the question
+
+web3.ui.TokenStrip.lookupTokenBalance | guarded 1 | the folder the dialog was opened in
+web3.ui.TokenStrip.lookupTokenOwner | guarded 1 | the folder the dialog was opened in
+
+web3.ui.Web3StudioTopComponent.addNetwork | guarded 1 | the folder the dialog was opened in
+web3.ui.Web3StudioTopComponent.applyReloadedWorkspace | display 1 | a balloon without a click
+web3.ui.Web3StudioTopComponent.balloon | display 1 | a balloon without a click
+web3.ui.Web3StudioTopComponent.buildOversightTab | guarded 1 | the folder the deployment is of
+web3.ui.Web3StudioTopComponent.networkSelected | captured 1 | the address's question names its project, and the answer is kept there
+web3.ui.Web3StudioTopComponent.removeSelectedNetwork | guarded 1 | the folder the network is of
+web3.ui.Web3StudioTopComponent.writeSnapshot | display 1 | a balloon without a click

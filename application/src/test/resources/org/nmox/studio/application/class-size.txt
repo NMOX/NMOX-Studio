@@ -11,7 +11,7 @@
 
 apiclient/src/main/java/org/nmox/studio/apiclient/api/SecretLedger.java 1005
 
-apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 1987 +2 every edit and every request shown asks whether the body stays here
+apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 1987 +8 every edit and every request shown asks whether the body stays here; "changed on disk" reloads only what it was raised for
 
 dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcApply.java 1419
 
@@ -25,19 +25,19 @@ editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java 1830 +7 a s
 
 editor/src/main/java/org/nmox/studio/editor/outline/OutlineModel.java 1728
 
-infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java 1172
+infra/src/main/java/org/nmox/studio/infra/InfraDesignerTopComponent.java 1172 +3 it says when the design changed under a question on the canvas
 
 infra/src/main/java/org/nmox/studio/infra/ops/OpsHub.java 1437
 
 infra/src/main/java/org/nmox/studio/infra/ops/ui/HudCanvas.java 1451
 
-infra/src/main/java/org/nmox/studio/infra/ui/FlowCanvas.java 1091
+infra/src/main/java/org/nmox/studio/infra/ui/FlowCanvas.java 1091 +14 a wire is drawn only between nodes that are still there when the question is answered
 
 project/src/main/java/org/nmox/studio/project/ProjectExplorerTopComponent.java 1033
 
-rack/src/main/java/org/nmox/studio/rack/RackTopComponent.java 1175
+rack/src/main/java/org/nmox/studio/rack/RackTopComponent.java 1175 +68 each answer is compared with the project it was asked in, and Export CI asks before it replaces a file
 
-rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +7 the sentence that an edit was not written is not replaced by a plain reload
+rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +59 what a question answers belongs to the components it was asked over, and nothing is saved while they are being read; the sentence that an edit was not written is not replaced by a plain reload
 
 rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023
 
@@ -51,9 +51,7 @@ rack/src/main/java/org/nmox/studio/rack/projectstudio/ContractKit.java 1074
 
 rack/src/main/java/org/nmox/studio/rack/projectstudio/ProjectTemplates.java 2030
 
-rack/src/main/java/org/nmox/studio/rack/service/GitStatusLine.java 1198
-
-rack/src/main/java/org/nmox/studio/rack/service/RackService.java 1750 +5 a pulled rack file that cannot be read leaves the rack on screen and says so
+rack/src/main/java/org/nmox/studio/rack/service/RackService.java 1750 +28 a pulled rack file that cannot be read leaves the rack on screen and says so; Resume is for the project whose session it was
 
 rack/src/main/java/org/nmox/studio/rack/service/WorkspaceTrust.java 1508
 
@@ -69,6 +67,6 @@ ui/src/main/java/org/nmox/studio/ui/browser/fx/DevToolsPanel.java 1543
 
 ui/src/main/java/org/nmox/studio/ui/irc/IrcTopComponent.java 2372
 
-ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +1 the file is noted before it is read, so a pull during the load is not written over
+ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +68 what a dialog or a menu answers belongs to the board it was asked over, and a change made during a load is kept; the file is noted before it is read, so a pull during the load is not written over
 
 web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +108 what a question, a scan, a gas report or a receipt answers belongs to the project that asked, and Deploy sends what was built last; a secret address is one project's

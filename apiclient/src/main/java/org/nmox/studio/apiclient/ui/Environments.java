@@ -8,6 +8,7 @@ import javax.swing.SwingUtilities;
 import org.nmox.studio.apiclient.api.WorkspaceIO;
 import org.nmox.studio.apiclient.model.ApiModel.Environment;
 import org.nmox.studio.apiclient.model.ApiModel.Workspace;
+import org.nmox.studio.core.util.AskedIn;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.util.NbBundle.Messages;
@@ -103,11 +104,8 @@ final class Environments {
      * what was shown.
      */
     boolean reloadedSince(Workspace opened) {
-        if (window.workspace == opened) {
-            return false;
-        }
-        window.verdict(Bundle.ApiClientTopComponent_askedElsewhere(), FAIL_RED);
-        return true;
+        return AskedIn.reading(opened).left(window.workspace,
+                () -> window.verdict(Bundle.ApiClientTopComponent_askedElsewhere(), FAIL_RED));
     }
 
     /** Asks a name; null when cancelled. A blank or taken name is refused out loud. */
@@ -275,10 +273,16 @@ final class Environments {
      */
     void closeVariables(Workspace opened, Environment env,
             org.nmox.studio.apiclient.api.VariableEdits.Plan plan) {
-        if (window.workspace != opened || !window.workspace.environments.contains(env)) {
+        Runnable stale = () -> {
             String text = Bundle.ApiClientTopComponent_variablesStale();
             window.verdict(text, FAIL_RED);
             window.secretNotice.accept(Bundle.ApiClientTopComponent_variablesTitle(env.name), text);
+        };
+        if (AskedIn.reading(opened).left(window.workspace, stale)) {
+            return;
+        }
+        if (!window.workspace.environments.contains(env)) {
+            stale.run();
             return;
         }
         applyVariableEdits(env, plan);

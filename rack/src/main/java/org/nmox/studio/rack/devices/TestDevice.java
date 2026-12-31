@@ -252,6 +252,37 @@ public class TestDevice extends CommandDevice {
         };
     }
 
+    /**
+     * Runs the named failures of {@code openedIn} again; false when nothing
+     * was started. The window stays open beside the rack, and the names mean
+     * nothing in another project.
+     */
+    boolean rerunFailed(java.io.File openedIn, List<String> names) {
+        if (org.nmox.studio.core.util.AskedIn.project(openedIn).left(projectDir(), () -> sayNotRerun(openedIn))) {
+            return false;
+        }
+        if (isDisposed()) {
+            sayNotRerun(openedIn);
+            return false;
+        }
+        List<String> cmd = rerunFailedCommand(effectiveFramework(), names);
+        if (cmd == null) {
+            return false;
+        }
+        passed = 0;
+        failed = 0;
+        failures.clear();
+        launch(cmd);
+        return true;
+    }
+
+    /** A device that has left the rack starts nothing, and until 3.24.13 the button said nothing either. */
+    private void sayNotRerun(java.io.File openedIn) {
+        String name = org.nmox.studio.core.util.PlainText.visible(openedIn.getName());
+        org.nmox.studio.rack.service.SpokenRefusal.say(getTitle() + ": nothing was run again, because the rack these failures "
+                + "come from is not open any more. Open " + name + " and run its tests again.");
+    }
+
     private void showFailures() {
         java.util.List<String> snapshot = new ArrayList<>(failures);
         javax.swing.JDialog dialog = new javax.swing.JDialog(
@@ -265,14 +296,11 @@ public class TestDevice extends CommandDevice {
         javax.swing.JButton rerun = new javax.swing.JButton(
                 "Re-run failed (" + snapshot.size() + ")");
         rerun.setEnabled(rerunFailedCommand(effectiveFramework(), snapshot) != null);
+        // this window stays open beside the rack: the failures are the project's it was opened in
+        java.io.File openedIn = projectDir();
         rerun.addActionListener(ev -> {
-            List<String> cmd = rerunFailedCommand(effectiveFramework(), snapshot);
-            if (cmd != null) {
+            if (rerunFailed(openedIn, snapshot)) {
                 dialog.setVisible(false);
-                passed = 0;
-                failed = 0;
-                failures.clear();
-                launch(cmd);
             }
         });
         south.add(rerun);

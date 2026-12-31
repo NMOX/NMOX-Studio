@@ -25,4 +25,9 @@ public final class Heard {
     public static void stop() {
         SpokenRefusal.resetHeard();
     }
+
+    /** Waits until the shared rack has read, or watched, every patch it was asked to. */
+    public static void patchesAreRead() throws Exception {
+        RackService.getDefault().awaitPatchIdle();
+    }
 }

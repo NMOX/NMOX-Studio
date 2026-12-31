@@ -14,6 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.AtomicFiles;
 import org.nmox.studio.core.util.PlainTables;
 import org.nmox.studio.rack.devices.ProjectInspector;
@@ -313,12 +314,10 @@ final class DockerizeTab {
 
     /** EDT: true, said, and the preview made again, when {@code dir} is no longer the open project. */
     private boolean left(File dir) {
-        if (projectDir().equals(dir)) {
-            return false;
-        }
-        window.status(Bundle.DockerPanelTopComponent_otherProject());
-        regenerateDockerize();
-        return true;
+        return AskedIn.project(dir).left(projectDir(), () -> {
+            window.status(Bundle.DockerPanelTopComponent_otherProject());
+            regenerateDockerize();
+        });
     }
 
     /** On the lane. Only {@code replaceable} was asked about; whatever else is there by now is somebody's, and stops this. */

@@ -4,6 +4,54 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.13] - 2026-12-31
+
+**An answer goes to the project it was asked about.** While a dialog is
+open, the rest of the window goes on: another project can be opened, or a
+`git pull` can change the file that is on screen. The answer then went to
+whatever was open by that time. And a pull request that could not be checked
+out could cost you an edit.
+
+### Fixed
+
+- **A failed Checkout of a pull request never touches your changes.** If you
+  changed a file while "Check out?" was open and `gh` then failed, the app
+  put the tree back with `git reset --hard`, and your change was gone. Your
+  files are now looked at again after the Yes, and only what the failed
+  attempt itself had staged is taken back.
+- **A pull request is checked out in the project whose list you chose it
+  from.** If another project was opened while the list was up, that one was
+  switched instead. The list, the review threads and the question name the
+  project.
+- **COMMIT on the GIT device commits where you pressed it, or says that it
+  did not.** If another project was opened while you typed the message,
+  nothing was committed and nothing was said.
+- **The Task Board changes the board you were asked about.** Its dialogs and
+  menus went by position on the board that was loaded when they closed. Now
+  such an answer changes nothing, and the board says so. It also no longer
+  writes an older board over one that was just pulled.
+- **Block Studio saves nothing while it is reading a project.** A Save in
+  that moment put one project's component into the other's `src/components`.
+- **The rack window replaces the rack it asked about.** That holds for Load
+  Patch, the presets, the gallery, an import and a shared rack. Save Patch
+  marks as saved only what it wrote; a device added during the save was then
+  replaced without a question.
+- **Export CI asks before it replaces an `nmox-rack.yml` that says something
+  else.** It wrote over your changes.
+- **Resume after a crash starts nothing in another project.**
+- **On Windows a save outlasts a moment in which another program has the file
+  open.** A virus scanner opens a file for an instant after it changed, and a
+  save that met that instant was reported as failed.
+- **BLACKBOX, VERITAS, the NPM explorer, the Infra Designer, API Studio and
+  Contract Studio** keep to the project that an answer or a click was for.
+  BLACKBOX's export does not follow a link out of the project.
+
+### For contributors
+
+- `core.util.AskedIn` is the one way to ask "is this still what I asked
+  about?". `asked-in.txt` lists every question of a window that follows the
+  project, and `AskedInLedgerTest` fails on a new one until it is classed.
+
 ## [3.24.12] - 2026-12-30
 
 **Nothing you typed is lost quietly, and the first hour has fewer dead

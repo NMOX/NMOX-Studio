@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.devices;
 
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.core.util.PlainTables;
 import java.awt.BorderLayout;
@@ -145,6 +146,40 @@ public class BlackboxDevice extends RackDevice {
         }
     }
 
+    /**
+     * The timeline's Export, pressed in a window opened in {@code openedIn}:
+     * the file it wrote, or null when another project is open by now. The
+     * tape would have gone into a project the window was never opened for.
+     */
+    java.io.File exportFrom(java.io.File openedIn) throws java.io.IOException {
+        if (AskedIn.project(openedIn).left(projectDir(), () -> org.nmox.studio.rack.service.SpokenRefusal.say(
+                getTitle() + ": nothing was exported, because this window was opened in "
+                + PlainText.visible(openedIn.getName()) + " and another project is open now. "
+                + "Press VIEW in the open one to export into it."))) {
+            return null;
+        }
+        return exportTape(openedIn);
+    }
+
+    /**
+     * Writes the tape to {@code .nmox/flight-log.txt} of a project, whole or
+     * not at all, and only inside it: a clone can hold a {@code .nmox} or a
+     * {@code flight-log.txt} that is a link to a file somewhere else.
+     */
+    static java.io.File exportTape(java.io.File project) throws java.io.IOException {
+        java.nio.file.Path dir = project.toPath().resolve(".nmox");
+        java.nio.file.Path log = dir.resolve("flight-log.txt");
+        for (java.nio.file.Path ours : List.of(dir, log)) {
+            if (java.nio.file.Files.isSymbolicLink(ours)) {
+                throw new java.io.IOException(PlainText.visible(ours.toString())
+                        + " is a link, and the log is not written through one. Remove the link and export again.");
+            }
+        }
+        java.nio.file.Files.createDirectories(dir);
+        org.nmox.studio.core.util.AtomicFiles.writeString(log, FlightRecorder.getDefault().export());
+        return log.toFile();
+    }
+
     // ---- the timeline viewer ----
 
     private void showTimeline() {
@@ -210,12 +245,14 @@ public class BlackboxDevice extends RackDevice {
         refresh.addActionListener(e -> fill.run());
         south.add(refresh);
         JButton export = new JButton("Export to project");
+        // this window stays open beside the rack: the project it was opened in is taken here
+        java.io.File openedIn = projectDir();
         export.addActionListener(e -> {
             try {
-                java.io.File dir = new java.io.File(projectDir(), ".nmox");
-                java.nio.file.Files.createDirectories(dir.toPath());
-                java.io.File log = new java.io.File(dir, "flight-log.txt");
-                java.nio.file.Files.writeString(log.toPath(), FlightRecorder.getDefault().export(), java.nio.charset.StandardCharsets.UTF_8);
+                java.io.File log = exportFrom(openedIn);
+                if (log == null) {
+                    return; // another project is open, and that has been said
+                }
                 south.add(new JLabel("wrote " + log.getName()));
                 south.revalidate();
             } catch (Exception ex) {

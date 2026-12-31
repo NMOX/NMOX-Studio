@@ -1,5 +1,6 @@
 package org.nmox.studio.infra;
 
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.PlainText;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -280,6 +281,11 @@ public final class InfraDesignerTopComponent extends TopComponent {
                 org.openide.awt.StatusDisplayer.getDefault()
                         .setStatusText(Bundle.InfraDesigner_wireRefused(why));
             }
+
+            @Override
+            public void designLeft() {
+                org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.InfraDesigner_askedElsewhere());
+            }
         });
 
         add(new InfraPalette(graph, canvas::refusedWhileLocked), BorderLayout.LINE_START);
@@ -507,11 +513,8 @@ public final class InfraDesignerTopComponent extends TopComponent {
      * it; what was agreed to was the design that was shown.
      */
     boolean reloadedSince(int asked) {
-        if (asked == loadSeq) {
-            return false;
-        }
-        org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.InfraDesigner_askedElsewhere());
-        return true;
+        return AskedIn.readingNumber(asked).left(loadSeq,
+                () -> org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.InfraDesigner_askedElsewhere()));
     }
 
     /** The project the design on the canvas is saved in; not the aim, which can already be another's. */

@@ -135,6 +135,28 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.13 (2026-12-31)
+
+### 181. What the look at the questions left
+Status: open [correctness] A Task Board answer that was refused loses what was typed, and six smaller points in Block Studio, the rack window and BLACKBOX.
+
+Found while packages G4 to G6 were built. No answer reaches another project
+through any of them.
+
+- When the board changed under a dialog, the change is refused and said. What
+  was typed in the dialog is gone.
+- On a board that is read only, some dialogs still open and then give a
+  reason of their own over the sentence that says why the board is read only.
+- Block Studio's **Open Component...** reads the picked file without a limit
+  on its size, and **Save Component** does not look whether `src/components`
+  is a link out of the project.
+- The rack window remembers what was last saved, and keeps that memory when
+  another project is opened. So it can ask "replace the rack?" when nothing
+  is unsaved.
+- **Save Patch** pressed in the moment before another project is opened is
+  refused with an error. Nothing is written wrong, but the rack is not saved.
+- BLACKBOX writes its export on the event thread.
+
 ## Added by 3.24.12 (2026-12-30)
 
 ### 179. What the two reviews of 3.24.12 left

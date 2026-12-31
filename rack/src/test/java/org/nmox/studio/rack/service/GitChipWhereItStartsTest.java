@@ -171,15 +171,24 @@ class GitChipWhereItStartsTest {
     @Test
     @DisplayName("every command behind the guard runs in the folder the guard answered for: the chip's aimed folder, not the rack's of that later moment")
     void theVerbsRunWhereTheGuardLooked() throws Exception {
-        String source = Files.readString(Path.of("src/main/java/org/nmox/studio/rack/service/GitStatusLine.java"),
+        String chipSource = Files.readString(Path.of("src/main/java/org/nmox/studio/rack/service/GitStatusLine.java"),
+                StandardCharsets.UTF_8).replace("\r\n", "\n");
+        String pulls = Files.readString(Path.of("src/main/java/org/nmox/studio/rack/service/GitPullRequests.java"),
                 StandardCharsets.UTF_8).replace("\r\n", "\n");
         for (String signature : new String[] {"private void refreshCount()", "private void draftCommitMessage()",
-            "private void showPullRequests()", "private void showReviewThreads(", "private void checkoutPull("}) {
+            "void show()", "private void showReviewThreads(", "private void checkoutPull("}) {
+            boolean ofTheChip = chipSource.contains(signature);
+            String source = ofTheChip ? chipSource : pulls;
             int start = source.indexOf(signature);
             assertThat(start).as(signature).isPositive();
-            String body = source.substring(start, source.indexOf("\n        }\n", start));
-            assertThat(body).as(signature).contains("if (!chip.mayRunProcess())").contains("chip.aimedDir()")
-                    .doesNotContain("getRack().getProjectDir()");
+            String body = source.substring(start, source.indexOf(ofTheChip ? "\n        }\n" : "\n    }\n", start));
+            if (signature.endsWith("(")) {
+                // what follows from a list goes by the list's folder, whatever the chip is aimed at by then (3.24.13)
+                assertThat(body).as(signature).contains("if (refusedIn(dir))").doesNotContain("chip.");
+            } else {
+                assertThat(body).as(signature).contains("if (!chip.mayRunProcess())").contains("chip.aimedDir()");
+            }
+            assertThat(body).as(signature).doesNotContain("getRack().getProjectDir()");
         }
     }
 }

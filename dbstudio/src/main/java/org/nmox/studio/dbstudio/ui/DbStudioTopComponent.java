@@ -678,8 +678,8 @@ public final class DbStudioTopComponent extends TopComponent {
         File asked = boundDir();
         try {
             ConnectionSpec confirmed = dialog.get();
-            if (confirmed != null && !asked.equals(boundDir())) {
-                pending.holdForTheOneThatWasLeft(asked, confirmed);
+            if (confirmed != null && org.nmox.studio.core.util.AskedIn.project(asked).left(boundDir(),
+                    () -> pending.holdForTheOneThatWasLeft(asked, confirmed))) {
                 return null; // it is not this project's
             }
             return confirmed;

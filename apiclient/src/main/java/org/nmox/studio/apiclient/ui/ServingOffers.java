@@ -54,11 +54,12 @@ final class ServingOffers {
                 : Bundle.ApiClientTopComponent_offerSetVariable(offer.key(), offer.envName());
         balloon(Bundle.ApiClientTopComponent_serverRunning(offer.url()), detail, true,
                 e -> {
-                    if (java.util.Objects.equals(asked, window.boundDir())) {
-                        applyOffer(offer);
-                    } else { // a balloon outlives a project change
+                    // a balloon outlives a project change
+                    if (!org.nmox.studio.core.util.AskedIn.project(asked).left(window.boundDir(), () -> {
                         offeredBaseUrls.remove(offer.guardKey());
                         window.verdict(Bundle.ApiClientTopComponent_askedElsewhere(), ApiClientTopComponent.FAIL_RED);
+                    })) {
+                        applyOffer(offer);
                     }
                 });
     }

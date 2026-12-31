@@ -1,5 +1,6 @@
 package org.nmox.studio.rack;
 
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.PlainText;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -134,7 +135,9 @@ import org.openide.windows.TopComponent;
     "RackTopComponent_clipboardNotJson=The clipboard text is not a rack \u2014 copy the whole file, from its first brace to its last.",
     "RackTopComponent_clipboardNoDevices=The clipboard holds JSON, but not a rack: it has no devices.",
     "RackTopComponent_importAimMoved=The project changed while the manifest was open \u2014 nothing was mounted. Import again.",
-    "RackTopComponent_galleryAimMoved=The project changed while the gallery was open \u2014 nothing was mounted. Choose the rack again."
+    "RackTopComponent_galleryAimMoved=The project changed while the gallery was open \u2014 nothing was mounted. Choose the rack again.",
+    "RackTopComponent_exportReplace={0} is there already and says something else. Replace it with the pipeline of this rack?",
+    "RackTopComponent_notReplaced=The project changed in the meantime \u2014 its rack was not replaced. Do it again."
 })
 public final class RackTopComponent extends TopComponent {
 
@@ -371,7 +374,9 @@ public final class RackTopComponent extends TopComponent {
             // only the disk write rides the lane — the one workspace writer
             // the v1.44 SaveLane sweep left on the EDT (v1.56 review, F3)
             org.json.JSONObject snapshot = RackIO.toJson(rack);
-            String projectName = rack.getProjectDir().getName();
+            String saved = snapshot.toString(2);
+            File savedIn = rack.getProjectDir();
+            String projectName = savedIn.getName();
             SAVE_RP.post(() -> {
                 try {
                     // the disk is asked again on the lane, immediately before
@@ -379,7 +384,11 @@ public final class RackTopComponent extends TopComponent {
                     // refuses it, whatever the lock said a moment ago (3.4)
                     org.nmox.studio.rack.service.RackService.getDefault().writePatch(target, snapshot);
                     java.awt.EventQueue.invokeLater(() -> {
-                        markPersisted(); // saved work is no longer at risk
+                        // what was saved is no longer at risk: that text, and not what was
+                        // changed since the press or is another project's rack by now
+                        if (savedIn.equals(rack.getProjectDir())) {
+                            lastPersistedJson = saved;
+                        }
                         // momentary confirmation, then back to the plain name -
                         // never appended onto itself across repeated saves
                         projectLabel.setText(PlainText.plain(Bundle.RackTopComponent_savedLabel(projectName)));
@@ -400,12 +409,13 @@ public final class RackTopComponent extends TopComponent {
 
         JButton load = new JButton(Bundle.RackTopComponent_loadPatch());
         load.addActionListener(e -> {
-            File source = new File(rack.getProjectDir(), RackIO.DEFAULT_FILENAME);
+            File aimedAt = rack.getProjectDir();
+            File source = new File(aimedAt, RackIO.DEFAULT_FILENAME);
             if (source.isFile()) {
-                if (!confirmReplace(Bundle.RackTopComponent_theSavedPatch())) {
+                if (!confirmReplace(Bundle.RackTopComponent_theSavedPatch(), aimedAt)) {
                     return;
                 }
-                loadPatch(source);
+                loadPatch(source, aimedAt);
             } else {
                 info(Bundle.RackTopComponent_noPatchInProject(RackIO.DEFAULT_FILENAME));
             }
@@ -453,24 +463,7 @@ public final class RackTopComponent extends TopComponent {
             // mkdir + write ride the lane — the same no-blocking-I/O-on-the-EDT
             // discipline the Save button uses, applied to its sibling.
             String yaml = org.nmox.studio.rack.projectstudio.CiExporter.toWorkflowYaml(rack);
-            File dir = new File(rack.getProjectDir(), ".github/workflows");
-            File out = new File(dir, "nmox-rack.yml");
-            SAVE_RP.post(() -> {
-                try {
-                    java.nio.file.Files.createDirectories(dir.toPath());
-                    java.nio.file.Files.writeString(out.toPath(), yaml,
-                            java.nio.charset.StandardCharsets.UTF_8);
-                    java.awt.EventQueue.invokeLater(() -> {
-                        org.openide.awt.StatusDisplayer.getDefault()
-                                .setStatusText(Bundle.RackTopComponent_exported(out.getAbsolutePath()));
-                        org.nmox.studio.rack.engine.FileLink.open(
-                                new org.nmox.studio.rack.engine.FileLink.Location(out, 1));
-                    });
-                } catch (Exception ex) {
-                    java.awt.EventQueue.invokeLater(() ->
-                            error(Bundle.RackTopComponent_exportFailed(ex.getMessage())));
-                }
-            });
+            exportCi(yaml, new File(rack.getProjectDir(), ".github/workflows/nmox-rack.yml"), null);
         });
         bar.add(exportCi);
         bar.addSeparator();
@@ -536,9 +529,13 @@ public final class RackTopComponent extends TopComponent {
      * Asks before an action that replaces the whole rack. Enter lands
      * on No (the v1.98.0 idiom: {@code Confirmation} hard-codes OK, so
      * the full constructor with {@code NO_OPTION} as initialValue is
-     * the only safe shape). Returns true when the caller may proceed.
+     * the only safe shape). Returns true when the caller may proceed: the
+     * answer was yes, and the rack is still the one of {@code aimedAt}, the
+     * project of the press. The question runs the event thread, so another
+     * project's rack can stand here by the time it is answered; that one was
+     * never agreed to, and it is said that it stays (3.24.13).
      */
-    private boolean confirmReplace(String what) {
+    private boolean confirmReplace(String what, File aimedAt) {
         if (!unsavedWork(RackIO.toJson(rack).toString(2), lastPersistedJson)) {
             return true;
         }
@@ -550,7 +547,59 @@ public final class RackTopComponent extends TopComponent {
                 null,
                 org.openide.NotifyDescriptor.NO_OPTION);
         return org.openide.DialogDisplayer.getDefault().notify(confirm)
-                == org.openide.NotifyDescriptor.YES_OPTION;
+                == org.openide.NotifyDescriptor.YES_OPTION && !leftSince(aimedAt);
+    }
+
+    /** EDT. True, and said, when the rack is another project's than the one of the press. */
+    private boolean leftSince(File aimedAt) {
+        return AskedIn.project(aimedAt).left(rack.getProjectDir(),
+                () -> error(Bundle.RackTopComponent_notReplaced()));
+    }
+
+    /**
+     * Writes the pipeline off the EDT, whole or not at all. A file that is
+     * there and says something else may be the person's own work on an earlier
+     * export: until 3.24.13 it was written over unasked. {@code agreed} is the
+     * text they said yes to replace, and only that text is replaced.
+     */
+    private void exportCi(String yaml, File out, String agreed) {
+        SAVE_RP.post(() -> {
+            try {
+                if (out.isFile()) {
+                    String there = org.nmox.studio.core.util.BoundedReads.read(out.toPath());
+                    if (!there.equals(yaml) && !there.equals(agreed)) {
+                        java.awt.EventQueue.invokeLater(() -> askToReplaceCi(yaml, out, there));
+                        return;
+                    }
+                }
+                java.nio.file.Files.createDirectories(out.getParentFile().toPath());
+                org.nmox.studio.core.util.AtomicFiles.writeString(out.toPath(), yaml);
+                java.awt.EventQueue.invokeLater(() -> {
+                    org.openide.awt.StatusDisplayer.getDefault()
+                            .setStatusText(Bundle.RackTopComponent_exported(out.getAbsolutePath()));
+                    org.nmox.studio.rack.engine.FileLink.open(
+                            new org.nmox.studio.rack.engine.FileLink.Location(out, 1));
+                });
+            } catch (Exception ex) {
+                java.awt.EventQueue.invokeLater(() ->
+                        error(Bundle.RackTopComponent_exportFailed(ex.getMessage())));
+            }
+        });
+    }
+
+    /** EDT. No by default. The question names the file, and the yes is for that file wherever the rack is by then. */
+    private void askToReplaceCi(String yaml, File out, String there) {
+        org.openide.NotifyDescriptor ask = new org.openide.NotifyDescriptor(
+                org.nmox.studio.core.util.PlainDialogs.plain(Bundle.RackTopComponent_exportReplace(out.getAbsolutePath()),
+                        Bundle.RackTopComponent_exportCi()),
+                Bundle.RackTopComponent_exportCi(),
+                org.openide.NotifyDescriptor.YES_NO_OPTION,
+                org.openide.NotifyDescriptor.QUESTION_MESSAGE,
+                null,
+                org.openide.NotifyDescriptor.NO_OPTION);
+        if (org.openide.NotifyDescriptor.YES_OPTION.equals(DialogDisplayer.getDefault().notify(ask))) {
+            exportCi(yaml, out, there);
+        }
     }
 
     /** Re-baselines the dirty check to whatever the rack now holds. */
@@ -577,17 +626,7 @@ public final class RackTopComponent extends TopComponent {
                 : org.nmox.studio.rack.projectstudio.RackPresets.values()) {
             javax.swing.JMenuItem item = new javax.swing.JMenuItem(PlainText.plain(preset.getDisplayName()));
             item.setToolTipText(PlainText.plain(preset.getDescription()));
-            item.addActionListener(a -> {
-                if (!confirmReplace(Bundle.RackTopComponent_thePreset(preset.getDisplayName()))) {
-                    return;
-                }
-                try {
-                    RackIO.fromJson(rack, preset.buildPatch());
-                    markPersisted();
-                } catch (RuntimeException ex) {
-                    error(Bundle.RackTopComponent_presetFailed(ex.getMessage()));
-                }
-            });
+            item.addActionListener(a -> mountPreset(preset));
             menu.add(item);
         }
         if (!yours.isEmpty()) {
@@ -599,7 +638,7 @@ public final class RackTopComponent extends TopComponent {
                 // from Share (its paths spelled ~/…, which only the shared door
                 // expands) or one a stranger sent them — it mounts through the
                 // manifest, the dry run and arrival at rest like any import (v2.179.0)
-                item.addActionListener(a -> importFile(custom.file()));
+                item.addActionListener(a -> importFile(custom.file(), rack.getProjectDir()));
                 menu.add(item);
             }
         }
@@ -610,7 +649,19 @@ public final class RackTopComponent extends TopComponent {
         menu.show(anchor, 0, anchor.getHeight());
     }
 
-    private void loadPatch(File file) {
+    private void mountPreset(org.nmox.studio.rack.projectstudio.RackPresets preset) {
+        if (!confirmReplace(Bundle.RackTopComponent_thePreset(preset.getDisplayName()), rack.getProjectDir())) {
+            return;
+        }
+        try {
+            RackIO.fromJson(rack, preset.buildPatch());
+            markPersisted();
+        } catch (RuntimeException ex) {
+            error(Bundle.RackTopComponent_presetFailed(ex.getMessage()));
+        }
+    }
+
+    private void loadPatch(File file, File aimedAt) {
         // Read + parse off the EDT (a project-homed patch can live on a slow or
         // network volume), then apply on the EDT where fromJson mutates the
         // device components — the read/apply split the Save button's sibling
@@ -627,6 +678,9 @@ public final class RackTopComponent extends TopComponent {
                 return;
             }
             java.awt.EventQueue.invokeLater(() -> {
+                if (leftSince(aimedAt)) {
+                    return; // the project changed while the file was being read
+                }
                 try {
                     RackIO.CableReport cables = RackIO.fromJson(rack, doc);
                     markPersisted();
@@ -798,6 +852,9 @@ public final class RackTopComponent extends TopComponent {
         }
     }
 
+    /** Test seam: the file chosen for an import, where there is no screen to choose it on. */
+    java.util.function.Supplier<File> chosenForTest;
+
     /**
      * Mounts a rack someone shared: read and parse off the EDT, then on the EDT
      * show the manifest (devices, cables, what this install lacks, the settings
@@ -807,9 +864,14 @@ public final class RackTopComponent extends TopComponent {
      * takes the same door. Nothing here spawns; every GO stays behind Workspace Trust.
      */
     private void importRack() {
-        File picked = new org.openide.filesystems.FileChooserBuilder(RackTopComponent.class)
+        // the project the import was asked FOR: a result belongs to the
+        // workspace that produced it (the v1.172.0 law), and the aim can move
+        // under the chooser and under the manifest dialog
+        final File aimedAt = rack.getProjectDir();
+        File picked = chosenForTest != null ? chosenForTest.get()
+                : new org.openide.filesystems.FileChooserBuilder(RackTopComponent.class)
                 .setTitle(Bundle.RackTopComponent_importTitle())
-                .setDefaultWorkingDirectory(rack.getProjectDir())
+                .setDefaultWorkingDirectory(aimedAt)
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.RackTopComponent_shareFilter(), "json"))
                 .setFilesOnly(true)
@@ -817,15 +879,20 @@ public final class RackTopComponent extends TopComponent {
         if (picked == null) {
             return;
         }
-        importFile(picked);
+        if (importLeft(aimedAt)) {
+            return;
+        }
+        importFile(picked, aimedAt);
     }
 
-    /** EDT. Reads {@code picked} off the EDT and offers it for mounting into the rack aimed at NOW. */
-    private void importFile(File picked) {
-        // the project the import was asked FOR: a result belongs to the
-        // workspace that produced it (the v1.172.0 law), and the aim can move
-        // under the manifest dialog — the OpenProjects bridge, a --open handshake
-        final File aimedAt = rack.getProjectDir();
+    /** EDT. True, and said, when an import was asked for in another project than the one that is open. */
+    private boolean importLeft(File aimedAt) {
+        return AskedIn.project(aimedAt).left(rack.getProjectDir(),
+                () -> error(Bundle.RackTopComponent_importAimMoved()));
+    }
+
+    /** EDT. Reads {@code picked} off the EDT and offers it for mounting into {@code aimedAt}'s rack. */
+    private void importFile(File picked, File aimedAt) {
         SAVE_RP.post(() -> {
             org.json.JSONObject doc;
             try {
@@ -853,6 +920,13 @@ public final class RackTopComponent extends TopComponent {
             return;
         }
         org.nmox.studio.rack.gallery.RackGallery.Entry entry = asked.get().entry();
+        // a kept rack is a file of the person's own; everything else goes into this project's rack
+        if (asked.get().action() != org.nmox.studio.rack.sharing.RackGalleryDialog.Action.REMOVE
+                && AskedIn.project(aimedAt).left(rack.getProjectDir(),
+                        // the gallery is modal and pumps events: said in its own words, there is no import here
+                        () -> error(Bundle.RackTopComponent_galleryAimMoved()))) {
+            return;
+        }
         switch (asked.get().action()) {
             // deferred a turn: opened straight from here, the file chooser adopts the
             // closing gallery as its owner and keeps its native window alive behind
@@ -861,15 +935,9 @@ public final class RackTopComponent extends TopComponent {
             case IMPORT_CLIPBOARD -> java.awt.EventQueue.invokeLater(this::importFromClipboard);
             case REMOVE -> removeKept(entry);
             case MOUNT -> {
-                if (!aimedAt.equals(rack.getProjectDir())) {
-                    // the gallery is modal and pumps events: the re-aim law — said
-                    // in the gallery's own words (there is no manifest and no import here)
-                    error(Bundle.RackTopComponent_galleryAimMoved());
-                    return;
-                }
                 switch (entry.source()) {
                     case PRESET, STARTER -> {
-                        if (!confirmReplace(Bundle.RackTopComponent_theRack(entry.card().name()))) {
+                        if (!confirmReplace(Bundle.RackTopComponent_theRack(entry.card().name()), aimedAt)) {
                             return;
                         }
                         try {
@@ -999,15 +1067,15 @@ public final class RackTopComponent extends TopComponent {
         if (!mount.equals(DialogDisplayer.getDefault().notify(ask))) {
             return;
         }
-        if (!aimedAt.equals(rack.getProjectDir())) {
-            // the manifest is modal and pumps events: the rack under it can be
-            // another project's by the time Mount is pressed (the 2026-09-17
-            // arc review, re-aim lens) — mount nothing, say so, no confirm
-            // asked about a project the reader never chose
-            error(Bundle.RackTopComponent_importAimMoved());
+        if (AskedIn.project(aimedAt).left(rack.getProjectDir(),
+                // the manifest is modal and pumps events: the rack under it can be
+                // another project's by the time Mount is pressed (the 2026-09-17
+                // arc review, re-aim lens) — mount nothing, say so, no confirm
+                // asked about a project the reader never chose
+                () -> error(Bundle.RackTopComponent_importAimMoved()))) {
             return;
         }
-        if (!confirmReplace(Bundle.RackTopComponent_theSharedRack())) {
+        if (!confirmReplace(Bundle.RackTopComponent_theSharedRack(), aimedAt)) {
             return;
         }
         try {

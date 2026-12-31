@@ -405,7 +405,10 @@ an LCD tells you what happened in words.
   until you press it. If that file cannot be loaded — it is not valid
   JSON, or it is over the 8 MiB limit — the rack comes up empty and the
   status line says which, naming the file. A file that is not valid JSON
-  is kept as `.nmoxrack.json.bak`, so nothing you wrote is lost.
+  is kept as `.nmoxrack.json.bak`, so nothing you wrote is lost. A preset,
+  a patch or a shared rack goes only into the project you asked for it in: if
+  another one was opened under the question, nothing is replaced and it is
+  said.
 - **A project starts wired for what it is.** Open a
   checkout that has no saved patch and the rack mounts the same starter
   the New Project wizard would have written beside it: a Rust or Go or
@@ -522,7 +525,8 @@ connections) the Java [Device SPI](device-spi.md) is still there.
 
 **Anything else:** **SOLDER** wraps any shell command as a first-class
 device — and the whole rack **exports to GitHub Actions** (your local
-pipeline and your CI are the same wiring). **HELM** runs commands on a
+pipeline and your CI are the same wiring). If the workflow file is there
+already and says something else, the export asks before it replaces it. **HELM** runs commands on a
 remote server over ssh. **TAIL** follows any log file. **WORMHOLE**
 tunnels. **PHOSPHOR** is a terminal in the rack. If the command prints a local address (npx http-server, python -m http.server, npm run dev through NPM-9000, gulp serve through DYNAMO), the ⇄ chip lights like any serve device — ⌘I Live Servers, VITALS and BEACON see it — and goes dark when the run ends; HELM never announces (a remote host's localhost is not yours). STOP reads STOPPED whatever the process's exit code. Picking a serving from the chip or from ⌘I Live Servers opens it in the in-app Browser (the system browser only when none is wired up); the Docker panel's published port and SONAR's Browse open the same way. A serving the ▶ or an NPM script started also carries a **Stop** in the chip's menu, right under its Open; a rack device's server keeps its faceplate STOP.
 
@@ -764,12 +768,15 @@ IDE never stores a forge token. Select one and **Open in Browser**
 shows it in the in-app Browser; **Review Threads…** shows its review
 comments as plain text (path:line, author, date, body — read-only,
 nothing is ever posted); **Checkout…** runs `gh pr checkout` in the
-aimed repo after two guards: a tree with modified or staged files is
+repo the list is of, whichever project is open by then, after two guards: a tree with modified or staged files is
 refused out loud (untracked files alone are fine — git leaves them in
-place), then a confirm names the PR and branch with No as the default.
+place), then a confirm names the PR, the branch and the project, with No as the default.
+The files are looked at again after your Yes, so what you changed while
+the question was open also stops the checkout.
 If `gh` itself fails after staging files (it does on a shallow clone),
-the attempt's leftovers are reset and the tree is as it was — the
-status line says so beside gh's own reason.
+exactly those files are taken back, and the status line says so beside
+gh's own reason. Your own changes are never touched: where they and the
+attempt's cannot be told apart, everything stays and you are told.
 No `gh`, not signed in, or not a GitHub repo? The refusal tells you
 exactly which.
 
@@ -1547,7 +1554,9 @@ The board persists to `.nmoxtasks.json` beside the project — commit it
 and the team shares one board; ignore it and it stays personal. Edits
 made outside the IDE (a pull, a teammate's push, a text editor) win over
 a stale gesture: the board reloads instead of overwriting them, and the
-status line says so. Because a checked-in board arrives with clones,
+status line says so. The same holds for a dialog that is open while the
+board changes or another project is opened: its answer changes nothing, and
+the status line says why. Because a checked-in board arrives with clones,
 card text always renders as plain characters — an `<html>`-shaped title
 is just its letters, never markup.
 
@@ -1625,7 +1634,8 @@ readers.
 
 A workspace holds **any number of components** — the toolbar switcher
 jumps between them, **+** adds one, **−** removes one (your saved file
-under `src/components/` is never touched). **Save Component** writes
+under `src/components/` is never touched). While a project's workspace is
+still being read, nothing is saved, and the status line says so. **Save Component** writes
 `src/components/<tag>.js` — and refuses to overwrite any file Block
 Studio didn't generate. **Open Component…** goes the other way: a
 generated file (even one you hand-edited within its shapes) parses back

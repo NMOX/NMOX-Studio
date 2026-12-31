@@ -381,6 +381,20 @@ public final class TaskBoard {
         return columns.get(i);
     }
 
+    /**
+     * Where {@code column} stands now, or -1 when it is not on this board. A
+     * column has no id in the file, so the object is what a gesture keeps: a
+     * place kept over a move or a reload names another column.
+     */
+    public int indexOf(Column column) {
+        for (int i = 0; i < columns.size(); i++) {
+            if (columns.get(i) == column) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     // ---- column operations ----------------------------------------------
 
     /** Adds a column at the end; blank names are refused with false. */

@@ -132,6 +132,84 @@ class ReloadUnderDialogTest {
         assertThat(Files.readString(file(another), StandardCharsets.UTF_8)).as("the other project's file").isEqualTo(theirs);
     }
 
+    /** Raises "changed on disk" over an edit that waits to be saved, and gives back its click. */
+    private java.awt.event.ActionListener changedOnDisk(java.util.List<String> balloons) throws Exception {
+        java.awt.event.ActionListener[] click = new java.awt.event.ActionListener[1];
+        org.openide.awt.NotificationDisplayer notes = new org.openide.awt.NotificationDisplayer() {
+            @Override
+            public org.openide.awt.Notification notify(String title, javax.swing.Icon icon, String detail,
+                    java.awt.event.ActionListener action, Priority priority) {
+                balloons.add(title);
+                click[0] = action;
+                return new org.openide.awt.Notification() {
+                    @Override
+                    public void clear() {
+                    }
+                };
+            }
+
+            @Override
+            public org.openide.awt.Notification notify(String title, javax.swing.Icon icon,
+                    javax.swing.JComponent balloon, javax.swing.JComponent popup, Priority priority) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        Files.writeString(file(dir), Files.readString(file(dir)) + "\n");
+        long mtime = file(dir).toFile().lastModified();
+        long size = Files.size(file(dir));
+        SwingUtilities.invokeAndWait(() -> Lookups.executeWith(
+                new ProxyLookup(Lookups.singleton(notes), Lookup.getDefault()), () -> {
+                    on(window, "touch");
+                    try {
+                        Method m = ApiClientTopComponent.class.getDeclaredMethod("onForeignWorkspaceEdit", long.class, long.class);
+                        m.setAccessible(true);
+                        m.invoke(window, mtime, size);
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }));
+        assertThat(click[0]).as("the fixture: a balloon with a click").isNotNull();
+        return click[0];
+    }
+
+    private boolean aSaveWaits() {
+        try {
+            java.lang.reflect.Field f = ApiClientTopComponent.class.getDeclaredField("saveDebounce");
+            f.setAccessible(true);
+            return ((javax.swing.Timer) f.get(window)).isRunning();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    @DisplayName("\u201cchanged on disk \u2014 Reload?\u201d, clicked after another project was opened, keeps what was just typed there")
+    void aReloadForTheProjectThatWasLeft() throws Exception {
+        java.awt.event.ActionListener reload = changedOnDisk(new java.util.ArrayList<>());
+        SwingUtilities.invokeAndWait(() -> {
+            show(another);
+            Workspace typedInto = window.workspace;
+            typedInto.collections.get(0).name = "Just typed";
+            on(window, "touch");
+            reload.actionPerformed(null);
+
+            assertThat(window.workspace).isSameAs(typedInto);
+            assertThat(aSaveWaits()).as("the save of what was typed still comes").isTrue();
+            assertThat(window.statusLabel.getText()).isEqualTo(Bundle.ApiClientTopComponent_reloadLeft());
+        });
+    }
+
+    @Test
+    @DisplayName("the control: clicked over the workspace it was raised for, it reads the file")
+    void aReloadOfWhatIsShown() throws Exception {
+        java.awt.event.ActionListener reload = changedOnDisk(new java.util.ArrayList<>());
+        SwingUtilities.invokeAndWait(() -> {
+            Workspace before = window.workspace;
+            reload.actionPerformed(null);
+            assertThat(window.workspace).isNotSameAs(before);
+        });
+    }
+
     @Test
     @DisplayName("Clear History: the history of the project that came in stays")
     void clearHistory() throws Exception {

@@ -53,7 +53,7 @@ class PatchReplaceConfirmTest {
                 .as("a saved patch replaces the rack — it must ask first")
                 .contains("confirmReplace(Bundle.RackTopComponent_theSavedPatch(");
 
-        int load = src.indexOf("loadPatch(source);");
+        int load = src.indexOf("loadPatch(source, aimedAt);");
         assertThat(load).isPositive();
         assertThat(src.substring(Math.max(0, load - 300), load))
                 .as("Load Patch replaces the rack — it must ask first")

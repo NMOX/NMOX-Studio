@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.dbstudio.engine.Passwords;
 import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
@@ -156,11 +157,8 @@ final class PendingConnections {
 
     /** EDT. True, and said, when the window reads another project than the one a question was asked for. */
     boolean leftSince(File asked) {
-        if (asked.equals(window.boundDir())) {
-            return false;
-        }
-        window.status(Bundle.DbStudioTopComponent_askedElsewhere(), FAIL_RED);
-        return true;
+        return AskedIn.project(asked).left(window.boundDir(),
+                () -> window.status(Bundle.DbStudioTopComponent_askedElsewhere(), FAIL_RED));
     }
 
     /**

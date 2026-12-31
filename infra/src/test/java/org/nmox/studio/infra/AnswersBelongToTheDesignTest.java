@@ -266,6 +266,33 @@ class AnswersBelongToTheDesignTest {
     }
 
     @Test
+    @DisplayName("Wire to\u2026, answered after another project was opened, draws no wire in its design")
+    void aWireForTheProjectThatWasLeft() throws Exception {
+        for (File project : List.of(ours, theirs)) {
+            InfraGraph graph = new InfraGraph();
+            graph.connect(graph.addNode(NodeKind.VPC, 0, 0), graph.addNode(NodeKind.DROPLET, 200, 0));
+            graph.disconnect(graph.getWires().get(0));
+            GraphIO.save(graph, new File(project, GraphIO.DEFAULT_FILENAME));
+        }
+        call("load");
+        Field f = InfraDesignerTopComponent.class.getDeclaredField("canvas");
+        f.setAccessible(true);
+        org.nmox.studio.infra.ui.FlowCanvas canvas = (org.nmox.studio.infra.ui.FlowCanvas) f.get(window);
+        InfraNode vpc = window.getGraph().getNodes().stream().filter(n -> n.kind == NodeKind.VPC).findFirst().orElseThrow();
+        answers.add(question -> {
+            reaim(theirs);
+            return NotifyDescriptor.OK_OPTION;
+        });
+        press(() -> canvas.wireFrom(vpc));
+
+        assertThat(asked).hasSize(1);
+        assertThat(window.getGraph().getNodes()).as("the other design is shown").hasSize(2).doesNotContain(vpc);
+        assertThat(window.getGraph().getWires()).isEmpty();
+        assertThat(org.openide.awt.StatusDisplayer.getDefault().getStatusText())
+                .isEqualTo(Bundle.InfraDesigner_askedElsewhere());
+    }
+
+    @Test
     @DisplayName("Destroy from the node menu: a menu, too, stays open while the design changes")
     void aMenuOfTheProjectThatWasLeft() throws Exception {
         ourServer = design(ours, "ours-1", "88");

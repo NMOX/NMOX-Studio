@@ -1,5 +1,6 @@
 package org.nmox.studio.web3.ui;
 
+import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.core.util.PlainTables;
 
@@ -259,11 +260,8 @@ public final class Web3StudioTopComponent extends TopComponent {
 
     /** EDT. True, and said, when the window reads another project than the one a question was asked for. */
     boolean leftSince(File asked) {
-        if (asked.equals(boundDir())) {
-            return false;
-        }
-        status(Bundle.Web3StudioTopComponent_askedElsewhere(), AMBER);
-        return true;
+        return AskedIn.project(asked).left(boundDir(),
+                () -> status(Bundle.Web3StudioTopComponent_askedElsewhere(), AMBER));
     }
 
     List<ContractArtifact> artifacts = List.of();
