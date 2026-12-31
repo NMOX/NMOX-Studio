@@ -73,4 +73,38 @@ class CoverageFloorGateTest {
         }
         assertThat(found).as("a second home for the decision would override the root's").isEmpty();
     }
+
+    /** A whole kind of class, left out by the end of its name: the generated messages, and the docked windows. */
+    private static final List<String> KINDS = List.of("**/Bundle.class", "**/*TopComponent.class", "**/*TopComponent$*.class");
+
+    @Test
+    @DisplayName("what the floors leave out is a class that exists, named: *Dialog hid five dialogs that their tests reach")
+    void everyExclusionNamesAClass() throws IOException {
+        String pom = Files.readString(REPO.resolve("pom.xml"), StandardCharsets.UTF_8).replaceAll("(?s)<!--.*?-->", "");
+        Matcher plugin = Pattern.compile("<artifactId>jacoco-maven-plugin</artifactId>(.*?)</plugin>", Pattern.DOTALL)
+                .matcher(pom);
+        assertThat(plugin.find()).isTrue();
+        List<String> left = Pattern.compile("<exclude>(.*?)</exclude>").matcher(plugin.group(1)).results()
+                .map(m -> m.group(1)).toList();
+        assertThat(left).as("the list was found").hasSizeGreaterThan(20).containsAll(KINDS);
+
+        List<String> sources = new ArrayList<>();
+        try (Stream<Path> dirs = Files.list(REPO)) {
+            for (Path src : dirs.map(d -> d.resolve("src").resolve("main").resolve("java")).filter(Files::isDirectory).toList()) {
+                try (Stream<Path> files = Files.walk(src)) {
+                    files.map(f -> "/" + src.relativize(f).toString().replace('\\', '/')).filter(f -> f.endsWith(".java"))
+                            .forEach(sources::add);
+                }
+            }
+        }
+        List<String> wrong = new ArrayList<>();
+        for (String pattern : left) {
+            Matcher named = Pattern.compile("\\*\\*(/(?:\\w+/)*[A-Z]\\w+)(?:\\$\\w+)?(?:\\$?\\*)?\\.class").matcher(pattern);
+            if (!KINDS.contains(pattern)
+                    && (!named.matches() || sources.stream().noneMatch(f -> f.endsWith(named.group(1) + ".java")))) {
+                wrong.add(pattern);
+            }
+        }
+        assertThat(wrong).as("name one class, with its reason beside it in the root pom, or take the line out").isEmpty();
+    }
 }

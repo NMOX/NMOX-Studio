@@ -22,7 +22,8 @@ lessons are here, under 2026-07-13.
 
 ## 2026-12-31: v3.24.16
 
-The pictures at the door (H3) and what a runner can show now (N2).
+The pictures at the door (H3), what a runner can show now (N2), and the
+thread findings read (S1).
 
 1. **A picture is a test nobody wrote.** Staging a real run found eleven
    defects that an idle rack had hidden.
@@ -35,6 +36,15 @@ The pictures at the door (H3) and what a runner can show now (N2).
 5. **Improving what KVASIR is told would have widened what is sent.** Lines
    of stdout looked like a repair, and people had said yes to error lines. A
    remembered yes covers what it was given for; the rest is asked (182).
+6. **An exclusion's reason that nobody proved hid a deadlock.** "Nothing in it
+   waits" was read, not measured. Making a Swing component takes AWT's tree
+   lock, so no lock of ours is held around it.
+7. **An exclusion for a whole pattern is a decision nobody reads again.** Three
+   of 79 findings under one were real.
+8. **A bound needs a second mark.** With one, full and not full alternate, and
+   so does the message.
+9. **A token that changes shape changes for its readers.** `#total` became one
+   name in the lexer, and occurrences and completion went blind to it.
 
 ## 2026-12-31: v3.24.15
 

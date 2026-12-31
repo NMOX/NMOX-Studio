@@ -45,7 +45,7 @@ rack/src/main/java/org/nmox/studio/rack/docker/DockerizeGenerator.java 1063
 
 rack/src/main/java/org/nmox/studio/rack/engine/KvasirClient.java 1055
 
-rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java 1587
+rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java 1587 +4 which thread restores, so that a knob turned by hand meanwhile is still a gesture
 
 rack/src/main/java/org/nmox/studio/rack/projectstudio/ContractKit.java 1074
 

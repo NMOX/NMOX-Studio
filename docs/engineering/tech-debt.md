@@ -171,6 +171,23 @@ Found while the pictures of package H3 were staged.
   folders under `/tmp/nmox/.nmox` in the preferences of the person who ran
   it. It stores nothing now, and does not look for the old ones.
 
+### 184. What the reading of the threads left
+Status: open [correctness] BLACKBOX walks the project on the event thread while the last run is a failure, and taking a REPL out of the rack can hold the window for up to two seconds.
+
+Found while package S1 read SpotBugs' 79 findings about threads.
+
+- BLACKBOX walks the project (`ChangedSince.scan`, eight folders deep) on
+  the event thread at each change of the recorder while the latest run is a
+  failure.
+- The Ops Hub's worker asks the keychain before `moshOnPath`. The inspector
+  or a host's menu can be first, and then `PATH` is searched on the event
+  thread.
+- `UserDevices.all` reads the drop-in folder on whoever asks, at most once a
+  second. For a letter typed over the shelf that is the event thread.
+- `ResponsePane.saveTo` shows "Could not save" without `PlainStatus.text`.
+- Taking a REPL out of the rack, or changing the project, waits up to two
+  seconds for its program. STOP does not.
+
 ## Added by 3.24.13 (2026-12-31)
 
 ### 181. What the look at the questions left

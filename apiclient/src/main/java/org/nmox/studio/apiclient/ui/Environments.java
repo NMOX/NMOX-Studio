@@ -80,6 +80,11 @@ final class Environments {
 
     /** New / Rename / Delete for environments, on the button beside the selector. */
     void showEnvironmentsMenu(JButton anchor) {
+        environmentsMenu().show(anchor, 0, anchor.getHeight());
+    }
+
+    /** What the menu holds; showing it needs a screen. */
+    javax.swing.JPopupMenu environmentsMenu() {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem add = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_newEnvironmentItem());
         add.addActionListener(a -> newEnvironment());
@@ -95,7 +100,7 @@ final class Environments {
         menu.add(rename);
         menu.addSeparator();
         menu.add(delete);
-        menu.show(anchor, 0, anchor.getHeight());
+        return menu;
     }
 
     /**

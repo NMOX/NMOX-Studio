@@ -236,9 +236,13 @@ final class ResponsePane {
                 .setTitle(Bundle.ApiClientTopComponent_saveBodyTitle())
                 .setFilesOnly(true)
                 .showSaveDialog();
-        if (file == null) {
-            return;
+        if (file != null) {
+            saveTo(toSave, file);
         }
+    }
+
+    /** EDT. Writes the body as it arrived, on a worker, and says how that went. */
+    void saveTo(ApiResponse toSave, java.io.File file) {
         RP.post(() -> {
             try {
                 java.nio.file.Files.write(file.toPath(),

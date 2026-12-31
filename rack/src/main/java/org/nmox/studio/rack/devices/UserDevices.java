@@ -39,8 +39,9 @@ public final class UserDevices {
 
     /**
      * Re-stat no more often than this. {@code DeviceCatalog.all()} is
-     * called per shelf paint and per patch-file id lookup, so an
-     * unconditional directory stat there would be a syscall in a loop;
+     * called for every letter typed over the shelf and for every device id
+     * in a patch file, so an unconditional directory stat there would be a
+     * syscall in a loop;
      * a second of staleness on a hand-edited file is invisible.
      */
     private static final long RESTAT_MS = 1000;
@@ -48,9 +49,18 @@ public final class UserDevices {
     /** Swappable so tests never depend on the developer's real home. */
     static File dirOverride;
 
-    private static String signature;
-    private static List<DeviceExtension> cached = List.of();
-    private static long lastStat;
+    /** The devices as last read, from which files, and when the folder was last looked at. */
+    private record Shelf(String signature, List<DeviceExtension> devices, long lastStat) {
+    }
+
+    private static final Shelf NOT_READ = new Shelf(null, List.of(), 0);
+
+    /**
+     * Exchanged whole, and without a lock: to see whether a face fits, one is
+     * built, which is Swing components, and making one takes AWT's tree lock.
+     */
+    private static final java.util.concurrent.atomic.AtomicReference<Shelf> KEPT =
+            new java.util.concurrent.atomic.AtomicReference<>(NOT_READ);
 
     private UserDevices() {
     }
@@ -62,20 +72,20 @@ public final class UserDevices {
     }
 
     /** Forgets the cache — for tests, and for a deliberate reload. */
-    public static synchronized void invalidate() {
-        signature = null;
-        cached = List.of();
-        lastStat = 0;
+    public static void invalidate() {
+        KEPT.set(NOT_READ);
     }
 
     /**
      * Every well-formed user device, in filename order. Malformed files
-     * are skipped with a logged note naming the file and the reason.
+     * are skipped with a logged note naming the file and the reason. Two who
+     * find the folder changed at the same moment both read it.
      */
-    public static synchronized List<DeviceExtension> all() {
+    public static List<DeviceExtension> all() {
         long now = System.currentTimeMillis();
-        if (signature != null && now - lastStat < RESTAT_MS) {
-            return cached;
+        Shelf kept = KEPT.get();
+        if (kept.signature() != null && now - kept.lastStat() < RESTAT_MS) {
+            return kept.devices();
         }
         File dir = dropInDir();
         File[] files = dir.listFiles(f -> f.isFile()
@@ -91,9 +101,9 @@ public final class UserDevices {
                     .append(':').append(f.length()).append('\n');
         }
         String nowSig = sig.toString();
-        lastStat = now;
-        if (nowSig.equals(signature)) {
-            return cached;
+        if (nowSig.equals(kept.signature())) {
+            KEPT.compareAndSet(kept, new Shelf(nowSig, kept.devices(), now));
+            return kept.devices();
         }
 
         List<DeviceExtension> found = new ArrayList<>();
@@ -118,9 +128,9 @@ public final class UserDevices {
             }
             found.add(new JsonDeviceExtension(fitted));
         }
-        signature = nowSig;
-        cached = List.copyOf(found);
-        return cached;
+        List<DeviceExtension> read = List.copyOf(found);
+        KEPT.set(new Shelf(nowSig, read, now));
+        return read;
     }
 
     /**

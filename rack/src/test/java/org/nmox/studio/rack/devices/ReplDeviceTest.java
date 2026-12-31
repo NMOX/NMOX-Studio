@@ -103,6 +103,226 @@ class ReplDeviceTest {
     }
 
     @Test
+    @DisplayName("a cable feeding an interpreter that does not read is refused once, in words, and STOP still ends it")
+    void aBusyInterpreterIsSaidOnce() {
+        org.nmox.studio.rack.model.Rack rack = new org.nmox.studio.rack.model.Rack();
+        rack.setProjectDir(org.nmox.studio.rack.TrustedTempFolders.root());
+        ReplDevice repl = new ReplDevice();
+        rack.addDevice(repl);
+        try {
+            StringBuilder command = new StringBuilder();
+            for (String word : org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Waits.class, "up")) {
+                command.append('"').append(word).append("\" ");
+            }
+            repl.applyState(Map.of("command", command.toString().strip()));
+            repl.startRepl();
+            assertThat(repl.isLive()).as(repl.screenText()).isTrue();
+            org.nmox.studio.rack.model.Signal line =
+                    org.nmox.studio.rack.model.Signal.data(("x".repeat(99) + "\n").repeat(4_000));
+
+            for (int i = 0; i < 5; i++) {
+                repl.receive(repl.getPort("eval"), line);
+            }
+            flushEdt();
+
+            assertThat(repl.screenText().split(java.util.regex.Pattern.quote(ReplDevice.NOT_READING), -1))
+                    .as("refused three times, said once").hasSize(2);
+            repl.panic();
+            assertThat(repl.isLive()).isFalse();
+        } finally {
+            repl.dispose();
+            rack.shutdown();
+        }
+    }
+
+    // ---------------- an interpreter that is slow, deaf, or ending ----------------
+
+    private org.nmox.studio.rack.model.Rack rack;
+
+    private ReplDevice running(Class<?> main, String... args) {
+        rack = new org.nmox.studio.rack.model.Rack();
+        rack.setProjectDir(org.nmox.studio.rack.TrustedTempFolders.root());
+        ReplDevice repl = new ReplDevice();
+        rack.addDevice(repl);
+        repl.applyState(Map.of("command", command(main, args)));
+        repl.startRepl();
+        assertThat(repl.isLive()).as(repl.screenText()).isTrue();
+        return repl;
+    }
+
+    private static String command(Class<?> main, String... args) {
+        StringBuilder command = new StringBuilder();
+        for (String word : org.nmox.studio.rack.JavaChild.command(main, args)) {
+            command.append('"').append(word).append("\" ");
+        }
+        return command.toString().strip();
+    }
+
+    private void end(ReplDevice repl) {
+        repl.panic();
+        repl.dispose();
+        rack.shutdown();
+    }
+
+    /** What stands on the screen once the event thread has done what it was given. */
+    private static String screen(ReplDevice repl) {
+        flushEdt();
+        return repl.screenText();
+    }
+
+    private static int times(String sentence, ReplDevice repl) {
+        return screen(repl).split(java.util.regex.Pattern.quote(sentence), -1).length - 1;
+    }
+
+    private static void until(java.util.function.BooleanSupplier there) {
+        long end = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+        while (!there.getAsBoolean()) {
+            assertThat(System.nanoTime()).as("it came to that").isLessThan(end);
+            Thread.onSpinWait();
+        }
+    }
+
+    private static void cable(ReplDevice repl, String line) {
+        repl.receive(repl.getPort("eval"), org.nmox.studio.rack.model.Signal.data(line));
+    }
+
+    @Test
+    @DisplayName("an interpreter that reads slowly makes room line by line, and the refusal is not said for each: only after it had caught up")
+    void aSlowInterpreterIsSaidOnce() throws Exception {
+        org.nmox.studio.rack.JavaChild.MayRead may = new org.nmox.studio.rack.JavaChild.MayRead();
+        ReplDevice repl = running(org.nmox.studio.rack.JavaChild.ReadsWhenItMay.class, may.port(), "1000");
+        try {
+            String line = String.join("\n", java.util.Collections.nCopies(1_000, "x".repeat(99)));
+            for (int i = 0; i < 12; i++) {
+                cable(repl, line);
+            }
+            assertThat(times(ReplDevice.NOT_READING, repl)).isEqualTo(1);
+            for (int i = 0; i < 3; i++) {
+                int taken = times("\u203a x", repl);
+                may.blocks(1);
+                until(() -> { // refused, until the room is there
+                    cable(repl, line);
+                    return times("\u203a x", repl) > taken;
+                });
+                cable(repl, line); // and there is none left for this one
+            }
+            assertThat(times(ReplDevice.NOT_READING, repl)).as("it has not caught up once").isEqualTo(1);
+
+            int all = times("\u203a x", repl);
+            may.blocks(all - 3); // it has read three of them
+            until(() -> times("read ", repl) >= all);
+            for (int i = 0; i < 12; i++) {
+                cable(repl, line);
+            }
+            assertThat(times(ReplDevice.NOT_READING, repl)).as("said again for a new wait").isEqualTo(2);
+        } finally {
+            may.close();
+            end(repl);
+        }
+    }
+
+    @Test
+    @DisplayName("an interpreter that closed its input is not said to be busy")
+    void aDeafInterpreter() {
+        ReplDevice repl = running(org.nmox.studio.rack.JavaChild.ClosesItsInput.class);
+        try {
+            until(() -> times("closed", repl) > 0);
+            until(() -> {
+                cable(repl, "is anybody there");
+                return times(ReplDevice.NOT_LISTENING, repl) > 0;
+            });
+            cable(repl, "is anybody there");
+            assertThat(times(ReplDevice.NOT_LISTENING, repl)).isEqualTo(1);
+            assertThat(times(ReplDevice.NOT_READING, repl)).isZero();
+
+            repl.panic();
+            flushEdt();
+            repl.applyState(Map.of("command", command(org.nmox.studio.rack.JavaChild.Waits.class, "up")));
+            repl.startRepl();
+            String line = String.join("\n", java.util.Collections.nCopies(6_000, "x".repeat(99)));
+            cable(repl, line);
+            cable(repl, line);
+            assertThat(times(ReplDevice.NOT_READING, repl)).as("the next interpreter's refusal is said too").isEqualTo(1);
+        } finally {
+            end(repl);
+        }
+    }
+
+    private static void pressStop(ReplDevice repl) throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            for (java.awt.Component c : repl.getComponents()) {
+                if (c instanceof org.nmox.studio.rack.ui.controls.RackButton b
+                        && "STOP".equals(b.getAccessibleContext().getAccessibleName())) {
+                    b.getAccessibleContext().getAccessibleAction().doAccessibleAction(0);
+                }
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("STOP does not wait on the event thread for the interpreter to end")
+    void stopWaitsElsewhere() throws Exception {
+        java.util.concurrent.Executor real = ReplDevice.stopLane;
+        java.util.List<Runnable> elsewhere = new java.util.concurrent.CopyOnWriteArrayList<>();
+        ReplDevice.stopLane = elsewhere::add;
+        ReplDevice repl = running(org.nmox.studio.rack.JavaChild.Waits.class, "up");
+        try {
+            pressStop(repl);
+            assertThat(elsewhere).as("handed over").hasSize(1);
+            assertThat(repl.isLive()).as("and not done on the way").isTrue();
+            repl.panic(); // it ends some other way, and the next one is started, before the lane gets to it
+            flushEdt();
+            repl.startRepl();
+            assertThat(repl.isLive()).isTrue();
+            elsewhere.get(0).run();
+            assertThat(repl.isLive()).as("the press was for the first one").isTrue();
+
+            pressStop(repl);
+            elsewhere.get(1).run();
+            assertThat(repl.isLive()).isFalse();
+        } finally {
+            ReplDevice.stopLane = real;
+            end(repl);
+        }
+    }
+
+    @Test
+    @DisplayName("START while the last interpreter is still ending says so")
+    void startWhileItEnds() throws Exception {
+        ReplDevice repl = running(org.nmox.studio.rack.JavaChild.ClosesItsInput.class);
+        try {
+            repl.startRepl();
+            assertThat(times(ReplDevice.STILL_ENDING, repl)).as("it runs, which START needs not say").isZero();
+            until(() -> times("closed", repl) > 0);
+            until(() -> {
+                cable(repl, "is anybody there");
+                return times(ReplDevice.NOT_LISTENING, repl) > 0;
+            });
+            repl.startRepl();
+            assertThat(times(ReplDevice.STILL_ENDING, repl)).isEqualTo(1);
+        } finally {
+            end(repl);
+        }
+    }
+
+    @Test
+    @DisplayName("the end of the last interpreter, told late, does not take the next one's place")
+    void aLateEnd() throws Exception {
+        ReplDevice repl = running(org.nmox.studio.rack.JavaChild.Says.class, "bye");
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(() -> {
+                until(() -> !repl.isLive()); // its end waits behind this event
+                repl.applyState(Map.of("command", command(org.nmox.studio.rack.JavaChild.Waits.class, "up")));
+                repl.startRepl();
+            });
+            assertThat(screen(repl)).contains("[exited 0]");
+            assertThat(repl.isLive()).as("the second one is still this device's").isTrue();
+        } finally {
+            end(repl);
+        }
+    }
+
+    @Test
     @DisplayName("Enter on an empty line reaches a live interpreter: it is how Python is told that a def is finished")
     void anEmptyLineIsSent() throws Exception {
         org.nmox.studio.rack.model.Rack rack = new org.nmox.studio.rack.model.Rack();
@@ -135,7 +355,7 @@ class ReplDeviceTest {
                     // only what is added is waited for
                 }
             };
-            screen(repl).getDocument().addDocumentListener(watch);
+            area(repl).getDocument().addDocumentListener(watch);
             repl.startRepl();
             flushEdt();
             enter(repl, "def f(): return 1");
@@ -163,7 +383,7 @@ class ReplDeviceTest {
         return inside(repl, javax.swing.JTextField.class);
     }
 
-    private static javax.swing.JTextArea screen(ReplDevice repl) {
+    private static javax.swing.JTextArea area(ReplDevice repl) {
         return inside(repl, javax.swing.JTextArea.class);
     }
 

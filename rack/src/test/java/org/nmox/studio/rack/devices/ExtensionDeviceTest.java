@@ -21,6 +21,7 @@ import org.nmox.studio.rack.model.Rack;
 import org.nmox.studio.rack.model.RackDevice;
 import org.nmox.studio.rack.model.Signal;
 import org.nmox.studio.rack.model.SignalType;
+import org.nmox.studio.rack.ui.controls.Knob;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -77,6 +78,45 @@ class ExtensionDeviceTest {
         assertThat(run.getDirection()).isEqualTo(Port.Direction.IN);
         assertThat(run.getType()).isEqualTo(SignalType.TRIGGER);
         assertThat(d.getPort("out").getType()).isEqualTo(SignalType.DATA);
+    }
+
+    @Test
+    @DisplayName("a knob turned by hand while the platform restores the rack on its own thread still tells the plugin")
+    void aGestureDuringARestoreIsAGesture() throws Exception {
+        List<String> told = new CopyOnWriteArrayList<>();
+        ExtensionDevice d = new ExtensionDevice(ext(descriptor(2, List.of()), (face, services) -> {
+            face.knob("saved", "SAVED", new String[] {"a", "b"}, 0).onChange(() -> told.add("saved"));
+            face.knob("mine", "MINE", new String[] {"a", "b"}, 0).onChange(() -> told.add("mine"));
+            return new DeviceLogic() {
+            };
+        }));
+        List<Knob> knobs = new java.util.ArrayList<>();
+        for (java.awt.Component c : d.getComponents()) {
+            if (c instanceof Knob k) {
+                knobs.add(k);
+            }
+        }
+        CountDownLatch restoring = new CountDownLatch(1);
+        CountDownLatch turned = new CountDownLatch(1);
+        knobs.get(0).addChangeListener(() -> { // the restore stands here while the person turns the other knob
+            restoring.countDown();
+            try {
+                turned.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        Thread opening = new Thread(() -> d.applyState(Map.of("saved", "b")), "Opening projects");
+        opening.start();
+        try {
+            assertThat(restoring.await(30, TimeUnit.SECONDS)).isTrue();
+            javax.swing.SwingUtilities.invokeAndWait(() -> knobs.get(1).setSelectedIndex(1));
+        } finally {
+            turned.countDown();
+            opening.join(30_000);
+        }
+
+        assertThat(told).as("the turned knob told, and the restored one did not").containsExactly("mine");
     }
 
     @Test

@@ -13,8 +13,21 @@ languages. Making them ran the product, and that found the defects below.
 
 ### Fixed
 
+- **Opening a project could freeze the window for good**, if the status line
+  arrived while the first rack was being built. No start is known to have
+  met it; a test arranged the moment.
 - **An empty line reaches the REPL.** Python needs one to end a `def`, so a
   function typed there never ended.
+- **A REPL whose program does not read no longer holds the window.** What you
+  type waits beside it, a line that does not fit is refused in words, and
+  STOP does not make the window wait. It also says when the program takes no
+  more input.
+- **A device whose plugin is missing no longer breaks the rack's picture**
+  while its project opens, and a knob turned at that time reaches its device.
+- **In Settings, a cancelled language server install stays cancelled**,
+  Cancel reaches the one started after it, and a server that had already
+  arrived is started.
+- **BLACKBOX's statistics are all of one moment.**
 - **Private names in JavaScript are no longer marked as errors.** `#total`
   in a class was red.
 - **Block Studio lights the code of the piece you choose**, as its pane says,
@@ -29,6 +42,10 @@ languages. Making them ran the product, and that found the defects below.
 
 ### For contributors
 
+- SpotBugs' findings about threads are on in every module. What is excluded
+  is named by field or method, with a reason, and a gate holds that.
+- 22 classes count for the coverage floors again, four of API Studio's among
+  them.
 - A scene of the picture script may run its project. Its yes to trust goes to
   a store in memory, and it is skipped where the store is a real one.
 - The nightly live lane asks a real Ollama and a real llama.cpp server what

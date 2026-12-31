@@ -1,6 +1,7 @@
 package org.nmox.studio.rack.engine;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -54,6 +55,173 @@ class InteractiveProcessTest {
         assertThat(exited.await(30, TimeUnit.SECONDS)).isTrue();
         assertThat(exit.get()).isZero();
         assertThat(repl.isAlive()).isFalse();
+    }
+
+    /**
+     * What a person's STOP rests on. The device types on the event thread
+     * and a cable feeds it from the router; a program that reads nothing
+     * leaves the pipe to fill, and the line that no longer fits kept its
+     * writer, whoever that was, and then everybody who wanted the same
+     * stream: the next line typed, and the end of input STOP begins with.
+     */
+    @Test
+    @DisplayName("a program that does not read holds neither the hand that types nor the STOP")
+    void typingAndStoppingNeverWaitForTheReader() throws Exception {
+        CountDownLatch up = new CountDownLatch(1);
+        CountDownLatch exited = new CountDownLatch(1);
+        InteractiveProcess repl = InteractiveProcess.start(JavaChild.command(JavaChild.Waits.class, "up"), null,
+                line -> up.countDown(), err -> { }, code -> exited.countDown());
+        assertThat(up.await(30, TimeUnit.SECONDS)).isTrue();
+        repl.gracesForTest(50, TimeUnit.SECONDS.toMillis(30));
+
+        // more than any system's pipe takes
+        CompletableFuture<Void> typed = CompletableFuture.runAsync(() -> repl.send("x".repeat(500_000)));
+        CompletableFuture<Boolean> stopped = CompletableFuture.supplyAsync(() -> {
+            typed.copy().orTimeout(5, TimeUnit.SECONDS).exceptionally(stuck -> null).join();
+            boolean free = typed.isDone();
+            repl.stop();
+            return free;
+        });
+        // (held, both would come back when the program leaves by itself, after a minute)
+        assertThat(typed).as("the line was taken").succeedsWithin(30, TimeUnit.SECONDS);
+        assertThat(stopped).as("STOP came back, and the hand that typed was free before it").succeedsWithin(30, TimeUnit.SECONDS)
+                .isEqualTo(true);
+        assertThat(repl.rungsTaken()).containsExactly(InteractiveProcess.Rung.EOF, InteractiveProcess.Rung.TERM);
+        assertThat(exited.await(30, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @DisplayName("lines arrive whole and in the order they were typed, and the end of input after the last of them")
+    void everyLineBeforeTheEnd() throws Exception {
+        List<String> out = new CopyOnWriteArrayList<>();
+        CountDownLatch exited = new CountDownLatch(1);
+        CountDownLatch all = new CountDownLatch(200);
+        InteractiveProcess repl = InteractiveProcess.start(JavaChild.command(JavaChild.Repeats.class), null,
+                line -> { out.add(line); all.countDown(); }, err -> { }, code -> exited.countDown());
+        repl.gracesForTest(TimeUnit.SECONDS.toMillis(30), 50);
+        List<String> typed = new java.util.ArrayList<>();
+        for (int i = 0; i < 200; i++) {
+            typed.add("line " + i);
+            assertThat(repl.send("line " + i)).isTrue();
+        }
+        repl.stop(); // at once: what was typed before it is still delivered
+
+        assertThat(all.await(30, TimeUnit.SECONDS)).isTrue();
+        assertThat(out).containsExactlyElementsOf(typed);
+        assertThat(exited.await(30, TimeUnit.SECONDS)).isTrue();
+        assertThat(repl.rungsTaken()).containsExactly(InteractiveProcess.Rung.EOF);
+        assertThat(repl.send("too late")).as("an ended program takes nothing").isFalse();
+    }
+
+    @Test
+    @DisplayName("what waits for a program that does not read is bounded, and the line over the bound is refused")
+    void whatWaitsIsBounded() throws Exception {
+        CountDownLatch up = new CountDownLatch(1);
+        InteractiveProcess repl = InteractiveProcess.start(JavaChild.command(JavaChild.Waits.class, "up"), null,
+                line -> up.countDown(), err -> { }, code -> { });
+        try {
+            assertThat(up.await(30, TimeUnit.SECONDS)).isTrue();
+            String line = "x".repeat(InteractiveProcess.MAX_WAITING_CHARS / 2);
+            assertThat(repl.send(line)).isTrue();
+            assertThat(repl.send(line)).as("over the bound with what waits before it").isFalse();
+            assertThat(repl.isAlive()).isTrue();
+        } finally {
+            repl.gracesForTest(50, TimeUnit.SECONDS.toMillis(30));
+            repl.stop();
+        }
+    }
+
+    @Test
+    @DisplayName("what was written makes room: a program that reads takes more in all than may wait at once")
+    void whatWasWrittenMakesRoom() throws Exception {
+        java.util.concurrent.Semaphore back = new java.util.concurrent.Semaphore(0);
+        InteractiveProcess repl = InteractiveProcess.start(JavaChild.command(JavaChild.Repeats.class), null,
+                line -> back.release(), err -> { }, code -> { });
+        try {
+            String line = "x".repeat(InteractiveProcess.MAX_WAITING_CHARS * 3 / 10);
+            for (int i = 0; i < 6; i++) {
+                assertThat(repl.send(line)).as("line " + i).isTrue();
+                assertThat(back.tryAcquire(30, TimeUnit.SECONDS)).as("line " + i + " was read").isTrue();
+            }
+        } finally {
+            repl.stop();
+        }
+    }
+
+    @Test
+    @DisplayName("a refused line takes no room, and after STOP nothing is taken although the program still lives")
+    void whatWasRefusedTakesNoRoom() throws Exception {
+        JavaChild.MayRead may = new JavaChild.MayRead();
+        CountDownLatch up = new CountDownLatch(1);
+        CountDownLatch exited = new CountDownLatch(1);
+        InteractiveProcess repl = InteractiveProcess.start(JavaChild.command(JavaChild.ReadsWhenItMay.class, may.port(), "1"), null,
+                line -> up.countDown(), err -> { }, code -> exited.countDown());
+        repl.gracesForTest(TimeUnit.SECONDS.toMillis(60), 50);
+        assertThat(up.await(30, TimeUnit.SECONDS)).isTrue();
+        String line = "x".repeat(InteractiveProcess.MAX_WAITING_CHARS * 6 / 10);
+        assertThat(repl.send(line)).isTrue();
+        for (int i = 0; i < 3; i++) {
+            assertThat(repl.send(line)).as("over the bound").isFalse();
+        }
+        may.blocks(1);
+        until(repl::hasCaughtUp);
+        assertThat(repl.send(line)).as("the first one is read, and the refused ones are not waiting").isTrue();
+
+        CompletableFuture<Void> stopped = CompletableFuture.runAsync(repl::stop);
+        until(() -> !repl.takesInput());
+        assertThat(repl.isAlive()).isTrue();
+        assertThat(repl.send("too late")).isFalse();
+        may.close();
+        assertThat(stopped).succeedsWithin(60, TimeUnit.SECONDS);
+        assertThat(exited.await(30, TimeUnit.SECONDS)).isTrue();
+        assertThat(repl.rungsTaken()).containsExactly(InteractiveProcess.Rung.EOF);
+    }
+
+    @Test
+    @DisplayName("a program that closed its input takes nothing more, although it lives")
+    void aClosedInput() throws Exception {
+        CountDownLatch closed = new CountDownLatch(1);
+        InteractiveProcess repl = InteractiveProcess.start(JavaChild.command(JavaChild.ClosesItsInput.class), null,
+                line -> closed.countDown(), err -> { }, code -> { });
+        try {
+            assertThat(closed.await(30, TimeUnit.SECONDS)).isTrue();
+            until(() -> !repl.send("is anybody there"));
+            assertThat(repl.takesInput()).isFalse();
+            assertThat(repl.isAlive()).isTrue();
+        } finally {
+            repl.gracesForTest(50, TimeUnit.SECONDS.toMillis(30));
+            repl.stop();
+        }
+    }
+
+    @Test
+    @DisplayName("the thread that writes ends with the program")
+    void noThreadIsLeft() throws Exception {
+        java.util.Set<Thread> before = writers();
+        CountDownLatch exited = new CountDownLatch(1);
+        InteractiveProcess.start(JavaChild.command(JavaChild.Says.class, "bye"), null,
+                line -> { }, err -> { }, code -> exited.countDown());
+        java.util.Set<Thread> its = writers();
+        its.removeAll(before);
+        assertThat(exited.await(30, TimeUnit.SECONDS)).isTrue();
+        for (Thread writer : its) {
+            assertThat(writer.join(java.time.Duration.ofSeconds(30))).as("the writer ended").isTrue();
+        }
+        assertThat(its.size()).as("one, unless the program was quicker than this test").isLessThanOrEqualTo(1);
+    }
+
+    private static java.util.Set<Thread> writers() {
+        java.util.Set<Thread> found = new java.util.HashSet<>(Thread.getAllStackTraces().keySet());
+        found.removeIf(t -> !t.getName().equals("nmox-repl-in"));
+        return found;
+    }
+
+    private static void until(java.util.function.BooleanSupplier there) {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        while (!there.getAsBoolean()) {
+            assertThat(System.nanoTime()).as("it came to that").isLessThan(end);
+            Thread.onSpinWait();
+        }
     }
 
     @Test

@@ -67,6 +67,10 @@ public class ReplDevice extends RackDevice {
     private volatile boolean installing;
 
     private volatile InteractiveProcess session;
+    /** Whether the cable was told that its lines are not taken, and has not been taken up again since. Event thread only. */
+    private boolean cableRefused;
+    /** Where STOP waits for the interpreter to end: up to two seconds, which the window does not wait too. */
+    static volatile java.util.concurrent.Executor stopLane = new org.openide.util.RequestProcessor("rack-repl-stop", 4);
 
     public ReplDevice() {
         super("repl", "REPL", "READ-EVAL-PRINT LOOP", new Color(120, 230, 160), 5);
@@ -132,7 +136,12 @@ public class ReplDevice extends RackDevice {
 
         engineKnob.addChangeListener(this::engineTurned);
         start.addActionListener(e -> startRepl());
-        stop.addActionListener(e -> stopRepl());
+        stop.addActionListener(e -> {
+            InteractiveProcess pressedFor = session; // not whatever runs once the lane gets to it
+            if (pressedFor != null) {
+                stopLane.execute(pressedFor::stop);
+            }
+        });
         hints.addActionListener(e -> showHints(hints));
         installBtn.addActionListener(e -> runInstall());
         send.addActionListener(e -> submit());
@@ -168,7 +177,11 @@ public class ReplDevice extends RackDevice {
     }
 
     void startRepl() {
-        if (session != null && session.isAlive()) {
+        InteractiveProcess before = session;
+        if (before != null && before.isAlive()) {
+            if (!before.takesInput()) {
+                append(STILL_ENDING, ERR_TEXT);
+            }
             return;
         }
         List<String> command = splitArgs(commandLcd.getText());
@@ -191,11 +204,15 @@ public class ReplDevice extends RackDevice {
                     line -> onEdt(() -> emitLine(line, true)),
                     code -> onEdt(() -> {
                         append("[exited " + code + "]", code == 0 ? null : ERR_TEXT);
-                        runLed.setOn(false);
-                        session = null;
+                        InteractiveProcess now = session;
+                        if (now == null || !now.isAlive()) { // or START was quicker than this, and it is the next one's
+                            runLed.setOn(false);
+                            session = null;
+                        }
                         refreshInstall();
                     }));
             onEdt(() -> {
+                cableRefused = false;
                 runLed.setOn(true);
                 input.requestFocusInWindow();
             });
@@ -388,6 +405,19 @@ public class ReplDevice extends RackDevice {
         onEdt(() -> installBtn.setEnabledLook(installActionAvailable()));
     }
 
+    /** What a line that was not taken says: too much waits for an interpreter that is busy. */
+    static final String NOT_READING = "Not sent: the interpreter has not read what it was given before. Wait for it, or press STOP.";
+
+    /** What it says when nobody is left to read it. */
+    static final String NOT_LISTENING = "Not sent: the interpreter no longer takes input. Press STOP, and START when it has ended.";
+
+    /** What START says while the last interpreter has not ended yet. */
+    static final String STILL_ENDING = "The last interpreter has not ended yet. Press START again when it has.";
+
+    private static String whyNotSent(InteractiveProcess s) {
+        return s.takesInput() ? NOT_READING : NOT_LISTENING;
+    }
+
     private void submit() {
         String line = input.getText();
         InteractiveProcess s = session;
@@ -403,8 +433,11 @@ public class ReplDevice extends RackDevice {
             append("Nothing running — press START first.", ERR_TEXT);
             return;
         }
+        if (!s.send(line)) {
+            append(whyNotSent(s), ERR_TEXT); // and the line stays in the field
+            return;
+        }
         append("› " + line, INPUT_ECHO);
-        s.send(line);
         input.setText("");
     }
 
@@ -573,8 +606,21 @@ public class ReplDevice extends RackDevice {
         if (signal.type() == SignalType.DATA && signal.payload() != null) {
             InteractiveProcess s = session;
             if (s != null && s.isAlive()) {
-                append("› " + signal.payload(), INPUT_ECHO);
-                s.send(signal.payload());
+                onEdt(() -> { // where the answer is shown too, so it stands under its line
+                    if (!s.isAlive()) {
+                        return; // it has ended meanwhile, and that is said
+                    }
+                    if (s.send(signal.payload())) {
+                        append("› " + signal.payload(), INPUT_ECHO);
+                        // a slow one makes room line by line: it has to catch up before it is said again
+                        if (s.hasCaughtUp()) {
+                            cableRefused = false;
+                        }
+                    } else if (!cableRefused) {
+                        cableRefused = true;
+                        append(whyNotSent(s), ERR_TEXT); // once, not for every line of a log that is wired in
+                    }
+                });
             }
         }
     }

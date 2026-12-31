@@ -92,7 +92,6 @@ import org.openide.windows.WindowManager;
 })
 public final class MainWindow extends TopComponent {
 
-    private static MainWindow instance;
     private static final String PREFERRED_ID = "MainWindowTopComponent";
 
     private WelcomePanel welcomePanel;
@@ -102,24 +101,6 @@ public final class MainWindow extends TopComponent {
         setName(NbBundle.getMessage(MainWindow.class, "CTL_MainWindowTopComponent"));
         setToolTipText(NbBundle.getMessage(MainWindow.class, "HINT_MainWindowTopComponent"));
         putClientProperty(TopComponent.PROP_MAXIMIZATION_DISABLED, Boolean.TRUE);
-    }
-
-    public static synchronized MainWindow getDefault() {
-        if (instance == null) {
-            instance = new MainWindow();
-        }
-        return instance;
-    }
-
-    public static synchronized MainWindow findInstance() {
-        TopComponent win = WindowManager.getDefault().findTopComponent(PREFERRED_ID);
-        if (win == null) {
-            return getDefault();
-        }
-        if (win instanceof MainWindow) {
-            return (MainWindow) win;
-        }
-        return getDefault();
     }
 
     private void initComponents() {

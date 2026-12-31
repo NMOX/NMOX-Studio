@@ -494,11 +494,11 @@ class SecretNeverLeaksCensusTest {
                 "api/PostmanCodec$ImportedEnvironment.values", 2,
                 "hands a Postman environment's values to ImportMerge (credential-named and marked ones go to"
                 + " the keychain), and asks which names those are to refuse a read-only workspace");
-        row(IMPORTS + "importPostman()V", "api/PostmanCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "importPostmanFrom(Ljava/io/File;)V", "api/PostmanCodec$Imported.variables", 1, TO_MERGE);
         row(IMPORTS + "applyHttpImport(Ljava/io/File;" + M + "api/HttpFileCodec$Imported;)V",
                 "api/HttpFileCodec$Imported.variables", 1, TO_MERGE);
-        row(IMPORTS + "importInsomnia()V", "api/InsomniaCodec$Imported.variables", 1, TO_MERGE);
-        row(IMPORTS + "importOpenApi()V", "api/OpenApiCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "importInsomniaFrom(Ljava/io/File;)V", "api/InsomniaCodec$Imported.variables", 1, TO_MERGE);
+        row(IMPORTS + "importOpenApiFrom(Ljava/io/File;)V", "api/OpenApiCodec$Imported.variables", 1, TO_MERGE);
         // ---- an environment's plain variables ----
         row("api/WorkspaceIO.toJson(" + M + "model/ApiModel$Workspace;)" + STRING, VARIABLES, 1,
                 "writes the PLAIN variables to the committable file, which is what plain means; probed above"

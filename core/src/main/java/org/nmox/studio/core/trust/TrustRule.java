@@ -931,7 +931,7 @@ public final class TrustRule {
      * writes to a store of the tests' own (ledger 69). Public so that the
      * other modules' tests can seed and reset trust.
      */
-    public static synchronized void clearForTest() {
+    public static void clearForTest() {
         OwnFolders.forgetForTest();
         FoldersAbove.clearForTest();
         TrustStore.clearForTest();

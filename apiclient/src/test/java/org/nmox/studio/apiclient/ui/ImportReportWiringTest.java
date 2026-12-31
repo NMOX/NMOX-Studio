@@ -56,13 +56,15 @@ class ImportReportWiringTest {
             // (or curl, which has no file to read) reports itself
             boolean reports = body.contains("reportImport(") || body.contains("applyCollectionImport(")
                     || body.contains("applyHttpImport(") || body.contains("applyHarImport(")
-                    || body.contains("applyEnvironmentImport(") || body.contains("importHttpFrom(");
+                    || body.contains("applyEnvironmentImport(")
+                    || body.contains(name.replaceFirst("^importHttpFile.*", "importHttp") + "From");
             if (!reports) {
                 silent.add(name);
             }
         }
         assertThat(importers).as("the importers were found").contains("importCurl", "importHttpFile", "importHttpFrom",
                 "importOpenApi", "importPostman", "importPostmanEnv", "importInsomnia", "importHar",
+                "importOpenApiFrom", "importPostmanFrom", "importPostmanEnvFrom", "importInsomniaFrom", "importHarFrom",
                 "applyCollectionImport", "applyEnvironmentImport", "applyHarImport", "applyHttpImport");
         assertThat(silent).as("an importer that never reaches the import report").isEmpty();
     }
