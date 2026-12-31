@@ -80,6 +80,11 @@ final class ImportExport {
      */
     void showImportMenu(javax.swing.JButton anchor,
             java.util.List<org.nmox.studio.apiclient.api.HttpLibrary.Entry> library) {
+        importMenu(library).show(anchor, 0, anchor.getHeight());
+    }
+
+    /** What the menu holds; showing it needs a screen. */
+    javax.swing.JPopupMenu importMenu(java.util.List<org.nmox.studio.apiclient.api.HttpLibrary.Entry> library) {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem curl = new javax.swing.JMenuItem(Bundle.ApiClientTopComponent_importCurlItem());
         curl.addActionListener(a -> importCurl());
@@ -117,22 +122,26 @@ final class ImportExport {
         }
         menu.addSeparator();
         menu.add(export);
-        menu.show(anchor, 0, anchor.getHeight());
+        return menu;
     }
 
-    /** Import a REST Client .http/.rest file as a whole collection. */
-    private void importHttpFile() {
+    /** EDT. Asks for a file to import; none is handed on when the window holds another workspace by then. */
+    private void choose(String title, String kind, java.util.function.Consumer<java.io.File> then, String... endings) {
         org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
-        java.io.File file = new org.openide.filesystems.FileChooserBuilder(
-                ApiClientTopComponent.class)
-                .setTitle(Bundle.ApiClientTopComponent_importHttpTitle())
-                .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-                        Bundle.ApiClientTopComponent_httpFilesFilter(), "http", "rest"))
+        java.io.File file = new org.openide.filesystems.FileChooserBuilder(ApiClientTopComponent.class)
+                .setTitle(title)
+                .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(kind, endings))
                 .showOpenDialog();
         if (file == null || window.envs.reloadedSince(opened)) {
             return;
         }
-        importHttpFrom(file);
+        then.accept(file);
+    }
+
+    /** Import a REST Client .http/.rest file as a whole collection. */
+    private void importHttpFile() {
+        choose(Bundle.ApiClientTopComponent_importHttpTitle(), Bundle.ApiClientTopComponent_httpFilesFilter(),
+                this::importHttpFrom, "http", "rest");
     }
 
     /**
@@ -142,13 +151,23 @@ final class ImportExport {
      * Authorization lift in the codec) reaches both by construction.
      */
     void importHttpFrom(java.io.File file) {
-        // read + parse off the EDT (the v1.108.0 Load-Patch law), apply on it
+        read(file, org.nmox.studio.apiclient.api.HttpFileCodec::parse, got -> applyHttpImport(file, got));
+    }
+
+    /**
+     * EDT. Every import that comes out of a file: read and taken apart on a
+     * worker (the v1.108.0 Load-Patch law), landed here, in the project it
+     * was asked for or nowhere. A file that cannot be read or is not what
+     * the menu said is told in a message, and nothing is changed. Six copies
+     * of this stood under the six choosers.
+     */
+    private <T> void read(java.io.File file, java.util.function.Function<String, T> parse,
+            java.util.function.Consumer<T> land) {
         java.io.File from = window.boundDir();
         RP.post(() -> {
-            org.nmox.studio.apiclient.api.HttpFileCodec.Imported got;
+            T got;
             try {
-                String text = java.nio.file.Files.readString(file.toPath());
-                got = org.nmox.studio.apiclient.api.HttpFileCodec.parse(text);
+                got = parse.apply(java.nio.file.Files.readString(file.toPath()));
             } catch (java.io.IOException | IllegalArgumentException ex) {
                 java.awt.EventQueue.invokeLater(() ->
                         org.openide.DialogDisplayer.getDefault().notify(
@@ -156,7 +175,7 @@ final class ImportExport {
                                         org.openide.NotifyDescriptor.ERROR_MESSAGE)));
                 return;
             }
-            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyHttpImport(file, got)));
+            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> land.accept(got)));
         });
     }
 
@@ -170,32 +189,15 @@ final class ImportExport {
 
     /** Import an OpenAPI 3 JSON document as a whole collection. */
     private void importOpenApi() {
-        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
-        java.io.File file = new org.openide.filesystems.FileChooserBuilder(
-                ApiClientTopComponent.class)
-                .setTitle(Bundle.ApiClientTopComponent_importOpenApiTitle())
-                .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-                        Bundle.ApiClientTopComponent_openApiFilesFilter(), "json", "yaml", "yml"))
-                .showOpenDialog();
-        if (file == null || window.envs.reloadedSince(opened)) {
-            return;
-        }
-        java.io.File from = window.boundDir();
-        RP.post(() -> {
-            org.nmox.studio.apiclient.api.OpenApiCodec.Imported got;
-            try {
-                got = org.nmox.studio.apiclient.api.OpenApiCodec.parse(
-                        java.nio.file.Files.readString(file.toPath()));
-            } catch (java.io.IOException | IllegalArgumentException ex) {
-                java.awt.EventQueue.invokeLater(() ->
-                        org.openide.DialogDisplayer.getDefault().notify(
-                                new org.openide.NotifyDescriptor.Message(org.nmox.studio.core.util.PlainDialogs.plain(ex.getMessage(), Bundle.ApiClientTopComponent_messageA11y()),
-                                        org.openide.NotifyDescriptor.ERROR_MESSAGE)));
-                return;
-            }
-            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyCollectionImport(got.title(), got.requests(),
-                    got.variables(), got.secrets(), got.notes(), false)));
-        });
+        choose(Bundle.ApiClientTopComponent_importOpenApiTitle(), Bundle.ApiClientTopComponent_openApiFilesFilter(),
+                this::importOpenApiFrom, "json", "yaml", "yml");
+    }
+
+    /** EDT. Reads an OpenAPI document the person chose. */
+    void importOpenApiFrom(java.io.File file) {
+        read(file, org.nmox.studio.apiclient.api.OpenApiCodec::parse,
+                got -> applyCollectionImport(got.title(), got.requests(),
+                        got.variables(), got.secrets(), got.notes(), false));
     }
 
     private void applyHttpImport(java.io.File file,
@@ -285,32 +287,15 @@ final class ImportExport {
 
     /** Import a Postman Collection v2.x export as a whole collection. */
     private void importPostman() {
-        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
-        java.io.File file = new org.openide.filesystems.FileChooserBuilder(
-                ApiClientTopComponent.class)
-                .setTitle(Bundle.ApiClientTopComponent_importPostmanTitle())
-                .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-                        Bundle.ApiClientTopComponent_postmanFilesFilter(), "json", "postman_collection"))
-                .showOpenDialog();
-        if (file == null || window.envs.reloadedSince(opened)) {
-            return;
-        }
-        java.io.File from = window.boundDir();
-        RP.post(() -> {
-            org.nmox.studio.apiclient.api.PostmanCodec.Imported got;
-            try {
-                got = org.nmox.studio.apiclient.api.PostmanCodec.parse(
-                        java.nio.file.Files.readString(file.toPath()));
-            } catch (java.io.IOException | IllegalArgumentException ex) {
-                java.awt.EventQueue.invokeLater(() ->
-                        org.openide.DialogDisplayer.getDefault().notify(
-                                new org.openide.NotifyDescriptor.Message(org.nmox.studio.core.util.PlainDialogs.plain(ex.getMessage(), Bundle.ApiClientTopComponent_messageA11y()),
-                                        org.openide.NotifyDescriptor.ERROR_MESSAGE)));
-                return;
-            }
-            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyCollectionImport(got.name(), got.requests(),
-                    got.variables(), got.secrets(), got.notes(), false)));
-        });
+        choose(Bundle.ApiClientTopComponent_importPostmanTitle(), Bundle.ApiClientTopComponent_postmanFilesFilter(),
+                this::importPostmanFrom, "json", "postman_collection");
+    }
+
+    /** EDT. Reads a Postman collection the person chose. */
+    void importPostmanFrom(java.io.File file) {
+        read(file, org.nmox.studio.apiclient.api.PostmanCodec::parse,
+                got -> applyCollectionImport(got.name(), got.requests(),
+                        got.variables(), got.secrets(), got.notes(), false));
     }
 
     /**
@@ -330,9 +315,13 @@ final class ImportExport {
                 .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
                         Bundle.ApiClientTopComponent_httpExportFilesFilter(), "http", "rest"))
                 .showSaveDialog();
-        if (file == null) {
-            return;
+        if (file != null) {
+            exportTo(c, file);
         }
+    }
+
+    /** EDT. Writes the collection as it is now; a name without an ending gets {@code .http}. */
+    void exportTo(Collection c, java.io.File file) {
         java.io.File target = file.getName().contains(".") ? file
                 : new java.io.File(file.getParentFile(), file.getName() + ".http");
         String text = org.nmox.studio.apiclient.api.HttpFileCodec.render(c);
@@ -360,90 +349,39 @@ final class ImportExport {
      * Same-name merges never clobber what is already set, secret or plain.
      */
     private void importPostmanEnv() {
-        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
-        java.io.File file = new org.openide.filesystems.FileChooserBuilder(
-                ApiClientTopComponent.class)
-                .setTitle(Bundle.ApiClientTopComponent_importPostmanEnvTitle())
-                .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-                        Bundle.ApiClientTopComponent_postmanEnvFilesFilter(), "json", "postman_environment"))
-                .showOpenDialog();
-        if (file == null || window.envs.reloadedSince(opened)) {
-            return;
-        }
-        java.io.File from = window.boundDir();
-        RP.post(() -> {
-            org.nmox.studio.apiclient.api.PostmanCodec.ImportedEnvironment got;
-            try {
-                got = org.nmox.studio.apiclient.api.PostmanCodec.parseEnvironment(
-                        java.nio.file.Files.readString(file.toPath()));
-            } catch (java.io.IOException | IllegalArgumentException ex) {
-                java.awt.EventQueue.invokeLater(() ->
-                        org.openide.DialogDisplayer.getDefault().notify(
-                                new org.openide.NotifyDescriptor.Message(org.nmox.studio.core.util.PlainDialogs.plain(ex.getMessage(), Bundle.ApiClientTopComponent_messageA11y()),
-                                        org.openide.NotifyDescriptor.ERROR_MESSAGE)));
-                return;
-            }
-            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyEnvironmentImport(got)));
-        });
+        choose(Bundle.ApiClientTopComponent_importPostmanEnvTitle(), Bundle.ApiClientTopComponent_postmanEnvFilesFilter(),
+                this::importPostmanEnvFrom, "json", "postman_environment");
+    }
+
+    /** EDT. Reads a Postman environment the person chose. */
+    void importPostmanEnvFrom(java.io.File file) {
+        read(file, org.nmox.studio.apiclient.api.PostmanCodec::parseEnvironment,
+                got -> applyEnvironmentImport(got));
     }
 
     /** Import an Insomnia v4 export as a whole collection. */
     private void importInsomnia() {
-        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
-        java.io.File file = new org.openide.filesystems.FileChooserBuilder(
-                ApiClientTopComponent.class)
-                .setTitle(Bundle.ApiClientTopComponent_importInsomniaTitle())
-                .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-                        Bundle.ApiClientTopComponent_insomniaFilesFilter(), "json"))
-                .showOpenDialog();
-        if (file == null || window.envs.reloadedSince(opened)) {
-            return;
-        }
-        java.io.File from = window.boundDir();
-        RP.post(() -> {
-            org.nmox.studio.apiclient.api.InsomniaCodec.Imported got;
-            try {
-                got = org.nmox.studio.apiclient.api.InsomniaCodec.parse(
-                        java.nio.file.Files.readString(file.toPath()));
-            } catch (java.io.IOException | IllegalArgumentException ex) {
-                java.awt.EventQueue.invokeLater(() ->
-                        org.openide.DialogDisplayer.getDefault().notify(
-                                new org.openide.NotifyDescriptor.Message(org.nmox.studio.core.util.PlainDialogs.plain(ex.getMessage(), Bundle.ApiClientTopComponent_messageA11y()),
-                                        org.openide.NotifyDescriptor.ERROR_MESSAGE)));
-                return;
-            }
-            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyCollectionImport(got.name(), got.requests(),
-                    got.variables(), got.secrets(), got.notes(), false)));
-        });
+        choose(Bundle.ApiClientTopComponent_importInsomniaTitle(), Bundle.ApiClientTopComponent_insomniaFilesFilter(),
+                this::importInsomniaFrom, "json");
+    }
+
+    /** EDT. Reads an Insomnia export the person chose. */
+    void importInsomniaFrom(java.io.File file) {
+        read(file, org.nmox.studio.apiclient.api.InsomniaCodec::parse,
+                got -> applyCollectionImport(got.name(), got.requests(),
+                        got.variables(), got.secrets(), got.notes(), false));
     }
 
     /** Import a browser HAR capture — the Network tab becomes requests. */
     private void importHar() {
-        org.nmox.studio.apiclient.model.ApiModel.Workspace opened = window.workspace;
-        java.io.File file = new org.openide.filesystems.FileChooserBuilder(
-                ApiClientTopComponent.class)
-                .setTitle(Bundle.ApiClientTopComponent_importHarTitle())
-                .setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-                        Bundle.ApiClientTopComponent_harFilesFilter(), "har", "json"))
-                .showOpenDialog();
-        if (file == null || window.envs.reloadedSince(opened)) {
-            return;
-        }
-        java.io.File from = window.boundDir();
-        RP.post(() -> {
-            org.nmox.studio.apiclient.api.HarCodec.Imported got;
-            try {
-                got = org.nmox.studio.apiclient.api.HarCodec.parse(
-                        java.nio.file.Files.readString(file.toPath()));
-            } catch (java.io.IOException | IllegalArgumentException ex) {
-                java.awt.EventQueue.invokeLater(() ->
-                        org.openide.DialogDisplayer.getDefault().notify(
-                                new org.openide.NotifyDescriptor.Message(org.nmox.studio.core.util.PlainDialogs.plain(ex.getMessage(), Bundle.ApiClientTopComponent_messageA11y()),
-                                        org.openide.NotifyDescriptor.ERROR_MESSAGE)));
-                return;
-            }
-            java.awt.EventQueue.invokeLater(() -> stillIn(from, () -> applyHarImport(file, got)));
-        });
+        choose(Bundle.ApiClientTopComponent_importHarTitle(), Bundle.ApiClientTopComponent_harFilesFilter(),
+                this::importHarFrom, "har", "json");
+    }
+
+    /** EDT. Reads a browser capture the person chose. */
+    void importHarFrom(java.io.File file) {
+        read(file, org.nmox.studio.apiclient.api.HarCodec::parse,
+                got -> applyHarImport(file, got));
     }
 
     /**

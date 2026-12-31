@@ -48,6 +48,10 @@ class WordBoundaryLedgerTest {
 
     /** Splits text a PERSON wrote, so a combining mark is part of the word. */
     private static final Map<String, String> HUMAN_TEXT = Map.of(
+            "KvasirLcdText.java",
+            "finds the labels of an answer and wraps it on KVASIR's faceplate (3.24.16): a label's "
+            + "words keep their marks, or a Hindi diagnosis has none. Letters are asked for only to "
+            + "end a row beside an ideograph, which no comma or full stop may then open",
             "ComplexScripts.java",
             "chooses which characters of a page the Browser joins and reorders (v2.167.0): "
             + "letters and every kind of mark, because a mark belongs to the letter it sits "

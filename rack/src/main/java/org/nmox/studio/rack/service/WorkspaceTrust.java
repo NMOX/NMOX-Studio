@@ -172,7 +172,7 @@ public final class WorkspaceTrust {
      * the developer's real grants (ledger 69). Public so cross-module tests
      * (the editor's LSP/Prettier trust gates) can seed and reset trust.
      */
-    public static synchronized void clearForTest() {
+    public static void clearForTest() {
         TrustAnswers.forgetForTest(); // no Keep Safe is remembered either
         TrustWithdrawal.forgetForTest();
         TrustRule.clearForTest();

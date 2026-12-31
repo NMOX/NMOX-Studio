@@ -20,6 +20,41 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.16
+
+The pictures at the door (H3), what a runner can show now (N2), and the
+thread findings read (S1).
+
+1. **A picture is a test nobody wrote.** Staging a real run found eleven
+   defects that an idle rack had hidden.
+2. **A scene that writes past a device shows a device that contradicts
+   itself.** Press what a person presses, or do not take the picture.
+3. **A script that runs projects needs a store that forgets.** The old one
+   left its yes in the preferences of whoever ran it.
+4. **A wider control is a layout change on every faceplate.** Run the whole
+   module, not the control's own test.
+5. **Improving what KVASIR is told would have widened what is sent.** Lines
+   of stdout looked like a repair, and people had said yes to error lines. A
+   remembered yes covers what it was given for; the rest is asked (182).
+6. **An exclusion's reason that nobody proved hid a deadlock.** "Nothing in it
+   waits" was read, not measured. Making a Swing component takes AWT's tree
+   lock, so no lock of ours is held around it.
+7. **An exclusion for a whole pattern is a decision nobody reads again.** Three
+   of 79 findings under one were real.
+8. **A bound needs a second mark.** With one, full and not full alternate, and
+   so does the message.
+9. **A token that changes shape changes for its readers.** `#total` became one
+   name in the lexer, and occurrences and completion went blind to it.
+10. **A command is tested the way its caller starts it.** `nmox.cmd` had been
+   green from a console since 3.2.0. Git starts it with another `PATH`,
+   through another shell, from a folder with a space.
+11. **A script that starts another shell inherits the person's settings.** The
+   mended command passed 58 hostile names and still opened an empty prompt
+   for everybody who had told Git Bash to leave paths alone, and a commit
+   went through without its message.
+12. **"Not ported" is not "fine".** 34 tests nobody had ported hid four
+   defects, one of them a way to run a stranger's command.
+
 ## 2026-12-31: v3.24.15
 
 The trust rule moves to `core` (T2), and two finds from beside the road.

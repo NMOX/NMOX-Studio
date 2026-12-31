@@ -26,7 +26,7 @@ public class DeployDevice extends CommandDevice {
         super("deploy", "LAUNCHPAD", "DEPLOY OUTPUT", new Color(231, 52, 99), 2);
 
         targetKnob = place(new Knob("TARGET", TARGETS, 0), 44, 40);
-        armSwitch = place(new ToggleSwitch("ARM", false, "ARMED", "SAFE"), 124, 42);
+        armSwitch = place(new ToggleSwitch("ARM", false, "ARMED", "SAFE"), 112, 42);
         launchButton = place(new RackButton("LAUNCH", RackStyle.STOP), 192, 52);
         armedLed = place(new Led("ARMED", RackStyle.STOP), 260, 58);
 

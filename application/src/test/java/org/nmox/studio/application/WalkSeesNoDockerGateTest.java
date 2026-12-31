@@ -4,13 +4,12 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.testsupport.StandIn;
+import org.openide.util.BaseUtilities;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,21 +27,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>This runs the script against a stand-in app that writes down the
  * {@code DOCKER_HOST} it was started with.
  */
-@DisabledOnOs(value = OS.WINDOWS,
-        disabledReason = "NOT_PORTED(163): the script starts an .exe there, and the stand-in is a script")
 class WalkSeesNoDockerGateTest {
 
     private static String dockerHostSeenBy(Path tmp, String developers, String asked) throws Exception {
         Path bin = Files.createDirectories(tmp.resolve("app/bin"));
         Path seen = tmp.resolve("seen");
-        Path launcher = bin.resolve("nmoxstudio");
-        Files.writeString(launcher, String.join("\n",
-                "#!/bin/sh",
-                "printf '%s' \"${DOCKER_HOST-unset}\" > \"" + seen + "\"",
-                ""), StandardCharsets.UTF_8);
-        Files.setPosixFilePermissions(launcher, PosixFilePermissions.fromString("rwxr-xr-x"));
+        StandIn.at(bin.resolve(BaseUtilities.isWindows() ? "nmoxstudio64" : "nmoxstudio")).writesVariable(seen, "DOCKER_HOST").make();
 
-        ProcessBuilder pb = new ProcessBuilder("sh", "scripts/platform-walk.sh", tmp.resolve("out").toString())
+        ProcessBuilder pb = new ProcessBuilder(GitShell.named("sh"), "scripts/platform-walk.sh", tmp.resolve("out").toString())
                 .directory(new File("..").getCanonicalFile())
                 .redirectErrorStream(true)
                 .redirectOutput(tmp.resolve("script-output.txt").toFile());

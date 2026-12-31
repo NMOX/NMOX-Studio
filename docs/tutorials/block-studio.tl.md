@@ -30,7 +30,7 @@ nilikha nito.
    — ipinapakita ng canvas ang mga wastong puwang at tinatanggihan ang mga
    bawal, kahit sa pag-load.
 
-3. **Basahin ang code.** Ipinapakita sa gitnang pane ang nilikhang
+3. **Basahin ang code.** Ipinapakita sa pane ng code ang nilikhang
    `text/javascript` — isang buong custom element. I-click ang anumang
    block at iilawan ang mga linyang nilikha nito; eksakto ang pagmamapa.
 

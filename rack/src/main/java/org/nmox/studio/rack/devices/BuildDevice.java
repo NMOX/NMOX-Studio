@@ -45,7 +45,7 @@ public class BuildDevice extends CommandDevice {
         RackButton stop = place(new RackButton("STOP", RackStyle.STOP), RackStyle.TRANSPORT_STOP_X, 52);
         toolKnob = place(new Knob("TOOL", TOOLS, 0), 180, 40);
         prodSwitch = place(new ToggleSwitch("MODE", true, "PROD", "DEV"), 254, 42);
-        watchSwitch = place(new ToggleSwitch("WATCH", false), 324, 42);
+        watchSwitch = place(new ToggleSwitch("WATCH", false), 330, 42); // PROD is wider in the font of Windows
 
         build.addActionListener(e -> primaryAction());
         stop.addActionListener(e -> stopByUser());

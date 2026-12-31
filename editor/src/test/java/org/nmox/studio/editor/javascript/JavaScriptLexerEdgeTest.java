@@ -44,6 +44,17 @@ class JavaScriptLexerEdgeTest {
     }
 
     @Test
+    @DisplayName("A private name is one identifier with its mark, wherever it stands")
+    void privateNamesAreIdentifiers() {
+        List<String> tokens = lex("class Cart { #bags = 0; #get() { return `${this.#bags}` + this.#bags / 2; } }");
+        assertThat(tokens).noneMatch(t -> t.startsWith("ERROR"));
+        assertThat(tokens).filteredOn("IDENTIFIER:#bags"::equals).hasSize(3);
+        assertThat(tokens).as("a private name that ends like a keyword is a name").contains("IDENTIFIER:#get");
+        assertThat(tokens).as("what follows it is divided, not a pattern").noneMatch(t -> t.startsWith("REGEX"));
+        assertThat(lex("#")).as("the mark alone, at the very end").containsExactly("ERROR:#");
+    }
+
+    @Test
     @DisplayName("An unterminated string stops at the newline instead of eating the file")
     void unterminatedStringStopsAtNewline() {
         List<String> tokens = lex("\"abc\nnext");

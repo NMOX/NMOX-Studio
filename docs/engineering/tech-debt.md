@@ -35,10 +35,11 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-42 items.
+45 items.
 
 | Item | Kind | What is open |
 |---|---|---|
+| 185 | security | From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included. |
 | 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
 | 166 | security | A commit from the git window asks before the repository's hooks run. Merge, revert, cherry-pick, rebase, pull and push from the same menu do not ask. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
@@ -46,6 +47,8 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 184 | correctness | BLACKBOX walks the project on the event thread while the last run is a failure, and taking a REPL out of the rack can hold the window for up to two seconds. |
+| 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
 | 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
@@ -72,9 +75,9 @@ code again is a decision; one you only remember making is a guess.
 | 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
 | 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
-| 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
-| 148 | proof | KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
-| 147 | proof | Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
+| 163 | proof | A link to a folder made without an administrator's rights (a junction) is in no test. |
+| 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
+| 147 | proof | Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
 | 173 | structure | Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still. |
 | 171 | words | The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows. |
@@ -90,7 +93,7 @@ code again is a decision; one you only remember making is a guess.
 |---|---|---|---|
 | 99 | cross-platform | The Linux Browser keeps estimated widths, 4 to 8 pixels off a word, and each JavaFX bump must measure the text path again. | v2.173.0 |
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
-| 140 | proof | In an Angular project the underline of a mistake in a template was not seen in the app, and a stale Node gets an Angular language server four majors behind. | v3.23.5 |
+| 140 | proof | A stale Node gets an Angular language server four majors behind, and nothing says so. | v3.23.5 |
 | 126 | proof | The platform's table-shaped views (`OutlineView`, `TreeTableView`) and `ListView` were never read for spoken markup. | v3.5.1 |
 | 26 | proof | The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM. | v3.13.0 |
 | 25 | proof | A debug session for a grandchild process was answered only by a stand-in for the platform. | v2.156.0 |
@@ -99,7 +102,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Standing by decision
 
-28 items.
+29 items.
 
 | Item | Kind | What stands | Reopens when |
 |---|---|---|---|
@@ -130,9 +133,81 @@ code again is a decision; one you only remember making is a guess.
 | 2 | structure | Build, Test and Run each switch over the project's kind. | two of them come to share a command. |
 | 1 | structure | Rack devices place their controls one by one. | a release takes on before and after pictures of every device. |
 | 68 | words | "Workspace" has four meanings, by the owner's decision. | a real user confuses two of them in one place. |
+| 182 | owner | KVASIR is given lines of stderr, and most test tools print a failure on stdout, so it often knows the exit code only. | the owner says whether lines of stdout may go too. |
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.16 (2026-12-31)
+
+### 182. KVASIR is not told why most tests failed
+Status: standing [owner] KVASIR is given lines of stderr, and most test tools print a failure on stdout, so it often knows the exit code only. Reopens when: the owner says whether lines of stdout may go too.
+
+Measured 2026-12-31 with one wrong discount. `node --test` and `go test`
+wrote every line on stdout, so nothing would be sent. The first five lines
+of `cargo test` on stderr are its progress. Python's `unittest` writes to
+stderr, and its first five lines end before the reason.
+
+It is the owner's because of the consent. The dialog says "up to five
+sampled error lines", and a yes given to it is remembered. Lines of stdout
+would go out under a yes that was given for less. If the answer is that they
+may, the sentence changes in every language and the question is asked again.
+What can be done without that answer is to choose better among the lines of
+stderr, and to take secrets out of the command and the lines before they
+are sent.
+
+### 183. What the new pictures showed and did not mend
+Status: open [correctness] MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored.
+
+Found while the pictures of package H3 were staged.
+
+- MONITOR prints a line of stderr in the colour of stdout when it comes
+  over a patched OUT cable, and the ERR lamp stays dark.
+- The code editor draws an Arabic word with a vowel mark in pieces, and
+  swaps the halves of a Hebrew or Arabic sentence with a comma inside code.
+- Block Studio gives its code pane little room, and its canvas is not
+  mirrored in Hebrew and Arabic.
+- The guide's picture `story-06-devtools-pick` was not made again and keeps
+  an older Arabic spelling.
+- The light on a chosen block's code takes its colour from the theme when the
+  block is chosen, and keeps it after a change of theme until the next choice.
+- When the script has to kill the app, the shop's `node server.js` may stay on
+  port 8080. The script does not look for it.
+- Before 3.24.16 the script that makes the pictures stored a yes for its two
+  folders under `/tmp/nmox/.nmox` in the preferences of the person who ran
+  it. It stores nothing now, and does not look for the old ones.
+
+### 184. What the reading of the threads left
+Status: open [correctness] BLACKBOX walks the project on the event thread while the last run is a failure, and taking a REPL out of the rack can hold the window for up to two seconds.
+
+Found while package S1 read SpotBugs' 79 findings about threads.
+
+- BLACKBOX walks the project (`ChangedSince.scan`, eight folders deep) on
+  the event thread at each change of the recorder while the latest run is a
+  failure.
+- The Ops Hub's worker asks the keychain before `moshOnPath`. The inspector
+  or a host's menu can be first, and then `PATH` is searched on the event
+  thread.
+- `UserDevices.all` reads the drop-in folder on whoever asks, at most once a
+  second. For a letter typed over the shelf that is the event thread.
+- `ResponsePane.saveTo` shows "Could not save" without `PlainStatus.text`.
+- Taking a REPL out of the rack, or changing the project, waits up to two
+  seconds for its program. STOP does not.
+
+### 185. `nmox` on Windows, typed in PowerShell
+Status: open [security] From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included.
+
+PowerShell puts an argument for a command file in quotes only when it has a
+space in it, and `cmd.exe` then reads the rest as a line of its own
+(measured in 5.1 and 7: `nmox 'a&ran&b.txt'` ran the folder's `ran.cmd`;
+`%CD%.txt` is expanded, `a^b.txt` loses its `^`). Every `.cmd` has this, and
+`nmox.cmd` sees the line too late to mend it. The way out is a small program
+in its place, or `nmox.ps1` beside it, which PowerShell prefers and which a
+strict execution policy refuses. Git and Git Bash are closed since 3.24.16.
+
+Also open, all older and small: `nmox.cmd` opens about 144 of 400 names and
+says nothing; `nmox C:\` hands the IDE a stray quote, and so does the value
+of an option that ends in a backslash; an empty argument ends the list.
 
 ## Added by 3.24.13 (2026-12-31)
 
@@ -406,37 +481,28 @@ From package B3:
 ## Added by 3.24.1 (2026-12-28)
 
 ### 163. What nobody looks at on Windows
-Status: open [proof] Thirty-four tests of things the product does on Windows run only on macOS and Linux.
+Status: open [proof] A link to a folder made without an administrator's rights (a junction) is in no test.
 
-Package B2 went through every test that is left out there. Each one says why
-now, and `LeftOutOnWindowsLedgerTest` counts those whose reason is only that
-nobody has written the Windows half. The number may only fall:
+Package B2 went through every test that is left out there and counted the
+ones whose reason was only that nobody had written the Windows half: 34.
+Since 3.24.16 (N2) there is none. 33 run on Windows as they are, and the
+one that asks a program to end from outside, which Windows cannot do, has
+a neighbor that runs there: the IDE that exits takes along what it
+started. `LeftOutOnWindowsLedgerTest` holds the number at zero.
 
-- the end of a Terminal, and a commit that waits in it for an editor (4);
-- which TypeScript server a project gets (8);
-- the debugger with a runtime from `node_modules/.bin` (1);
-- a file that cannot be read, copied aside or written: the project files,
-  the rack, the Task Board, Block Studio, API Studio's record of who may have
-  a secret, and the note for a session that ended badly (10);
-- a folder that cannot be looked into, above a project and under the file
-  watcher (2);
-- a program that keeps running behind a tool that ran out of time (1);
-- what the IDE started, when the IDE itself exits (1);
-- the REPL's trust question (1);
-- what `--` stops in the ssh of Windows (1);
-- git's own `sh` reaching `nmox.cmd` (1);
-- the scripts that bundle the TypeScript compiler, in Git Bash (2);
-- the address the platform walk gives for Docker (2).
+They found four defects, all in a commit that waits in `nmox` for its
+message, and all mended in 3.24.16:
 
-A link to a folder made without an administrator's rights (a junction) is in
-no test at all.
+- `nmox.cmd` asked Git's `find` instead of Windows' whether the IDE is
+  still there, and gave the commit up after a second;
+- in the folder the installer proposes, a commit in a folder with a space
+  in its name was refused;
+- what followed an `&` in a file's name was run as a command by a difftool;
+- a commit waiting in the IDE's own Terminal, which on Windows needs
+  Cygwin, was ended when the IDE quit, and `.git/index.lock` was left.
 
-One of them hides a question. When the IDE quits, a `git commit` that waits
-in `nmox` for its message is given three seconds to finish. The IDE knows
-such a commit by the command line of what git started, and Windows gives
-Java only the program's path, so there it gets none. Whether the commit is
-then lost is not measured. The edit-request watcher does know that somebody
-waits, and could say so.
+What is left is the junction. Our tests make symbolic links, which the
+build's Windows machine may do and a person's often may not.
 
 ### 164. What the project files still do not do
 Status: open [words] Two messages about a rack file could say more.
@@ -923,7 +989,7 @@ measured**.
 ## Added by 3.15.0 (2026-12-24)
 
 ### 148. What the night after 3.14.0 reviewed, measured and left
-Status: open [proof] KVASIR has met no real local model server, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate.
+Status: open [proof] KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate.
 
 Six units were built in one night, each read by fresh hostile reviewers
 with their own probes. A unit shipped only when a review found no
@@ -953,7 +1019,12 @@ Surefire's reports included (it is read from a file now). What the
 rebuilt Apply leaves open is item 149.
 
 **KVASIR's own model server: what is open.**
-- Never run against a real Ollama or LM Studio. The Options panel and
+- ~~Never run against a real Ollama~~ **It is since 3.24.16**: the live lane
+  asks Ollama and llama.cpp's server (with a key) every night
+  (`KvasirLocalLiveTest`). Both take the product's request. Ollama refuses a
+  model it does not have in words the app shows; llama.cpp's server answers
+  with the one it holds, and Test Connection names that one. LM Studio is a
+  desktop program and has not been met. The Options panel and
   the KEY… dialog were not seen in the assembled app (the screen grant
   had expired and nobody was there to renew it).
 - Edit with KVASIR and the commit draft cannot be stopped; a stop needs
@@ -1004,7 +1075,7 @@ rebuilt Apply leaves open is item 149.
 ## Added by 3.14.0 (ready for company, 2026-12-23)
 
 ### 147. What the newcomer's path measured and left
-Status: open [proof] Parts of the newcomer's path were never seen on screen or tried: F5, the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM.
+Status: open [proof] Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM.
 
 3.14.0 walked each stage a stranger passes through and fixed what turned
 people away. These are what it measured or read and did not fix, and what
@@ -1050,6 +1121,10 @@ it did not run. The ranked product reading of the same list is
   by its chord. A background walk cannot press F5, drive a file chooser
   or select a row of the Notifications window. Unit tests and the
   packaged keymap gates hold each.
+- ~~F5~~ **is pressed since 3.24.16**: the journey `debugged` starts with it
+  and goes on from a breakpoint with it, five times each, on three systems.
+  The other two states (a program that runs without having paused, and
+  nothing to start) are held by unit tests.
 - Debug ▸ Continue has probably lost its F5 label in the default keymap,
   since F5 now belongs to start-or-continue. Not looked at.
 - ~~The user guide's debugging section gives ⇧⌘F5 as the way to start a
@@ -1324,7 +1399,11 @@ reason:
   sentence: *Access denied for user 'tls_certificate_bot'* would. The
   driver's words are kept after the sentence, so the cause is not hidden.
   Tightening it needs the real refusals of a live server with a bad
-  certificate, which this review had no way to produce.
+  certificate, which this review had no way to produce. **One of them is
+  held since 3.24.16**: `MySqlLiveTest` asks MySQL 8.4 and 9 with *Use TLS*
+  every night and is refused in those words, for the certificate the server
+  makes itself; MariaDB 11 to 13 prove that they know the password, are taken,
+  and the session is encrypted (`MariaDbLiveTest`).
 - **`"secure": 1` and `"secure": "yes"` read as off** (`SecureFlagReadTest`
   records it). For MySQL/MariaDB off is a cleartext connection. The dialog
   shows the box unticked, so it is visible; whether a present value this
@@ -1630,7 +1709,7 @@ after shutdown). Found and deliberately left, none of them reachable with
   What the platform's client does with it at shutdown was not walked.
 
 ### 140. The project templates: moved to the current lines on 2026-11-13, and what the move did not prove
-Status: closed v3.23.5, remainder open [proof] In an Angular project the underline of a mistake in a template was not seen in the app, and a stale Node gets an Angular language server four majors behind.
+Status: closed v3.23.5, remainder open [proof] A stale Node gets an Angular language server four majors behind, and nothing says so.
 
 What was measured, and on what, is in
 [tech-debt-closed.md](tech-debt-closed.md) under this number. **Closed by
@@ -1640,9 +1719,11 @@ what each offers of Run, Test and Build is pressed (`Templates`, the Template jo
 On macOS the five that need no network were made that way by hand. What is
 left:
 
-- **The painted underline in an Angular template** was not seen in the app.
-  Its server half was: `ngserver` 22.2.6 pushed one diagnostic for a
-  misspelled member in `app.component.html`, headlessly.
+- ~~**The painted underline in an Angular template** was not seen in the
+  app.~~ **Closed by 3.24.16**: the Angular starter's journey installs the
+  server as the catalogue says, misspells a member in `app.component.html`
+  and finds the word underlined, with Angular's own reason in the margin, on
+  Windows and Linux every night.
 - **A stale Node gets an Angular language server four majors behind.** On Node
   22.9.0 with npm 11.21.2 the same catalog install wrote
   `@angular/language-server ^18.1.2` and `@angular/language-service

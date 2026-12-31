@@ -383,7 +383,7 @@ bundler, test runner, dev server, linter, git, deploy — is a hardware
 device in a rack: knobs choose the task, GO runs it, LEDs show state, and
 an LCD tells you what happened in words.
 
-![The rack aimed at a classic jQuery site — the Classic Web Bench preset: MAESTRO, CRATE, DYNAMO (its TASK knob parsed the real Gruntfile), IGNITION serving static, VITALS gating quality](images/task-rack.png)
+![The rack aimed at a small shop while it runs — VERITAS has passed the tests, SURGE serves the site, MONITOR prints its log, TEMPO keeps time and PING asks for the page on every tick](images/task-rack.png)
 
 **The basics:**
 - **Add devices** by dragging them from the palette (it has categories and
@@ -464,7 +464,7 @@ an LCD tells you what happened in words.
   through the same door. The format is documented in
   [rack-files.md](rack-files.md).
 
-![Tab flips the rack — patch cables wire MAESTRO through CRATE, DYNAMO, and IGNITION into VITALS](images/rack-rear.png)
+![Tab flips the rack — the patch cables of the same run: VERITAS starts SURGE, both write to MONITOR, SURGE switches TEMPO on and gives PING its address, and each tick of TEMPO fires PING](images/rack-rear.png)
 
 **Coordination, when your pipeline grows:**
 
@@ -537,7 +537,7 @@ refresh buttons.
 
 ### KVASIR — explain the last failure
 
-![KVASIR explaining a real failed run: the consent-gated diagnosis on the faceplate and the full fix steps in the viewer](images/kvasir-explain.png)
+![KVASIR explaining a real failed run: the consent-gated diagnosis and the fix on the faceplate](images/kvasir-explain.png)
 
 **KVASIR** is AI assistance the rack way: a device that explains the error
 currently on the MONITOR bus, not a chat sidebar. When a run fails, press

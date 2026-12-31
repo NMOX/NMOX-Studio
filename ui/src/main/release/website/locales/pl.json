@@ -61,7 +61,7 @@
   "site.see.editor.alt": "Edytor: mały plik jQuery z kolorowymi słowami kluczowymi i napisami oraz minimapą w prawym górnym rogu, po lewej pliki projektu, a pod nimi konspekt pliku",
   "site.see.browser.alt": "Wbudowana Przeglądarka z otwartymi DevTools: wskazany element obwiedziony na stronie, jego węzeł zaznaczony w drzewie DOM, a obok Otwórz źródło i Edytuj styl",
   "site.see.board.alt": "Tablica zadań: trzy kolumny z jedną kartą w każdej, chodzący zegar na karcie w środkowej kolumnie i przycisk Standup nad nimi",
-  "site.see.learn.alt": "Wybór przestrzeni nauki: pole wyszukiwania nad listą przestrzeni, wśród nich Python, JavaScript, TypeScript, Ruby, Go i Rust, każda z rodzajem i jednym wierszem opisu, oraz informacja, że znaleziono narzędzie, którego potrzebuje wybrana przestrzeń",
+  "site.see.learn.alt": "Otwarta przestrzeń nauki Python: samouczek i przykładowy kod obok siebie, a pod nimi stojak zadań z żywym REPL, który odpowiedział już na pierwsze wiersze samouczka",
   "site.see.contract.alt": "Studio kontraktów na lokalnym łańcuchu: kontrakt StorefrontEscrow wybrany w drzewie i rozwinięty do konstruktora, sześciu funkcji i trzech zdarzeń, a pod nim dwa kolejne kontrakty; obok karta Interakcja z formularzem do jego wdrożenia, dwoma polami adresu, kontem nadawcy oraz przyciskami do wdrożenia lub podłączenia do adresu, nad pustym dziennikiem",
   "site.readon.h": "Czytaj dalej",
   "site.readon.faq": "Pytania, które padają najpierw — rozmiar, pamięć, co opuszcza twój komputer, AI, licencja",

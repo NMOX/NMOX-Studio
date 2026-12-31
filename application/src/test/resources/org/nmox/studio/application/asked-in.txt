@@ -29,14 +29,9 @@ apiclient.ui.FormPanel.new | captured 1 | the file goes to the request the row w
 
 apiclient.ui.HistoryPane.clearHistory | guarded 1 | the workspace the dialog was opened over
 
+apiclient.ui.ImportExport.choose | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
 apiclient.ui.ImportExport.exportHttp | captured 1 | the collection is taken before the chooser
 apiclient.ui.ImportExport.importCurl | guarded 1 | the workspace the dialog was opened over
-apiclient.ui.ImportExport.importHar | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
-apiclient.ui.ImportExport.importHttpFile | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
-apiclient.ui.ImportExport.importInsomnia | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
-apiclient.ui.ImportExport.importOpenApi | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
-apiclient.ui.ImportExport.importPostman | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
-apiclient.ui.ImportExport.importPostmanEnv | guarded 1 | the workspace the chooser was opened over, and the folder again when the file has been read
 
 apiclient.ui.ResponsePane.saveResponseBody | captured 1 | the bytes are taken before the chooser
 

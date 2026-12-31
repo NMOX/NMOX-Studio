@@ -3,6 +3,47 @@
 # core.editor ("nmox -w") and a difftool's cmd through its own sh, and sh
 # finds a command by its exact name, never by adding .cmd: without this file
 # the setting nmox --help prints would break every commit on Windows. It
-# only hands everything to nmox.cmd beside it; sh turns POSIX paths into
-# Windows ones on the way (and git's /dev/null into nul, which -d accepts).
-exec "$(dirname "$0")/nmox.cmd" "$@"
+# only hands everything to nmox.cmd beside it, POSIX paths as Windows ones
+# and git's /dev/null as nul, which -d accepts.
+#
+# The line for cmd.exe is made here and travels in a variable (3.24.16). sh
+# quotes only what has a space and never the line as a whole, so in the folder
+# the installer proposes, "NMOX Studio", a commit in any folder with a space
+# was refused ("...\Programs\NMOX is not recognized"), and what followed an &
+# in a file's name was run as a command. cmd reads the variable's value once:
+# in quotes nothing in it is a command, and a % stays a %.
+#
+# A person may have told Git's sh to convert no argument (a usual line for
+# docker). Then //c would reach cmd as it stands, which opens a prompt and
+# calls that success: a commit went through without its message. So both of
+# those settings are taken back for this one start. /d and /v:off keep what
+# the person set for their own cmd out of it.
+win() { # a path as Windows writes it; the small Git other programs bring has no cygpath
+  if command -v cygpath >/dev/null; then cygpath -w "$1"
+  elif [ -d "$1" ]; then (cd "$1" && pwd -W)
+  else printf '%s/%s\n' "$(cd "$(dirname "$1")" 2>/dev/null && pwd -W)" "$(basename "$1")"; fi
+}
+line="\"$(win "$(dirname "$0")")\\nmox.cmd\""
+for a in "$@"; do
+  case $a in
+    *\"* | *'
+'*) printf 'nmox: %s: no such file or folder\n' "$a" >&2; exit 2 ;; # no name on Windows has one
+    /dev/null) a=nul ;;
+    '/?') ;;
+    /*) at= # file:line:column, and the file's own name may end in a digit
+        for _ in 1 2; do
+          n=${a##*:}
+          case $a in *:*) ;; *) break ;; esac
+          case $n in '' | *[!0-9]*) break ;; esac
+          a=${a%:*} at=:$n$at
+        done
+        a=$(win "$a")$at ;;
+  esac
+  line="$line \"$a\""
+done
+[ ${#line} -lt 8000 ] || { echo 'nmox: too many names for one command' >&2; exit 2; } # past 8191 cmd drops the line and says nothing
+export NMOX_RUN="$line" MSYS2_ENV_CONV_EXCL="NMOX_RUN${MSYS2_ENV_CONV_EXCL:+;$MSYS2_ENV_CONV_EXCL}"
+unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL
+cmd=$SYSTEMROOT/System32/cmd.exe s=// # Git's sh makes /c of //c, where /c would become C:/
+case $(uname -s) in CYGWIN*) cmd=$(cygpath -u "$SYSTEMROOT")/System32/cmd.exe s=/ ;; esac # Cygwin's hands it over as it is
+exec "$cmd" "${s}d" "${s}v:off" "${s}c" %NMOX_RUN%

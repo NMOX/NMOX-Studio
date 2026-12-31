@@ -29,7 +29,7 @@ genau die Zeilen hervor, die er erzeugt hat.
    die Arbeitsfläche zeigt gültige Ablageplätze an und lehnt ungültige ab,
    sogar beim Laden.
 
-3. **Lesen Sie den Code.** Der mittlere Bereich zeigt das erzeugte
+3. **Lesen Sie den Code.** Der Code-Bereich zeigt das erzeugte
    `text/javascript` — ein vollständiges Custom Element. Klicken Sie auf
    einen Block, und die Zeilen, die er erzeugt hat, werden hervorgehoben;
    die Zuordnung ist exakt.

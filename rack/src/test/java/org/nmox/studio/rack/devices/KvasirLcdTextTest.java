@@ -27,8 +27,120 @@ class KvasirLcdTextTest {
                 + "while the pool warms up.\n\n**Fix:**\n- Change `expect(200)` in `health_check.test.js`. "
                 + "Or wait for the pool.\n\nRun `npm test` again.";
         assertThat(KvasirLcdText.glance(answer)).isEqualTo(
-                "Diagnosis: The /health endpoint and the test disagree on the status.\n"
+                "Diagnosis: The /health endpoint and the test disagree on\nthe status.\n"
                 + "Fix: Change expect(200) in health_check.test.js.");
+    }
+
+    @Test
+    @DisplayName("a fix that is a numbered list shows its first step, not the number (photographed as 'Fix: 1.')")
+    void aNumberedFix() {
+        String expected = "Diagnosis: The discount is wrong.\nFix: Open cart.js and take ten percent off.";
+        assertThat(KvasirLcdText.glance("**Diagnosis:** The discount is wrong.\n\n**Fix:** 1. Open `cart.js` and take ten"
+                + " percent off. 2. Run the tests.")).isEqualTo(expected);
+        assertThat(KvasirLcdText.glance("**Diagnosis:** The discount is wrong.\n\n**Fix:**\n1. Open `cart.js` and take ten"
+                + " percent off.\n2. Run the tests.")).isEqualTo(expected);
+        assertThat(KvasirLcdText.glance("Diagnosis: x\nFix:")).as("an empty section keeps its label")
+                .isEqualTo("Diagnosis: x\nFix:");
+    }
+
+    @Test
+    @DisplayName("a number that is the answer stays: only where a list begins is it a mark")
+    void aNumberThatIsTheAnswer() {
+        for (String label : new String[] {"Exit code: 1.", "Exit code: 127.", "Expected: 36.", "Line: 12.", "Node: 18."}) {
+            assertThat(KvasirLcdText.glance(label + " The program was not found.\nFix: Install it."))
+                    .isEqualTo(label + "\nFix: Install it.");
+        }
+    }
+
+    @Test
+    @DisplayName("one bold line alone is a command or a name, not a title: it keeps its row")
+    void oneBoldLineIsNoTitle() {
+        assertThat(KvasirLcdText.glance("The module is missing.\n**npm install**\nThen press GO again."))
+                .isEqualTo("The module is missing.\nnpm install\nThen press GO again.");
+        assertThat(KvasirLcdText.glance("The file is wrong:\n**Cart**\nis not exported."))
+                .isEqualTo("The file is wrong:\nCart\nis not exported.");
+    }
+
+    @Test
+    @DisplayName("a step of a section's own list is not a section, whatever colon it has (photographed in Spanish: '3. Vuelve a ejecutar: npm test' took the third row)")
+    void aStepWithAColonIsNotASection() {
+        assertThat(KvasirLcdText.glance("**Diagnosis:** The discount is wrong.\n\n**Fix:**\n1. Open `cart.js`.\n"
+                + "2. Take ten percent off.\n3. Run again: `npm test`\n- Note: it is quick"))
+                .isEqualTo("Diagnosis: The discount is wrong.\nFix: Open cart.js.");
+        assertThat(KvasirLcdText.glance("1. **Diagnosis:** One. Two.\n2. **Fix:** Three. Four."))
+                .as("an answer that is a list of its sections keeps them")
+                .isEqualTo("1. Diagnosis: One.\n2. Fix: Three.");
+    }
+
+    @Test
+    @DisplayName("a label written as a heading, or bold on a line of its own, stands before its text (photographed in Hebrew: three rows, and the fix was a bare word)")
+    void aLabelThatIsATitle() {
+        assertThat(KvasirLcdText.glance("## \u05D0\u05D1\u05D7\u05E0\u05D4\n\none two.\n\n## \u05EA\u05D9\u05E7\u05D5\u05DF\n\nthree."))
+                .isEqualTo("\u05D0\u05D1\u05D7\u05E0\u05D4: one two.\n\u05EA\u05D9\u05E7\u05D5\u05DF: three.");
+        assertThat(KvasirLcdText.glance("**Diagnosis**\nIt is off.\n**Fix**\n1. Turn it on."))
+                .isEqualTo("Diagnosis: It is off.\nFix: Turn it on.");
+        assertThat(KvasirLcdText.glance("## \u0938\u092E\u0938\u094D\u092F\u093E (Diagnosis)\none.\n## \u0938\u0941\u0927\u093E\u0930 (Fix)\ntwo."))
+                .as("the English word beside it is left out").isEqualTo("\u0938\u092E\u0938\u094D\u092F\u093E: one.\n\u0938\u0941\u0927\u093E\u0930: two.");
+        assertThat(KvasirLcdText.glance("## What went wrong in this run\nIt is off.")).as("a heading that is a sentence is no label")
+                .isEqualTo("What went wrong in this run\nIt is off.");
+        assertThat(KvasirLcdText.glance("Stopped\nport 3000 is taken")).as("a plain word on a line is no label")
+                .isEqualTo("Stopped\nport 3000 is taken");
+    }
+
+    @Test
+    @DisplayName("a title of more than three words, or with a gloss before its colon, is a title (photographed: 'Cách sửa' alone on the last row in Vietnamese, no fix at all in Hindi)")
+    void aLongTitleIsATitle() {
+        assertThat(KvasirLcdText.glance("## Nguyên nhân có khả năng nhất\nMã SAVE10 trừ 10 đơn vị.\n\n## Cách sửa\nMở cart.js."))
+                .isEqualTo("Nguyên nhân có khả năng nhất: Mã SAVE10 trừ 10 đơn vị.\nCách sửa: Mở cart.js.");
+        assertThat(KvasirLcdText.glance("**Nguyên nhân có khả năng nhất**\nMã sai.\nThêm.\n**Cách sửa**\nMở cart.js."))
+                .isEqualTo("Nguyên nhân có khả năng nhất: Mã sai.\nCách sửa: Mở cart.js.");
+        assertThat(KvasirLcdText.glance("**निदान (क्या गलत हुआ):**\nटेस्ट अलग है।\n- और\n- भी\n\n**समाधान (क्या करें):**\ncart.js खोलें।"))
+                .isEqualTo("निदान: टेस्ट अलग है।\nसमाधान: cart.js खोलें।");
+        // running text keeps its three words: this is a sentence with a colon in it
+        assertThat(KvasirLcdText.glance("The test at line eight says: 36.\nThe code then says: 30.\nOpen cart.js.\nMore."))
+                .isEqualTo("The test at line eight says: 36.\nThe code then says: 30.\nOpen cart.js.");
+    }
+
+    @Test
+    @DisplayName("labels and full stops as French, Hindi and Chinese write them")
+    void labelsOfOtherScripts() {
+        assertThat(KvasirLcdText.glance("**Diagnostic :** Faux. Encore.\n**Correctif\u00A0:** Corrigez. Relancez."))
+                .isEqualTo("Diagnostic : Faux.\nCorrectif\u00A0: Corrigez.");
+        assertThat(KvasirLcdText.glance("**\u0928\u093F\u0926\u093E\u0928:** \u0915\u094B\u0921 \u0964 a\n**\u0938\u0941\u0927\u093E\u0930:** b"))
+                .isEqualTo("\u0928\u093F\u0926\u093E\u0928: \u0915\u094B\u0921 \u0964\n\u0938\u0941\u0927\u093E\u0930: b");
+        assertThat(KvasirLcdText.glance("**\u8BCA\u65AD\uFF1A** \u9519\u3002\u53C8\n**\u4FEE\u590D\uFF1A**\n\u6539\u3002\u597D"))
+                .isEqualTo("\u8BCA\u65AD\uFF1A \u9519\u3002\n\u4FEE\u590D\uFF1A \u6539\u3002");
+    }
+
+    @Test
+    @DisplayName("the row two sections leave empty takes the end of the one that is too wide; three sections keep a row each")
+    void theSpareRow() {
+        String wide = "word ".repeat(15).strip() + ".";
+        assertThat(KvasirLcdText.glance("Diagnosis: ok.\nFix: " + wide).split("\n")).hasSize(3)
+                .allSatisfy(row -> assertThat(row.length()).isLessThanOrEqualTo(KvasirDevice.LCD_COLUMNS));
+        assertThat(KvasirLcdText.glance("Diagnosis: " + wide + "\nFix: " + wide).split("\n"))
+                .as("both too wide: the fix is the one that is whole").hasSize(3).startsWith("Diagnosis: " + wide)
+                .satisfies(rows -> assertThat(rows[1] + " " + rows[2]).isEqualTo("Fix: " + wide));
+        String unbroken = "x".repeat(KvasirDevice.LCD_COLUMNS);
+        assertThat(KvasirLcdText.glance("Diagnosis: ok.\nFix: " + unbroken + " y").split("\n"))
+                .as("a label never stands alone").containsExactly("Diagnosis: ok.", "Fix: " + unbroken + " y");
+        assertThat(KvasirLcdText.glance("Diagnosis: " + wide + "\nCause: no.\nFix: yes.").split("\n"))
+                .containsExactly("Diagnosis: " + wide, "Cause: no.", "Fix: yes.");
+    }
+
+    @Test
+    @DisplayName("an ideograph takes two columns and a row may end after any of them (photographed in Chinese: the middle of the fix was lost behind an ellipsis)")
+    void theSpareRowOfChinese() {
+        String ten = "\u6253\u5F00\u6587\u4EF6\u6539\u6298\u6263\u7684\u8BA1\u7B97"; // ten ideographs
+        String fix = "\u4FEE\u590D\uFF1A " + ten + ten + ten + "\uFF0C\u597D";
+        String[] rows = KvasirLcdText.glance("\u8BCA\u65AD\uFF1A \u9519\n" + fix).split("\n");
+        assertThat(rows).as("the fix goes on in the spare row").hasSize(3);
+        assertThat(rows[1] + rows[2]).as("nothing is lost where it is cut").isEqualTo(fix);
+        assertThat(KvasirLcdText.columns(rows[1])).isBetween(KvasirDevice.LCD_COLUMNS - 4, KvasirDevice.LCD_COLUMNS);
+        assertThat(KvasirLcdText.columns("abc \u9519\uFF0C")).isEqualTo(8);
+        String comma = "\u4FEE\u590D\uFF1A " + "\u6539".repeat((KvasirDevice.LCD_COLUMNS - 7) / 2) + "\uFF0C\u597D\u597D";
+        assertThat(KvasirLcdText.glance("\u8BCA\u65AD\uFF1A \u9519\n" + comma).split("\n")[2])
+                .as("a comma does not open a row").doesNotStartWith("\uFF0C").endsWith("\uFF0C\u597D\u597D");
     }
 
     @Test

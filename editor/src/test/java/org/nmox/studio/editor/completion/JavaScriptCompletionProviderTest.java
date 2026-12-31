@@ -147,4 +147,28 @@ class JavaScriptCompletionProviderTest {
         assertThat(p.getAutoQueryTypes(null, ";")).isZero();
         assertThat(p.getAutoQueryTypes(null, "ab")).isZero();
     }
+
+    private static java.util.List<String> offered(String source) throws Exception {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        org.netbeans.spi.editor.completion.CompletionResultSet result =
+                org.mockito.Mockito.mock(org.netbeans.spi.editor.completion.CompletionResultSet.class);
+        org.mockito.Mockito.when(result.addItem(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            org.netbeans.spi.editor.completion.CompletionItem item = call.getArgument(0);
+            return names.add(item.getSortText().toString());
+        });
+        javax.swing.text.DefaultStyledDocument doc = new javax.swing.text.DefaultStyledDocument();
+        doc.insertString(0, source, null);
+        doc.putProperty("mimeType", "text/javascript");
+        new JavaScriptCompletionProvider.JavaScriptCompletionQuery().query(result, doc, source.length());
+        return names;
+    }
+
+    @Test
+    @DisplayName("a private name is offered without its mark: after the mark, after one letter more, and as a parameter")
+    void privateNames() throws Exception {
+        for (String typed : new String[] {"#", "#bagg", "constructor(bagg"}) {
+            assertThat(offered("class A { #baggage = 0; }\n" + " ".repeat(110) + typed)).as(typed)
+                    .contains("baggage").doesNotContain("#baggage");
+        }
+    }
 }

@@ -89,70 +89,60 @@ class ProcessSupportTest {
 
     @Test
     @DisplayName("timeout kills grandchildren holding the pipe, not just the shell")
-    @Timeout(25)
-    @org.junit.jupiter.api.condition.DisabledOnOs(
-            value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): Git Bash breaks the parent chain when it starts a program, "
-                    + "so the sleep here is found by no walk from Java. A program of Windows' own keeps the chain")
+    @Timeout(40)
     void shouldKillGrandchildHoldingPipeOnTimeout() throws Exception {
         // The Linux CI failure mode: a shell that SPAWNS its command (dash;
         // any `cmd &`) dies on destroyForcibly while the grandchild keeps the
-        // pipe's write end open — the drains never see EOF. `sleep 60 & wait`
-        // forces that shape on every OS; the descendant sweep must clear it.
-        java.util.Set<Long> sleepsBefore = livingSleepPids();
+        // pipe's write end open — the drains never see EOF. A Java program
+        // that starts another with its own output has that shape on every
+        // OS; the descendant sweep must clear it. (With `sh -c "sleep & wait"`
+        // Windows was left out: Git Bash breaks the parent chain that the
+        // sweep walks, and Windows' own programs do not.)
+        ProcessSupport.BoundedResult r = null;
+        for (int seconds : new int[] {1, 4, 16}) { // a slow machine is given longer to get as far as the second program
+            long start = System.nanoTime();
+            r = ProcessSupport.runBounded(java(Starts.class), null, Duration.ofSeconds(seconds));
+            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
-        long start = System.nanoTime();
-        ProcessSupport.BoundedResult r = ProcessSupport.runBounded(
-                List.of("sh", "-c", "sleep " + GRANDCHILD_SECONDS + " & wait"), null, Duration.ofMillis(500));
-        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
-
-        assertThat(r.timedOut()).isTrue();
-        assertThat(r.exitCode()).isEqualTo(-1);
-        assertThat(elapsedMs).isLessThan(10_000);
-
-        // The orphan guarantee, asserted directly: no sleep grandchild may
-        // outlive the sweep. destroyForcibly + OS reaping is asynchronous and
-        // the guarantee is EVENTUAL, not instant — under a loaded full-reactor
-        // build the reap can lag well past a second, so poll generously (this
-        // is not masking a race: the product does kill the tree, the window
-        // just has to outlast CPU contention, not measure it).
-        java.util.Set<Long> orphans = livingSleepPids();
-        orphans.removeAll(sleepsBefore);
-        long grace = System.nanoTime();
-        while (!orphans.isEmpty() && (System.nanoTime() - grace) < 15_000_000_000L) {
-            Thread.sleep(100);
-            orphans = livingSleepPids();
-            orphans.removeAll(sleepsBefore);
+            assertThat(r.timedOut()).isTrue();
+            assertThat(r.exitCode()).isEqualTo(-1);
+            assertThat(elapsedMs - seconds * 1000L).as("no drain waited for a pipe that somebody still held").isLessThan(4_500);
+            if (!r.stdout().isBlank()) {
+                break;
+            }
         }
-        assertThat(orphans)
-                .as("sleep grandchildren still alive after killTree")
-                .isEmpty();
+
+        // The orphan guarantee, asserted directly on the one that was started
+        // (never by a census of the machine: other people's programs are on
+        // it). destroyForcibly is asynchronous, so the end is waited for.
+        assertThat(r.stdout().strip()).as("it had started the second one, and says its number").matches("\\d+");
+        ProcessHandle.of(Long.parseLong(r.stdout().strip()))
+                .ifPresent(orphan -> assertThat(orphan.onExit()).succeedsWithin(Duration.ofSeconds(15)));
     }
 
-    /**
-     * The grandchild's own duration — a number nothing else on the box
-     * sleeps for. The census below counts only sleeps carrying it: the
-     * first cut counted EVERY process named sleep that appeared during the
-     * test, and on 2026-09-05 three unrelated `sleep 10` polling loops on
-     * the build box (a ship pipeline's runners) read as "orphans" — twice
-     * in one day, at load, while the product's kill was correct both times.
-     * A machine-wide census is not a test of this process tree.
-     */
-    private static final String GRANDCHILD_SECONDS = "617";
+    /** The command that runs {@code main} with the Java the tests run on. */
+    private static List<String> java(Class<?> main) {
+        return List.of(ProcessHandle.current().info().command().orElseThrow(), "-cp",
+                new java.io.File(java.net.URI.create(main.getProtectionDomain().getCodeSource().getLocation().toString())).getPath(),
+                main.getName());
+    }
 
-    /** PIDs of live processes whose command names them "sleep". */
-    private static java.util.Set<Long> livingSleepPids() {
-        return ProcessHandle.allProcesses()
-                .filter(ph -> ph.info().command()
-                        .map(c -> c.replace('\\', '/'))
-                        .map(c -> c.substring(c.lastIndexOf('/') + 1))
-                        .map(name -> name.equals("sleep") || name.equals("sleep.exe"))
-                        .orElse(false))
-                .filter(ph -> ph.info().arguments()
-                        .map(args -> args.length == 1 && GRANDCHILD_SECONDS.equals(args[0]))
-                        .orElse(false))
-                .map(ProcessHandle::pid)
-                .collect(java.util.stream.Collectors.toCollection(java.util.HashSet::new));
+    /** It starts a second program that has the same output, says its number and waits for it. */
+    public static final class Starts {
+
+        public static void main(String[] args) throws Exception {
+            Process second = new ProcessBuilder(java(Stays.class)).inheritIO().start();
+            System.out.println(second.pid());
+            second.waitFor();
+        }
+    }
+
+    /** It stays, its output open; not for ever, should the test that ends it fail. */
+    public static final class Stays {
+
+        public static void main(String[] args) throws Exception {
+            new java.util.concurrent.CountDownLatch(1).await(10, java.util.concurrent.TimeUnit.MINUTES);
+        }
     }
 
     @Test

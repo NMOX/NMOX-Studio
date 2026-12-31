@@ -4,7 +4,6 @@ import org.nmox.studio.core.util.AskedIn;
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.core.util.PlainTables;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -31,7 +30,6 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.TransferHandler;
-import javax.swing.text.DefaultHighlighter;
 import org.json.JSONObject;
 import org.netbeans.api.settings.ConvertAsProperties;
 import org.nmox.studio.rack.model.Rack;
@@ -330,6 +328,7 @@ public final class BlockStudioTopComponent extends TopComponent {
         });
 
         codePane.setEditable(false);
+        BlockRangeLight.prepare(codePane);
         codePane.setEditorKit(CloneableEditorSupport.getEditorKit("text/javascript"));
         codePane.getAccessibleContext().setAccessibleName(Bundle.BlockStudioTopComponent_codePaneName());
 
@@ -436,8 +435,8 @@ public final class BlockStudioTopComponent extends TopComponent {
         status.getAccessibleContext().setAccessibleName(Bundle.BlockStudioTopComponent_statusName());
 
         JScrollPane paletteScroll = new JScrollPane(palette);
-        paletteScroll.setPreferredSize(new Dimension(150, 100));
         paletteScroll.setBorder(BorderFactory.createTitledBorder(Bundle.BlockStudioTopComponent_piecesBorder()));
+        paletteScroll.setPreferredSize(new Dimension(Math.max(150, paletteScroll.getPreferredSize().width), 100));
         JScrollPane canvasScroll = new JScrollPane(canvas);
         canvasScroll.setBorder(BorderFactory.createTitledBorder(Bundle.BlockStudioTopComponent_canvasBorder()));
         JScrollPane codeScroll = new JScrollPane(codePane);
@@ -1034,8 +1033,13 @@ public final class BlockStudioTopComponent extends TopComponent {
         return libraryCache;
     }
 
+    /** For the tests. */
+    JEditorPane codePane() {
+        return codePane;
+    }
+
     private void highlight(Block block) {
-        codePane.getHighlighter().removeAllHighlights();
+        BlockRangeLight.light(codePane, 0, 0);
         if (block == null || lastResult == null) {
             return;
         }
@@ -1054,13 +1058,10 @@ public final class BlockStudioTopComponent extends TopComponent {
         if (range == null) {
             return;
         }
-        try {
-            codePane.getHighlighter().addHighlight(range[0], Math.min(range[1],
-                    codePane.getDocument().getLength()),
-                    new DefaultHighlighter.DefaultHighlightPainter(new Color(90, 110, 160, 90)));
+        int end = Math.min(range[1], codePane.getDocument().getLength());
+        if (range[0] <= end) { // a stale range during a rebuild tick: the next regenerate lights again
+            BlockRangeLight.light(codePane, range[0], end);
             codePane.setCaretPosition(range[0]);
-        } catch (javax.swing.text.BadLocationException ex) {
-            // stale range during a rebuild tick: the next regenerate re-highlights
         }
     }
 

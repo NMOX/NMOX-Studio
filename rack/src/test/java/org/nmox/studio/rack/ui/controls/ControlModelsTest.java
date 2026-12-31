@@ -157,6 +157,18 @@ class ControlModelsTest {
         assertThat(t.isOn()).isFalse();
     }
 
+    @Test
+    @DisplayName("ToggleSwitch is as wide as its words need: HALT, CHECK and ARMED lost their last letters")
+    void toggleHasRoomForItsWords() {
+        for (String word : new String[] {"ON", "OFF", "PROD", "RUN", "HALT", "SAFE", "ARMED", "WRITE", "CHECK"}) {
+            ToggleSwitch t = new ToggleSwitch("MODE", false, "ON", word);
+            int needs = t.getFontMetrics(RackStyle.TINY_FONT).stringWidth(word);
+            assertThat(t.getWidth()).as(word).isGreaterThan(ToggleSwitch.WORDS_X + needs);
+            assertThat(new ToggleSwitch("MODE", false, word, "ON").getWidth()).as(word).isEqualTo(t.getWidth());
+        }
+        assertThat(new ToggleSwitch("WATCH", false).getWidth()).as("the usual switch keeps its size").isEqualTo(66);
+    }
+
     // ---- LcdDisplay ----
 
     @Test

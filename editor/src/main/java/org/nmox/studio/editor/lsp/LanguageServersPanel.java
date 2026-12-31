@@ -44,9 +44,47 @@ public final class LanguageServersPanel extends JPanel {
     private CommandExecutor.Handle current;
     private int batchTotal;
     private int batchDone;
+    /** EDT. How often Cancel was pressed: an install of an earlier count ends without a say in the one that runs. */
+    private int cancels;
+    /** What the panel does to this machine. */
+    private final Machine machine;
+
+    /** This machine, as the panel sees it; a test hands it one of its own. */
+    interface Machine {
+
+        boolean has(String binary);
+
+        CommandExecutor.Handle install(Server server, LanguageServerInstaller.Listener listener);
+
+        /** These arrived: files that waited for one are opened with it. */
+        void start(String arrived);
+    }
+
+    private static final class ThisMachine implements Machine {
+
+        @Override
+        public boolean has(String binary) {
+            return LanguageServerCatalog.isInstalled(binary);
+        }
+
+        @Override
+        public CommandExecutor.Handle install(Server server, LanguageServerInstaller.Listener listener) {
+            return LanguageServerInstaller.install(server, listener);
+        }
+
+        @Override
+        public void start(String arrived) {
+            LanguageServerHealth.startInstalled(arrived);
+        }
+    }
 
     public LanguageServersPanel() {
+        this(new ThisMachine());
+    }
+
+    LanguageServersPanel(Machine machine) {
         super(new BorderLayout(0, 8));
+        this.machine = machine;
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         setPreferredSize(new Dimension(560, 520));
 
@@ -89,7 +127,7 @@ public final class LanguageServersPanel extends JPanel {
         }
         queue.clear();
         for (Row r : rows) {
-            if (!LanguageServerCatalog.isInstalled(r.server.binary()) && r.server.autoInstallable()) {
+            if (!machine.has(r.server.binary()) && r.server.autoInstallable()) {
                 queue.add(r);
             }
         }
@@ -136,14 +174,25 @@ public final class LanguageServersPanel extends JPanel {
         }
         status.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_running", String.join(" ", row.server.command())));
 
-        current = LanguageServerInstaller.install(row.server, new LanguageServerInstaller.Listener() {
+        int asked = cancels;
+        current = machine.install(row.server, new LanguageServerInstaller.Listener() {
             @Override
             public void onStarted(Server server) {
             }
 
             @Override
             public void onFinished(Server server, Result result, int exitCode) {
-                SwingUtilities.invokeLater(() -> finished(row, result, batch));
+                SwingUtilities.invokeLater(() -> {
+                    if (asked == cancels) {
+                        finished(row, result, batch);
+                    } else if (result == Result.INSTALLED) {
+                        arrived.add(server.binary()); // done before the kill reached it
+                        row.refresh();
+                        if (current == null) {
+                            startArrived(); // else with those of the round that runs now
+                        }
+                    }
+                });
             }
         });
         // synchronous-failure cases (not auto / missing toolchain) already
@@ -190,12 +239,13 @@ public final class LanguageServersPanel extends JPanel {
 
     private void startArrived() {
         if (!arrived.isEmpty()) {
-            LanguageServerHealth.startInstalled(String.join(", ", arrived));
+            machine.start(String.join(", ", arrived));
             arrived.clear();
         }
     }
 
     private void cancel() {
+        cancels++;
         queue.clear();
         if (current != null) {
             current.kill();
@@ -272,7 +322,7 @@ public final class LanguageServersPanel extends JPanel {
         }
 
         void refresh() {
-            boolean ok = LanguageServerCatalog.isInstalled(server.binary());
+            boolean ok = machine.has(server.binary());
             if (ok) {
                 statusLabel.setText(NbBundle.getMessage(LanguageServersPanel.class, "LanguageServersPanel_okMark"));
                 statusLabel.setForeground(OK);

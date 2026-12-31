@@ -56,6 +56,25 @@ class FlightRecorderTest {
     }
 
     @Test
+    @DisplayName("the statistics handed out stay as they were read, whatever the pumps record next")
+    void statisticsAreACopy() {
+        rec.line("FORGE", "$ npm run build", false);
+        tick(1_000);
+        rec.line("FORGE", "[exit 0]", false);
+
+        var read = rec.statistics().get("FORGE"); // the faceplate and the timeline read it field by field
+        rec.line("FORGE", "$ npm run build", false);
+        tick(3_000);
+        rec.line("FORGE", "[exit 0]", false);
+
+        assertThat(read.count()).isEqualTo(1);
+        assertThat(read.lastMs()).isEqualTo(1_000);
+        assertThat(read.averageMs()).isEqualTo(1_000);
+        assertThat(read.lastOkAt()).isEqualTo(1_001_000);
+        assertThat(rec.statistics().get("FORGE").count()).as("and the next reading has it").isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("The slow creep: a run far past its average raises the flag")
     void detectsSlowCreep() {
         for (long ms : new long[]{1000, 1100, 1050}) {

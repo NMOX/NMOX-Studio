@@ -361,16 +361,32 @@
                              code, not logic: counting them measures how many
                              sentences a module ships, not how well it is tested. -->
                         <exclude>**/Bundle.class</exclude>
-                        <!-- Dockable windows and modal dialogs (NetBeans window system) -->
+                        <!-- Dockable windows (NetBeans window system): mostly layout and
+                             registration, and what a window decides leaves it for a part of
+                             its own, which is measured. -->
                         <exclude>**/*TopComponent.class</exclude>
                         <exclude>**/*TopComponent$*.class</exclude>
-                        <exclude>**/*Dialog.class</exclude>
-                        <exclude>**/*Dialog$*.class</exclude>
+                        <!-- Dialogs, by name since 3.25 (S1): the pattern *Dialog also hid
+                             five whose tests reach most of them (ConnectionDialog,
+                             ApplyPreviewDialog, NetworkDialog, RackGalleryDialog,
+                             AskKvasirDialog). These are forms and layout over a tested core
+                             (ProjectTemplates, RackShare, the IRC engine), so a new dialog
+                             counts until a line here says why not. -->
+                        <exclude>**/NewProjectDialog.class</exclude>
+                        <exclude>**/NewProjectDialog$*.class</exclude>
+                        <exclude>**/ProjectConfigDialog.class</exclude>
+                        <exclude>**/ProjectConfigDialog$*.class</exclude>
+                        <exclude>**/ShareDialog.class</exclude>
+                        <exclude>**/ShareDialog$*.class</exclude>
+                        <exclude>**/NetworkEditorDialog.class</exclude>
+                        <exclude>**/NetworkEditorDialog$*.class</exclude>
+                        <exclude>**/ChannelListDialog.class</exclude>
+                        <exclude>**/ChannelListDialog$*.class</exclude>
                         <!-- core: first-run editor-theme installer (FontColorSettings glue) -->
                         <exclude>**/TerminalPhosphor.class</exclude>
-                        <!-- editor: Navigator tree panel + LSP status table panel -->
+                        <!-- editor: Navigator tree panel (LanguageServersPanel, which was here too,
+                             installs programs one after another: measured since 3.25) -->
                         <exclude>**/StructureNavigatorPanel*.class</exclude>
-                        <exclude>**/LanguageServersPanel*.class</exclude>
                         <!-- editor: jumpto SPI adapter — computeSymbolNames/open()
                              need the platform Lookup, masterfs, and window system;
                              the matching rules live tested in SymbolMatch, the
@@ -395,13 +411,13 @@
                         <!-- v2.61.0 ghost text: Swing/editor-view wiring + the action; KvasirComplete/Engine stay on the surface -->
                         <exclude>**/GhostText*.class</exclude>
                         <exclude>**/CompleteWithKvasirAction*.class</exclude>
-                        <!-- v2.64.0 the PM wishes: three Help-menu dialogs (Swing + prefs +
-                             clipboard + Desktop.browse); their pure halves — ReleaseNotes,
-                             ProblemReport, ShortcutSheet — stay on the measured surface -->
+                        <!-- v2.64.0 the PM wishes: two Help-menu dialogs (Swing + prefs); their
+                             pure halves — ReleaseNotes, ShortcutSheet — stay on the measured
+                             surface. The third, ReportProblemAction, reads the log and the last
+                             failed run for a public report: measured since 3.25 -->
                         <exclude>**/whatsnew/WhatsNew.class</exclude>
                         <exclude>**/whatsnew/WhatsNew$*.class</exclude>
                         <exclude>**/WhatsNewAction*.class</exclude>
-                        <exclude>**/ReportProblemAction*.class</exclude>
                         <!-- v2.87.0 screenshot gestures: a save chooser, the EDT paint and the
                              clipboard — pure Swing; the pure halves (Screenshot, ImageTransferable,
                              the tab rule) stay measured -->
@@ -426,61 +442,38 @@
                         <!-- v2.69.10: the toolbar ■ is a Swing action shell (listener + StatusDisplayer); LiveRuns and IdeRunItem hold the logic and are tested -->
                         <exclude>**/StopRunAction*.class</exclude>
                         <exclude>**/KeyboardShortcutsAction*.class</exclude>
-                        <!-- v2.66.0 Getting Started: the signals reader touches rack/spi/prefs; GettingStarted (pure) stays measured -->
-                        <exclude>**/GettingStartedSignals*.class</exclude>
                         <!-- v2.67.0 the branded-bundle read needs a running platform (Lookup ClassLoader + NbBundle); the ordering seam in ProductVersion stays measured -->
                         <exclude>**/ProductVersionBundle*.class</exclude>
                         <exclude>**/CssFuturesCompletionItem*.class</exclude>
-                        <!-- rack: the rack canvas, file tree, and palette list + renderer -->
-                        <exclude>**/RackPanel.class</exclude>
-                        <exclude>**/RackPanel$*.class</exclude>
-                        <exclude>**/FileTreePanel*.class</exclude>
-                        <exclude>**/PalettePanel*.class</exclude>
-                        <!-- infra: property sheet, node-graph canvas, palette cell renderer -->
-                        <exclude>**/PropertyPanel*.class</exclude>
+                        <!-- infra: node-graph canvas (paint and mouse; its keyboard, its wires
+                             and its fit have tests of their own), palette cell renderer -->
                         <exclude>**/FlowCanvas*.class</exclude>
                         <exclude>**/InfraPalette$Renderer.class</exclude>
-                        <!-- infra: the Ops Hub's window, HUD canvas, inspector, feed and dialogs are
+                        <!-- infra: the Ops Hub's window, HUD canvas, feed and dialogs are
                              pure Swing over the tested engine (OpsHub) and cores (HudLayout, Motion);
                              TerminalDoor drives friend-only platform classes by reflection and is
                              proven by the walk; ReducedMotion reads a preference and the OS (3.11.0) -->
                         <exclude>**/ops/ui/OpsHubTopComponent*.class</exclude>
                         <exclude>**/ops/ui/HudCanvas*.class</exclude>
-                        <exclude>**/ops/ui/InspectorPanel*.class</exclude>
                         <exclude>**/ops/ui/EventFeedPanel*.class</exclude>
                         <exclude>**/ops/ui/OpsDialogs*.class</exclude>
                         <exclude>**/ops/ui/TerminalDoor*.class</exclude>
                         <exclude>**/ops/ui/ReducedMotion*.class</exclude>
                         <exclude>**/ops/ui/HudStyle*.class</exclude>
-                        <!-- ui: main window shell + welcome launchpad screen -->
-                        <exclude>**/MainWindow*.class</exclude>
-                        <exclude>**/WelcomeScreen*.class</exclude>
                         <!-- ui: menu actions that only open a dialog/file-chooser and
                              delegate to logic tested in rack (PwaKit/Experiments/
                              EnvironmentDoctor are rack classes with their own tests).
-                             These eight carry no testable branch of their own. The
+                             They carry no testable branch of their own. The
                              actions that DO hold ui-resident logic (StandardsKitAction's
                              validate gate, NewLearningSpaceAction/SwitchProjectAction's
                              filter predicates, GeneralOptionsPanelController, UpdateCheck)
                              are kept and tested. -->
-                        <!-- v2.148.0 right-to-left: the @OnShowing hook that
-                             registers a toolkit listener, a registry listener and a
-                             locale listener. Registration is the whole class; there
-                             is no branch to assert that a live platform does not
-                             own. Its DECIDING halves stay on the surface and are
-                             tested: TextDirection (core) answers which way the
-                             interface runs, PaintedSurfaces says which surfaces keep
-                             the direction they were painted in, and RightToLeft.apply
-                             is covered through them. -->
-                        <exclude>**/ui/rtl/RightToLeft.class</exclude>
-                        <exclude>**/ui/rtl/RightToLeft$*.class</exclude>
                         <exclude>**/ui/actions/PwaKitAction*.class</exclude>
                         <exclude>**/ui/actions/ManageExperimentsAction*.class</exclude>
                         <exclude>**/ui/actions/ManageLearningSpacesAction*.class</exclude>
                         <exclude>**/ui/actions/EnvironmentDoctorAction*.class</exclude>
                         <exclude>**/ui/actions/NewExperimentAction*.class</exclude>
                         <exclude>**/ui/actions/OpenFileAction*.class</exclude>
-                        <exclude>**/ui/actions/OpenFolderAction*.class</exclude>
                         <exclude>**/ui/actions/NewProjectAction*.class</exclude>
                         <!-- TestInApiStudio/CopyTsTypes are the same shape:
                              caret/clipboard/status glue over RouteLine and
@@ -489,36 +482,18 @@
                              necessity (tree + workspace live there). -->
                         <exclude>**/apiclient/ui/TestInApiStudioAction*.class</exclude>
                         <exclude>**/apiclient/ui/CopyTsTypesAction*.class</exclude>
-                        <!-- Four parts of API Studio's window (3.24): file
-                             choosers, name and confirm dialogs, the tree and
-                             the answer's tabs. They were left out as part of
-                             ApiClientTopComponent, and still are, although
-                             Environments also decides what a read-only file
-                             refuses (its window tests hold that). The other
-                             parts are measured since the split. -->
-                        <exclude>**/apiclient/ui/ImportExport*.class</exclude>
-                        <exclude>**/apiclient/ui/Environments*.class</exclude>
-                        <exclude>**/apiclient/ui/CollectionsPane*.class</exclude>
-                        <exclude>**/apiclient/ui/ResponsePane*.class</exclude>
-                        <!-- RunScriptAction is caret/registry/status glue
-                             (the v2.30.1 split-editor identity dance + a
-                             status line per refusal); the caret-to-script
-                             rule lives in NpmScripts and the spawn in
-                             NpmService, both tested. -->
+                        <!-- RunScriptAction reads the caret from the platform's editor
+                             registry, which only a running editor joins; the
+                             caret-to-script rule (NpmScripts), the trust question and
+                             the start (NpmService) are tested. -->
                         <exclude>**/tools/npm/RunScriptAction*.class</exclude>
-                        <!-- SassCompileAction is editor/FS glue: SaveCookie +
-                             status lines + a FileChangeListener that re-posts to
-                             the compiler; the compile logic itself (argv, output
-                             derivation, partial refusal, error snippets, binary
-                             resolution) lives in SassCompiler, which is tested. -->
-                        <exclude>**/editor/sass/SassCompileAction*.class</exclude>
                         <!-- the v2.37.4/.5/.39.1 kit+check actions: the same
                              dialog-glue family as their excluded siblings
                              above — every rule lives in the tested cores
-                             (A11yKit, I18nKit, Checkpoints) -->
+                             (A11yKit, I18nKit); CheckMyWorkAction asks for trust and
+                             starts the learner's own code: measured since 3.25 -->
                         <exclude>**/ui/actions/A11yKitAction*.class</exclude>
                         <exclude>**/ui/actions/I18nKitAction*.class</exclude>
-                        <exclude>**/ui/actions/CheckMyWorkAction*.class</exclude>
                         <exclude>**/ui/actions/ExportLearningSpaceAction*.class</exclude>
                     </excludes>
                 </configuration>

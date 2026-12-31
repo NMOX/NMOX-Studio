@@ -6,7 +6,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -18,8 +17,9 @@ import org.nmox.studio.core.process.ProcessSupport;
  * A long-lived child process you type INTO — the opposite of
  * {@link CommandExecutor}, which deliberately runs with an empty stdin
  * so a prompt can never hang it. A REPL is nothing but a prompt, so
- * this keeps stdin open: {@link #send} writes a line and flushes, the
- * two output streams pump to a line callback, and exit fires once.
+ * this keeps stdin open: {@link #send} hands a line to the one thread
+ * that writes to it, the two output streams pump to a line callback, and
+ * exit fires once.
  *
  * <p>PATH augmentation and the no-color/non-interactive environment
  * come from {@link ProcessSupport}; only the stdin wiring differs.
@@ -54,6 +54,21 @@ public final class InteractiveProcess {
     private final Process process;
     private final Writer stdin;
     private volatile boolean finished;
+    /** Nothing that is typed from here on would be written: STOP was pressed, or the program closed its input. */
+    private volatile boolean closed;
+    /**
+     * What is typed and not yet written, in order. A program that reads
+     * nothing fills its pipe, and the write that no longer fits waits for as
+     * long as the program lives: that wait is the writer thread's, never the
+     * event thread's, the router's, or STOP's. Empty: nothing more is
+     * coming, close the program's input.
+     */
+    private final java.util.concurrent.LinkedBlockingQueue<java.util.Optional<String>> typed =
+            new java.util.concurrent.LinkedBlockingQueue<>();
+    /** How many characters of {@link #typed} are not written yet. */
+    private final java.util.concurrent.atomic.AtomicInteger waiting = new java.util.concurrent.atomic.AtomicInteger();
+    /** The most that waits for a program that does not read; a line over it is refused, one that waits for no other never is. */
+    static final int MAX_WAITING_CHARS = 1_000_000;
     private final List<Rung> rungs = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile long eofGraceMs = EOF_GRACE_MS;
     private volatile long termGraceMs = TERM_GRACE_MS;
@@ -92,9 +107,11 @@ public final class InteractiveProcess {
                 code = -1;
             }
             session.finished = true;
+            session.typed.add(java.util.Optional.empty()); // the writer has nobody left to write to
             onExit.accept(code);
         }, "nmox-repl-wait");
         waiter.start();
+        Threads.startDaemon(session::write, "nmox-repl-in");
         return session;
     }
 
@@ -126,17 +143,54 @@ public final class InteractiveProcess {
         t.start();
     }
 
-    /** Writes one line to the REPL's stdin (a newline is appended). */
-    public synchronized void send(String line) {
-        if (finished) {
-            return;
+    /**
+     * Hands one line to the REPL's stdin (a newline is appended) and comes
+     * back at once, on whatever thread. False when nothing was taken: nobody
+     * is left to read it ({@link #takesInput}), or {@link #MAX_WAITING_CHARS}
+     * already wait for a program that does not read. That a program closed its
+     * input shows with the first line that cannot be written: that one, and
+     * what was waiting behind it, was taken.
+     */
+    public boolean send(String line) {
+        if (!takesInput()) {
+            return false;
         }
-        try {
-            stdin.write(line);
-            stdin.write('\n');
-            stdin.flush();
+        int chars = line.length() + 1;
+        int before = waiting.getAndAdd(chars);
+        if (before > 0 && before + chars > MAX_WAITING_CHARS) {
+            waiting.addAndGet(-chars);
+            return false;
+        }
+        typed.add(java.util.Optional.of(line));
+        return true;
+    }
+
+    /** Whether what is typed still goes to the program: false once it has ended, closed its input, or been told to stop. */
+    public boolean takesInput() {
+        return !finished && !closed;
+    }
+
+    /** Whether the program has caught up with what it was given: less than half of what may wait does. */
+    public boolean hasCaughtUp() {
+        return waiting.get() < MAX_WAITING_CHARS / 2;
+    }
+
+    /** The writer thread: every typed line in its order, then the end of input. The one thread that touches {@link #stdin}. */
+    private void write() {
+        try (Writer in = stdin) {
+            for (java.util.Optional<String> next = typed.take(); next.isPresent(); next = typed.take()) {
+                String line = next.get();
+                in.write(line);
+                in.write('\n');
+                in.flush();
+                waiting.addAndGet(-(line.length() + 1));
+            }
         } catch (IOException ex) {
-            // the REPL died between the liveness check and the write
+            // the REPL died with lines still to come; the waiter reports the exit
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        } finally {
+            closed = true;
         }
     }
 
@@ -160,13 +214,11 @@ public final class InteractiveProcess {
         if (finished) {
             return;
         }
+        closed = true;
         rungs.add(Rung.EOF);
-        try {
-            OutputStream out = process.getOutputStream();
-            out.close(); // EOF: most REPLs quit on end-of-input
-        } catch (IOException ignored) {
-            // already gone
-        }
+        // EOF: most REPLs quit on end-of-input. It follows what was typed, and a
+        // program that does not read never gets to it: the next rung is for that one
+        typed.add(java.util.Optional.empty());
         try {
             if (!process.waitFor(eofGraceMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
                 rungs.add(Rung.TERM);

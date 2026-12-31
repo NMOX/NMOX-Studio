@@ -141,7 +141,9 @@ public final class Agent {
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));
             case "caret" -> onEdt(() -> caret(ask.get(1), Integer.parseInt(ask.get(2))));
+            case "key" -> onEdt(() -> key(ask.get(1), ask.get(2)));
             case "marks" -> onEdt(() -> marks(ask.get(1)));
+            case "underlined" -> onEdt(() -> underlined(ask.get(1)));
             case "output" -> onEdt(Agent::output);
             case "text" -> onEdt(() -> text(ask.get(1)));
             case "picture" -> onEdt(() -> picture(new File(ask.get(1))));
@@ -594,6 +596,23 @@ public final class Agent {
     }
 
     /**
+     * Presses a key in the editor of that file. The keymap decides what it
+     * means, as for a person: {@code dispatchEvent} hands a key to the
+     * platform's own dispatchers before the editor sees it.
+     */
+    private static List<String> key(String fileName, String stroke) throws Exception {
+        JTextComponent pane = editor(fileName);
+        focused(pane);
+        javax.swing.KeyStroke key = javax.swing.KeyStroke.getKeyStroke(stroke);
+        for (int id : new int[]{java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_RELEASED}) {
+            // later, not now: what the key starts may open a modal dialog
+            EventQueue.invokeLater(() -> pane.dispatchEvent(new java.awt.event.KeyEvent(pane, id, System.currentTimeMillis(),
+                    key.getModifiers(), key.getKeyCode(), java.awt.event.KeyEvent.CHAR_UNDEFINED)));
+        }
+        return List.of();
+    }
+
+    /**
      * An app behind somebody's other windows is given no focus, and the
      * debugger's actions ask who has it. The window is not brought forward:
      * the JDK's own keeper of the focus is told, and the editor hears what a
@@ -636,6 +655,31 @@ public final class Agent {
             }
         }
         return out;
+    }
+
+    /** Each stretch of the file that the editor draws a wavy line under, as {line, its text}: read off what the view paints from. */
+    private static List<String> underlined(String fileName) throws Exception {
+        JTextComponent pane = editor(fileName);
+        Class<?> managers = platform("org.netbeans.modules.editor.lib2.highlighting.HighlightingManager");
+        Class<?> containers = platform("org.netbeans.spi.editor.highlighting.HighlightsContainer");
+        Class<?> sequences = platform("org.netbeans.spi.editor.highlighting.HighlightsSequence");
+        Object wave = platform("org.netbeans.api.editor.settings.EditorStyleConstants").getField("WaveUnderlineColor").get(null);
+        Object manager = managers.getMethod("getInstance", JTextComponent.class).invoke(null, pane);
+        int length = pane.getDocument().getLength();
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (String half : List.of("getBottomHighlights", "getTopHighlights")) {
+            Object all = containers.getMethod("getHighlights", int.class, int.class).invoke(managers.getMethod(half).invoke(manager), 0, length);
+            while ((Boolean) sequences.getMethod("moveNext").invoke(all)) {
+                var looks = (javax.swing.text.AttributeSet) sequences.getMethod("getAttributes").invoke(all);
+                if (looks != null && looks.getAttribute(wave) != null) {
+                    int start = (Integer) sequences.getMethod("getStartOffset").invoke(all);
+                    int end = Math.min(length, (Integer) sequences.getMethod("getEndOffset").invoke(all));
+                    out.add(Wire.line(List.of(String.valueOf(pane.getDocument().getDefaultRootElement().getElementIndex(start) + 1),
+                            pane.getDocument().getText(start, Math.max(0, end - start)))));
+                }
+            }
+        }
+        return List.copyOf(out);
     }
 
     /** The notifications the app holds, as {title, words}: a balloon is gone after a while, and its window is not always open. */

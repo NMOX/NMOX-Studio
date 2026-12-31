@@ -72,18 +72,15 @@ class DocsShotsTest {
     }
 
     @Test
-    @DisplayName("a KVASIR faceplate showing a refusal or its idle hint is never photographed as a diagnosis")
-    void kvasirAnsweredRefusesRefusals() {
-        assertThat(DocsShots.Session.kvasirAnswered(null)).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("  ")).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("NO API KEY \u2014 PRESS KEY\u2026 TO SET ONE")).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("AUTO-EXPLAIN NEEDS CONSENT \u2014 PRESS EXPLAIN ONCE")).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("NOTHING TO EXPLAIN \u2014 NO FAILED RUN")).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("READY \u2014 LAST RUN FAILED, PRESS EXPLAIN")).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("EXPLAIN NEEDS YOUR OK \u2014 PRESS AGAIN")).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("CONSULTING KVASIR\u2026")).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("OFFLINE \u2014 COULD NOT REACH KVASIR")).isFalse();
-        assertThat(DocsShots.Session.kvasirAnswered("# \u05d0\u05d1\u05d7\u05e0\u05d4\n\u05d4\u05d1\u05d3\u05d9\u05e7\u05d4 \u05e0\u05db\u05e9\u05dc\u05d4")).isTrue();
+    @DisplayName("nmox.shots.only names the pictures of a run; without it every picture is wanted")
+    void onlyNamesThePictures() {
+        assertThat(DocsShots.wanted(null, "task-rack.png")).isTrue();
+        assertThat(DocsShots.wanted("  ", "task-rack.png")).isTrue();
+        assertThat(DocsShots.wanted("task-rack block-studio", "task-rack.png")).isTrue();
+        assertThat(DocsShots.wanted("task-rack,block-studio", "block-studio.png")).isTrue();
+        assertThat(DocsShots.wanted("task-rack", "rack-rear.png")).isFalse();
+        assertThat(DocsShots.wanted("rack", "task-rack.png")).as("a whole name, not a part").isFalse();
+        assertThat(DocsShots.wanted("plugins", "plugins.png#tab=3")).isTrue();
     }
 
     @Test

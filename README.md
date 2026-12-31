@@ -10,7 +10,7 @@ Linux.
 [![Latest release](https://img.shields.io/github/v/release/NMOX/NMOX-Studio)](https://github.com/NMOX/NMOX-Studio/releases/latest)
 [![NetBeans Platform](https://img.shields.io/badge/NetBeans%20Platform-31-green.svg)](https://netbeans.apache.org/)
 
-![The Task Rack on an Angular project: MAESTRO, REFLEX, CRATE, SURGE and SCOPE as hardware-styled devices with knobs, LEDs and LCDs](ui/src/main/release/website/shots/rack.png)
+![The Task Rack while a small shop runs: VERITAS, SURGE, MONITOR, TEMPO and PING as hardware-styled devices with knobs, LEDs and LCDs](ui/src/main/release/website/shots/rack.png)
 
 *The Task Rack. Install, build, test, serve and deploy are devices you can
 see. Cable one device's FAIL jack to another's trigger and the pipeline

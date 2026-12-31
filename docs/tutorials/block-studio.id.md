@@ -27,7 +27,7 @@ dihasilkannya.
    kanvas menampilkan slot jatuh yang sah dan menolak yang tidak sah, bahkan saat
    memuat.
 
-3. **Baca kodenya.** Panel tengah menampilkan `text/javascript` yang dibangkitkan —
+3. **Baca kodenya.** Panel kode menampilkan `text/javascript` yang dibangkitkan —
    sebuah elemen kustom yang lengkap. Klik blok mana pun dan baris yang
    dihasilkannya tersorot; pemetaannya persis.
 

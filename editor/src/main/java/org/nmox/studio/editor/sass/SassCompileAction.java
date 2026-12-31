@@ -55,15 +55,21 @@ import org.openide.util.RequestProcessor;
 public final class SassCompileAction implements ActionListener {
 
     /** One lane: compiles queue rather than pile up. */
-    private static final RequestProcessor RP = new RequestProcessor("nmox-sass-compile", 1);
+    static final RequestProcessor RP = new RequestProcessor("nmox-sass-compile", 1);
 
     /** Absolute path → armed listener; the session's watch list. */
     private static final Map<String, FileChangeListener> ARMED = new ConcurrentHashMap<>();
 
     private final DataObject context;
+    private final SassCompiler compiler;
 
     public SassCompileAction(DataObject context) {
+        this(context, new SassCompiler());
+    }
+
+    SassCompileAction(DataObject context, SassCompiler compiler) {
         this.context = context;
+        this.compiler = compiler;
     }
 
     @Override
@@ -91,7 +97,7 @@ public final class SassCompileAction implements ActionListener {
                 }
             }
             String refused = SassCompiler.isPartial(file) ? null : SassCompiler.askAboutAbove(file.getParentFile());
-            SassCompiler.Result result = new SassCompiler().compile(file);
+            SassCompiler.Result result = compiler.compile(file);
             if (refused != null && result.outcome() == SassCompiler.Outcome.NO_SASS) {
                 EventQueue.invokeLater(() -> status(refused)); // the project has a sass, and the person kept safe
                 return;
@@ -101,15 +107,15 @@ public final class SassCompileAction implements ActionListener {
             if (result.outcome() == SassCompiler.Outcome.COMPILED) {
                 FileUtil.refreshFor(file.getParentFile());
             }
-            EventQueue.invokeLater(() -> report(fo, file, result, true));
+            EventQueue.invokeLater(() -> report(fo, file, result, compiler));
         });
     }
 
-    private static void report(FileObject fo, File file, SassCompiler.Result result,
-            boolean armAfter) {
+    /** @param arming compiles the file at each save from now on, or null when this is such a save */
+    private static void report(FileObject fo, File file, SassCompiler.Result result, SassCompiler arming) {
         switch (result.outcome()) {
             case COMPILED -> {
-                boolean newlyArmed = armAfter && arm(fo, file);
+                boolean newlyArmed = arming != null && arm(fo, file, arming);
                 status(newlyArmed
                         ? Bundle.SassCompileAction_compiledArmed(result.output().getName())
                         : Bundle.SassCompileAction_compiled(result.output().getName()));
@@ -125,39 +131,45 @@ public final class SassCompileAction implements ActionListener {
     }
 
     /** Arms the on-save recompile; true when this call newly armed it. */
-    private static boolean arm(FileObject fo, File file) {
+    private static boolean arm(FileObject fo, File file, SassCompiler compiler) {
         String key = file.getAbsolutePath();
         if (ARMED.containsKey(key)) {
             return false;
         }
-        FileChangeListener listener = new RecompileOnSave(file);
+        FileChangeListener listener = new RecompileOnSave(file, compiler);
         ARMED.put(key, listener);
         fo.addFileChangeListener(listener);
         return true;
     }
 
+    /** The status line; a test listens here, for the real one is one line for the whole JVM. */
+    static volatile java.util.function.Consumer<String> says =
+            message -> StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(message));
+
     private static void status(String message) {
-        StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(message));
+        says.accept(message);
     }
 
     /** The armed half: every save of the watched file recompiles it. */
     private static final class RecompileOnSave implements FileChangeListener {
 
         private final File file;
+        private final SassCompiler compiler;
 
-        RecompileOnSave(File file) {
+        RecompileOnSave(File file, SassCompiler compiler) {
             this.file = file;
+            this.compiler = compiler;
         }
 
         @Override
         public void fileChanged(FileEvent fe) {
             RP.post(() -> {
-                SassCompiler.Result result = new SassCompiler().compile(file);
+                SassCompiler.Result result = compiler.compile(file);
                 if (result.outcome() == SassCompiler.Outcome.COMPILED) {
                     FileUtil.refreshFor(file.getParentFile()); // RP, not EDT
                 }
                 EventQueue.invokeLater(()
-                        -> report(fe.getFile(), file, result, false));
+                        -> report(fe.getFile(), file, result, null));
             });
         }
 

@@ -28,7 +28,7 @@ exactamente las líneas que produjo.
    anidaciones legales: el lienzo muestra los huecos válidos al soltar y
    rechaza los ilegales, también al cargar.
 
-3. **Lee el código.** El panel central muestra el `text/javascript`
+3. **Lee el código.** El panel de código muestra el `text/javascript`
    generado: un elemento personalizado completo. Pulsa cualquier bloque y
    se resaltan las líneas que produjo; la correspondencia es exacta.
 

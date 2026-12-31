@@ -387,6 +387,44 @@ class RtlPlaceholderIsolationGateTest {
                 + "isolate and after the second").isEmpty();
     }
 
+    /**
+     * What is written onto an argument with no space is part of the same
+     * word: {@code order-button.js}, {@code 120ms}. The isolate ends before
+     * it, so in a right-to-left line the ending was drawn in front, and a
+     * photographed status line read "js.order-button". A LEFT-TO-RIGHT MARK
+     * before the isolate makes the two one run.
+     */
+    @Test
+    @DisplayName("an ending or a unit written onto an argument is drawn after it")
+    void anEndingStaysBehindItsArgument() throws IOException {
+        Pattern ending = Pattern.compile("\\{(\\d+)(?:,number,0)?\\}" + PDI + "(\\.?[A-Za-z][A-Za-z.]*)");
+        List<String> reversed = new ArrayList<>();
+        int endings = 0;
+        for (Value v : rtlValues()) {
+            Matcher m = ending.matcher(v.text());
+            while (m.find()) {
+                endings++;
+                Object[] args = new Object[10];
+                java.util.Arrays.fill(args, 77);
+                args[Integer.parseInt(m.group(1))] = 4321;
+                String drawn;
+                try {
+                    drawn = visual(new MessageFormat(v.text().replaceAll("\\{(\\d+)\\}", "{$1,number,0}"),
+                            Locale.ENGLISH).format(args));
+                } catch (IllegalArgumentException notAPattern) {
+                    continue; // a value no MessageFormat reads is another gate's business
+                }
+                if (!drawn.replaceAll("[\u200e\u200f\u2066-\u2069]", "").contains("4321" + m.group(2))) {
+                    reversed.add(v.lang() + " " + v.where() + " " + v.key());
+                }
+            }
+        }
+        assertThat(endings).as("the population: endings written onto an argument in the right-to-left bundles")
+                .isGreaterThanOrEqualTo(15);
+        assertThat(reversed).as("drawn in front of the argument: put a LEFT-TO-RIGHT MARK (U+200E) before the isolate")
+                .isEmpty();
+    }
+
     private static boolean requiresBidi(String s) {
         return Bidi.requiresBidi(s.toCharArray(), 0, s.length());
     }

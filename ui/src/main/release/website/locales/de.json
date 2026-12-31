@@ -61,7 +61,7 @@
   "site.see.editor.alt": "Der Editor: eine kleine jQuery-Datei mit farbigen Schlüsselwörtern und Zeichenketten und einer Minimap oben rechts, links die Dateien des Projekts und darunter die Gliederung der Datei",
   "site.see.browser.alt": "Der eingebaute Browser mit geöffneten DevTools: ein ausgewähltes Element, auf der Seite umrandet, sein Knoten im DOM-Baum markiert, daneben Quelle öffnen und Stil bearbeiten",
   "site.see.board.alt": "Das Aufgaben-Board: drei Spalten mit je einer Karte, eine laufende Uhr an der Karte in der mittleren Spalte und darüber die Schaltfläche Standup",
-  "site.see.learn.alt": "Die Auswahl der Lernräume: ein Suchfeld über einer Liste von Räumen, darunter Python, JavaScript, TypeScript, Ruby, Go und Rust, jeder mit seiner Art und einer Zeile Beschreibung, und ein Hinweis, dass das Werkzeug gefunden wurde, das der ausgewählte Raum braucht",
+  "site.see.learn.alt": "Ein geöffneter Lernraum für Python: seine Anleitung und sein Beispielcode nebeneinander, darunter das Task-Rack mit einer lebendigen REPL, die die ersten Zeilen der Anleitung beantwortet hat",
   "site.see.contract.alt": "Smart-Contract-Studio an einer lokalen Chain: im Baum ist der Contract StorefrontEscrow ausgewählt und aufgeklappt bis zu seinem Konstruktor, sechs Funktionen und drei Ereignissen, darunter zwei weitere Contracts; daneben der Reiter Interact mit einem Formular zum Deployen, zwei Adressfeldern, dem Absenderkonto und Schaltflächen zum Deployen oder zum Anhängen an eine Adresse, darunter ein leeres Log",
   "site.readon.h": "Weiterlesen",
   "site.readon.faq": "Was zuerst gefragt wird — Größe, Speicher, was Ihren Rechner verlässt, die KI, die Lizenz",

@@ -37,9 +37,14 @@ abstract class MySqlFamilyLive {
     abstract boolean listsTemporaryTables();
 
     private DbClient client() {
+        return client(false);
+    }
+
+    /** {@code secure} is the dialog's Use TLS; the server's certificate is the one it made itself at its first start. */
+    DbClient client(boolean secure) {
         String[] hostPort = System.getProperty(property()).split(":");
         return new DbClient(new ConnectionSpec("live", "live", engine(),
-                hostPort[0], Integer.parseInt(hostPort[1]), "nmox_live", "root", "", false),
+                hostPort[0], Integer.parseInt(hostPort[1]), "nmox_live", "root", "", secure),
                 LivePassword.of(property()).toCharArray());
     }
 

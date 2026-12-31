@@ -294,15 +294,18 @@ class RealJsDebugIntegrationTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): js-debug starts the runtime itself, and what it does with a batch file was never looked at")
     @DisplayName("a runtime named without a path is found in the workspace's node_modules/.bin, as under VS Code")
     void bareRuntimeIsFoundInNodeModulesBin() throws Exception {
         assumeTrue(nodePresent(), "node not installed");
         Path dir = workspace("bare-runtime");
         Path runtime = Files.createDirectories(dir.resolve("node_modules/.bin")).resolve("nmox-standin-runtime");
         Files.writeString(runtime, "#!/bin/sh\nNMOX_STANDIN=ran\nexport NMOX_STANDIN\nexec node \"$@\"\n", StandardCharsets.UTF_8);
-        assertThat(runtime.toFile().setExecutable(true)).isTrue();
+        if (org.openide.util.BaseUtilities.isWindows()) {
+            // npm leaves the script there too, and beside it the batch file that can be started
+            Files.writeString(runtime.resolveSibling("nmox-standin-runtime.cmd"), "@SET NMOX_STANDIN=ran\r\n@node %*\r\n", StandardCharsets.UTF_8);
+        } else {
+            assertThat(runtime.toFile().setExecutable(true)).isTrue();
+        }
         Path probe = dir.resolve("probe.js");
         Files.writeString(probe, "console.log('STANDIN=' + process.env.NMOX_STANDIN);\n", StandardCharsets.UTF_8);
 

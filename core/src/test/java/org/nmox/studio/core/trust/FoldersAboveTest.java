@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -14,8 +13,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.core.trust.TrustRule.Above;
 import org.nmox.studio.core.trust.TrustRule.Start;
@@ -364,16 +361,11 @@ class FoldersAboveTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): a permission closes a folder there too, and the test only knows how it is done on macOS and Linux")
     @DisplayName("a folder above that cannot be looked into counts, and the question says so")
     void doubtCounts() throws Exception {
-        Path cargo = Files.createDirectory(outer.resolve(".cargo"));
-        Files.setPosixFilePermissions(cargo, PosixFilePermissions.fromString("---------"));
-        try {
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofLooking(put(outer, ".cargo/config.toml"))) {
             Start start = look(project);
             assertThat(start.above()).containsExactly(above(outer, Above.UNREADABLE));
-        } finally {
-            Files.setPosixFilePermissions(cargo, PosixFilePermissions.fromString("rwx------"));
         }
     }
 

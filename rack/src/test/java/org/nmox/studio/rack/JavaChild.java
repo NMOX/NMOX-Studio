@@ -26,6 +26,19 @@ public final class JavaChild {
         return command;
     }
 
+    /** The same as a person types it, and as a REPL's saved state carries it. */
+    public static String line(Class<?> main, String... args) {
+        return "\"" + String.join("\" \"", command(main, args)) + "\"";
+    }
+
+    /** It makes the file it is given, and nothing else. */
+    public static final class Makes {
+
+        public static void main(String[] file) throws Exception {
+            java.nio.file.Files.createFile(java.nio.file.Path.of(file[0]));
+        }
+    }
+
     /** It prints each variable it is asked for as {@code NAME=value}, all on one line; one that is not set is empty. */
     public static final class Prints {
 
@@ -56,6 +69,21 @@ public final class JavaChild {
             java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
             for (String line = in.readLine(); line != null; line = in.readLine()) {
                 System.out.println(line);
+            }
+        }
+    }
+
+    /** It says the number and the text of every line it reads, an empty one too, and ends after {@code end}. */
+    public static final class Counts {
+
+        public static void main(String[] args) throws Exception {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+            int number = 0;
+            for (String line = in.readLine(); line != null; line = in.readLine()) {
+                System.out.println(++number + " [" + line + "]");
+                if ("end".equals(line)) {
+                    return;
+                }
             }
         }
     }
@@ -93,6 +121,71 @@ public final class JavaChild {
             while (java.nio.file.Files.exists(java.nio.file.Path.of(files[1]))) {
                 Thread.sleep(20);
             }
+        }
+    }
+
+    /**
+     * It reads a block of lines (how many is its second word) each time
+     * {@link MayRead} lets it, and says which it has read. It ends with its
+     * input; once nobody is there to let it, it reads what is left.
+     */
+    public static final class ReadsWhenItMay {
+
+        public static void main(String[] args) throws Exception {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+            try (java.net.Socket may = new java.net.Socket()) {
+                may.connect(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), Integer.parseInt(args[0])), 30_000);
+                System.out.println("up");
+                for (int i = 0;; i++) {
+                    may.getInputStream().read(); // one byte lets it read one block, and the end of them all that is left
+                    for (int line = Integer.parseInt(args[1]); line > 0; line--) {
+                        if (in.readLine() == null) {
+                            return;
+                        }
+                    }
+                    System.out.println("read " + i);
+                }
+            }
+        }
+    }
+
+    /** The side of the test: lets a {@link ReadsWhenItMay} read. */
+    public static final class MayRead implements AutoCloseable {
+
+        private final java.net.ServerSocket server;
+        private java.net.Socket reader;
+
+        public MayRead() throws java.io.IOException {
+            server = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
+            server.setSoTimeout(30_000);
+        }
+
+        public String port() {
+            return Integer.toString(server.getLocalPort());
+        }
+
+        public void blocks(int count) throws java.io.IOException {
+            if (reader == null) {
+                reader = server.accept();
+            }
+            reader.getOutputStream().write(new byte[count]);
+        }
+
+        /** And everything that is left. */
+        @Override
+        public void close() throws java.io.IOException {
+            try (server; java.net.Socket ends = reader) {
+                reader = null;
+            }
+        }
+    }
+
+    /** It closes its own input, says so, and lives on for a minute. */
+    public static final class ClosesItsInput {
+
+        public static void main(String[] args) throws Exception {
+            System.in.close();
+            Waits.main(new String[] {"closed"});
         }
     }
 }

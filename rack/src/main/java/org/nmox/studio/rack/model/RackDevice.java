@@ -55,7 +55,7 @@ public abstract class RackDevice extends JPanel {
     private final String tagline;
     private final Color accent;
     private final int units;
-    private final List<Port> ports = new ArrayList<>();
+    private final List<Port> ports = new java.util.concurrent.CopyOnWriteArrayList<>(); // a missing device gets its jacks in the rack
     private final Map<String, Supplier<String>> paramGetters = new LinkedHashMap<>();
     private final Map<String, Consumer<String>> paramSetters = new LinkedHashMap<>();
     /** Every key persisted through the ToggleSwitch overloads, in registration order. */
@@ -1186,8 +1186,11 @@ public abstract class RackDevice extends JPanel {
     }
 
     /**
-     * True while {@link #applyState} is restoring saved settings onto this
-     * device's controls. A control fires its change listeners when its value
+     * True on the thread on which {@link #applyState} is restoring saved
+     * settings onto this device's controls, while it does. The platform
+     * opens a project on a thread of its own, with the device already on
+     * screen: what a person turns meanwhile, on the event thread, is a
+     * gesture and is told as one. A control fires its change listeners when its value
      * moves, and during a restore those moves are not gestures — see
      * {@code ExtensionDevice}, which uses this to keep a plugin's callbacks
      * out of a patch load.
@@ -1198,10 +1201,11 @@ public abstract class RackDevice extends JPanel {
      * ({@code RackShare.imported}, by what each device declares).
      */
     protected final boolean isRestoringState() {
-        return restoringState;
+        return restoring == Thread.currentThread();
     }
 
-    private boolean restoringState;
+    /** The thread that restores, or null. Each thread only looks for itself here, and sees its own writes. */
+    private Thread restoring;
 
     /**
      * Called once at the end of a {@link #applyState} that actually set
@@ -1214,7 +1218,7 @@ public abstract class RackDevice extends JPanel {
 
     public void applyState(Map<String, String> state) {
         boolean restored = false;
-        restoringState = true;
+        restoring = Thread.currentThread();
         try {
             for (Map.Entry<String, String> e : state.entrySet()) {
                 Consumer<String> setter = paramSetters.get(e.getKey());
@@ -1231,7 +1235,7 @@ public abstract class RackDevice extends JPanel {
         } finally {
             // a throwing setter must not leave the device restoring forever,
             // which would swallow every later gesture's callbacks
-            restoringState = false;
+            restoring = null;
         }
         if (restored) {
             onStateRestored();
@@ -1356,7 +1360,7 @@ public abstract class RackDevice extends JPanel {
         int seed = typeId.hashCode();
         while (bar < sx + 64) {
             int bw = 1 + Math.floorMod(seed >> (bar % 13), 3);
-            g.fillRect(bar, sy + 3, bw, 10);
+            g.fillRect(bar, sy + 2, bw, 7); // clear of the number under it
             bar += bw + 2;
         }
         g.setFont(RackStyle.TINY_FONT);

@@ -137,18 +137,253 @@
         <Bug pattern="SQL_INJECTION_JDBC"/>
     </Match>
 
-    <!-- SpotBugs 4.10 adds two thread detectors that are noise here:
-         USO flags synchronized methods in favour of private lock objects, but
-         the classes it catches are final singletons / services (FlightRecorder,
-         WorkspaceTrust, RackService) whose monitor is never handed to a hostile
-         caller - the same "attack vector does not apply" reasoning as SING_*/CT_*.
-         AT flags non-volatile primitives as shared across threads, but the field
-         it catches (RackDevice.front) is EDT-confined Swing state, read and
-         written only on the event dispatch thread. -->
-    <Match><Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/></Match>
-    <Match><Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/></Match>
-    <Match><Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/></Match>
-    <Match><Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/></Match>
+    <!-- THREADS. The groups about shared variables (AT) and about locks others
+         could take (USO) are on for every module since the reading of S1 (work
+         order 3.25). Each finding was read, the real ones were fixed, and what
+         stands below stands by class and by field or method, with the threads
+         that reach it. A new field, a new method and a new class are reported.
+         Before you add a line here, say which threads reach the field; a line
+         that says "event thread only" is true only while every way in is.
+         ThreadExclusionsGateTest refuses one that names no class, or no field or
+         method. -->
+
+    <!-- == Shared variables: windows and controls, reached on the event thread only == -->
+
+    <!-- apiclient. The aim listener, the file pulse, the workers that read the
+         file or the keychain, and a send's Landing all come in through
+         invokeLater or invokeAndWait; the rest is a button, a timer or the
+         window system. -->
+    <Match>
+        <Class name="org.nmox.studio.apiclient.ui.ApiClientTopComponent"/>
+        <Field name="~loading|sending|editsHeld|workspaceReadOnly|rackListenerAttached"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <Match>
+        <Class name="~org\.nmox\.studio\.apiclient\.ui\.ApiClientTopComponent\$\d+"/>
+        <Field name="sending"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <!-- web3. The aim and the build's pulse come in through invokeLater.
+         ChainAutoConnect takes its snapshot on the registry's thread and calls
+         its Chain, which is the ChainSeam here, on the event thread. The three
+         fields a worker reads (client, eventMatcher, liveChainId) are volatile
+         and are not these. -->
+    <Match>
+        <Class name="org.nmox.studio.web3.ui.Web3StudioTopComponent"/>
+        <Field name="~connected|rescanPending|rackListenerAttached"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.web3.ui.Web3StudioTopComponent$ChainSeam"/>
+        <Field name="connected"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <!-- project and rack: noted in componentOpened and componentClosed, which
+         the window system calls on the event thread, and read nowhere else. -->
+    <Match>
+        <Class name="org.nmox.studio.project.ProjectExplorerTopComponent"/>
+        <Field name="rackListenerAttached"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.rack.RackTopComponent"/>
+        <Field name="projectListenerAttached"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <!-- Block Studio. The rack's listener and the end of a load come in through
+         invokeLater, the debounced save is a Swing timer, and the lane that
+         reads and writes the file is handed what it needs. -->
+    <Match>
+        <Class name="org.nmox.studio.rack.blockstudio.BlockStudioTopComponent"/>
+        <Field name="~loading|editDuringLoad|shownOnce"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <!-- Set by busy(), when a question is sent and in the invokeLater that shows
+         its answer; read when the window closes. The flag the worker reads is
+         "closed", which is volatile. -->
+    <Match>
+        <Class name="org.nmox.studio.rack.service.AskKvasirDialog"/>
+        <Field name="waiting"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <!-- RackPanel turns the devices over: as it is shown, in a rebuild it posts,
+         and by the flip switch. A restore on the platform's thread adds a device
+         and does not turn it. -->
+    <Match>
+        <Class name="org.nmox.studio.rack.model.RackDevice"/>
+        <Field name="front"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <!-- Where a drag began: written by the press and read by the drag, both
+         mouse events. The position itself is reached from two threads and has
+         its lock (Knob.choosing). -->
+    <Match>
+        <Class name="~org\.nmox\.studio\.rack\.ui\.controls\.Knob\$\d+"/>
+        <Field name="dragStartIndex"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <!-- ui. A save anywhere arms a Swing timer; the pages' own thread (JavaFX)
+         is handed the address and touches neither field. A first load that
+         waited for text shaping compares the count in invokeLater. -->
+    <Match>
+        <Class name="org.nmox.studio.ui.browser.fx.FxBrowserPanel"/>
+        <Field name="loads"/>
+        <Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.ui.browser.fx.FxBrowserPanel"/>
+        <Field name="saveListenerInstalled"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <!-- The lane that reads the board compares nothing itself: the count is
+         taken before it is posted and compared in invokeLater. -->
+    <Match>
+        <Class name="org.nmox.studio.ui.tasks.TasksTopComponent"/>
+        <Field name="edits"/>
+        <Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+    </Match>
+
+    <!-- == Shared variables: written before anybody else needs them == -->
+
+    <!-- The jacks of a device are made by its constructor, on the one thread that
+         makes it, and it reaches the painting thread through the rack's list and
+         an invokeLater. One kind gets more later: a device whose plugin is absent
+         (MissingDevice.adoptPort) takes on the jacks its saved cables name, one
+         after the other on the thread that opens the project, with the device
+         already in the rack. A paint in between can place the row for one jack
+         too few; the cable that follows each jack has it painted again. The list
+         of the jacks is made for being read meanwhile. -->
+    <Match>
+        <Class name="org.nmox.studio.rack.model.RackDevice"/>
+        <Field name="~inPortCount|outPortCount"/>
+        <Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+    </Match>
+    <!-- A plugin's face is measured (assertFits) at the end of the constructor
+         that builds it. An LCD is made editable by the constructor of its device. -->
+    <Match>
+        <Class name="org.nmox.studio.rack.devices.ExtensionDevice$Face"/>
+        <Field name="maxBottom"/>
+        <Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.rack.devices.ExtensionDevice$Face"/>
+        <Field name="maxBottom"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.rack.ui.controls.LcdDisplay"/>
+        <Field name="editable"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+
+    <!-- == Shared variables: one reader == -->
+
+    <!-- A language server's output is one stream with one reader, the client's
+         own thread, and these are where that reader stands in it. The thread
+         that greets the server reads its answer through the same stream, and is
+         done before the client's first read. Another thread only closes the
+         stream; what that changes is "ended", under its lock, and "deaf", which
+         is volatile. -->
+    <Match>
+        <Class name="org.nmox.studio.editor.lsp.DiagnosticsTap"/>
+        <Field name="~remaining|skipping"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.editor.lsp.PullDiagnostics$FromServer"/>
+        <Field name="at"/>
+        <Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.editor.lsp.PullDiagnostics$FromServer"/>
+        <Field name="~at|eof|blind|passing"/>
+        <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
+    </Match>
+
+    <!-- == Locks others could take == -->
+
+    <!-- USO asks what happens when somebody else synchronizes on the class or
+         the object. Nobody does: no synchronized block in the product names a
+         class other than its own, or one of these objects from outside, and the
+         installed modules are this product's and the platform's. What is left to
+         read is what each lock is held FOR, and that nothing in it waits for a
+         thread that wants it. One such thread is easily missed: whoever makes a
+         Swing component waits for AWT's tree lock, and the event thread holds
+         that one while it adds, lays out and paints. RackService.getRack stood
+         here over exactly that until 3.24.16 (TreeLockTest measures it now). -->
+
+    <!-- The one instance, made once. Nothing is waited for in the constructor. -->
+    <Match>
+        <Class name="org.nmox.studio.infra.ops.OpsHub"/>
+        <Method name="~getDefault|peek"/>
+        <Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.infra.ops.OpsHub"/>
+        <Method name="~getDefault|peek"/>
+        <Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.ui.irc.engine.IrcLogger"/>
+        <Method name="getDefault"/>
+        <Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.ui.irc.engine.IrcLogger"/>
+        <Method name="getDefault"/>
+        <Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <!-- Whether mosh is here: looked for along the PATH once, by whoever asks
+         first. That is meant to be the worker the window starts as it opens, but
+         the worker asks the keychain before: the inspector (InspectorPanel) or a
+         host's menu (OpsHubTopComponent) can be first, on the event thread, and
+         then that one looks. Nothing in the lock waits for another thread. -->
+    <Match>
+        <Class name="org.nmox.studio.infra.ops.OpsHub"/>
+        <Method name="moshOnPath"/>
+        <Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <!-- Installed once in a JVM, off the event thread; the second Browser waits
+         for the first one's answer, as it should. -->
+    <Match>
+        <Class name="org.nmox.studio.ui.browser.fx.ComplexTextShaping"/>
+        <Method name="install"/>
+        <Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <!-- The tape: every device's output pump writes it and the faceplate reads
+         it. The disk and the listeners are outside the lock, but for the one
+         reading of an earlier session's journal at start. -->
+    <Match>
+        <Class name="org.nmox.studio.rack.engine.FlightRecorder"/>
+        <Method name="~timeline|errorsSince|last|statistics|slowCreep|export|attachJournal"/>
+        <Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <!-- Whether the watcher runs, and its thread. The watching itself has a lock
+         of its own. -->
+    <Match>
+        <Class name="org.nmox.studio.rack.engine.FileWatcher"/>
+        <Method name="~start|stop"/>
+        <Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <!-- Asks whether a folder was announced and announces it, in one step: the
+         git chip and the trust notice both come here. -->
+    <Match>
+        <Class name="org.nmox.studio.rack.service.TrustNotices"/>
+        <Method name="firstFor"/>
+        <Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <!-- Whether the mode is on, with the listener that goes with it. Only menu
+         items on the event thread turn it. -->
+    <Match>
+        <Class name="org.nmox.studio.editor.present.KeystrokeHud"/>
+        <Method name="setOn"/>
+        <Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/>
+    </Match>
+    <Match>
+        <Class name="org.nmox.studio.editor.present.PresentationMode"/>
+        <Method name="~isOn|setOn"/>
+        <Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/>
+    </Match>
 
     <!-- The DAP debug channel is loopback plaintext by protocol. The Debug
          Adapter Protocol has no TLS mode, and the peer is a debug adapter

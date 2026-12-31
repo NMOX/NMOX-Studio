@@ -2,8 +2,11 @@ package org.nmox.studio.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
+import org.nmox.studio.core.process.WaitingInNmox;
 import org.openide.modules.OnStart;
+import org.openide.util.BaseUtilities;
 
 /**
  * Hangs up the Terminal's shells when the IDE quits.
@@ -33,6 +36,15 @@ import org.openide.modules.OnStart;
  * use the message the user saved. Any other git — a {@code git log} in
  * its pager, a commit open in vim — would only hold the quit up, so it
  * gets none (3.2 eighth review).
+ *
+ * <p>Windows tells Java neither the command line of a process nor, beneath a
+ * Cygwin shell, who started it: the helper there has no git among its
+ * descendants. So no commit got its grace, and quitting with a message open
+ * ended it: {@code git commit} exited 130, nothing was committed and
+ * {@code .git/index.lock} was left (measured twice on a runner, 3.24.16).
+ * There the edit-request watcher says that somebody waits
+ * ({@link WaitingInNmox}), and the git is one with a command file beneath it,
+ * which {@code nmox.cmd} is; beneath git itself the chain holds.
  */
 @OnStart
 public class TerminalReaper implements Runnable {
@@ -66,6 +78,9 @@ public class TerminalReaper implements Runnable {
     /** How long a git under a Terminal may take to finish once the IDE is quitting. */
     static final long GIT_GRACE_MS = 3_000;
 
+    /** The same on Windows, where {@code nmox.cmd} looks for its answer once a second and starts two programs to do so. */
+    static final long GIT_GRACE_WINDOWS_MS = 5_000;
+
     static int hangUp(Stream<ProcessHandle> children) {
         List<ProcessHandle> helpers = new ArrayList<>();
         children.forEach(h -> {
@@ -73,38 +88,47 @@ public class TerminalReaper implements Runnable {
                 helpers.add(h);
             }
         });
-        awaitGit(helpers, GIT_GRACE_MS);
+        awaitGit(helpers, BaseUtilities.isWindows() ? GIT_GRACE_WINDOWS_MS : GIT_GRACE_MS);
         helpers.forEach(ProcessHandle::destroy);
         return helpers.size();
     }
 
-    /** Waits, at most {@code graceMs} in all, for every git beneath the helpers to exit. */
+    /** Waits, at most {@code graceMs} in all, for every git that waits in nmox to exit. */
     static void awaitGit(List<ProcessHandle> helpers, long graceMs) {
         long deadline = System.currentTimeMillis() + graceMs;
-        for (ProcessHandle helper : helpers) {
-            for (ProcessHandle p : helper.descendants().toList()) {
-                long left = deadline - System.currentTimeMillis();
-                if (left <= 0) {
-                    return;
-                }
-                if (!isGit(p.info().command().orElse(null)) || !editsInNmox(p)) {
-                    continue;
-                }
-                try {
-                    p.onExit().get(left, java.util.concurrent.TimeUnit.MILLISECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                } catch (java.util.concurrent.ExecutionException
-                        | java.util.concurrent.TimeoutException stillRunning) {
-                    return; // the grace is spent; the hang-up goes ahead
-                }
+        for (ProcessHandle git : waitingGits(helpers)) {
+            long left = deadline - System.currentTimeMillis();
+            if (left <= 0) {
+                return;
+            }
+            try {
+                git.onExit().get(left, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (java.util.concurrent.ExecutionException
+                    | java.util.concurrent.TimeoutException stillRunning) {
+                return; // the grace is spent; the hang-up goes ahead
             }
         }
     }
 
-    /** Whether a process beneath {@code git} is an {@code nmox} editor request. */
+    /** Every git beneath the helpers whose editor is nmox; on Windows every one on the machine, while there is a Terminal. */
+    private static List<ProcessHandle> waitingGits(List<ProcessHandle> helpers) {
+        if (helpers.isEmpty() || BaseUtilities.isWindows() && !WaitingInNmox.anybody()) {
+            return List.of();
+        }
+        Stream<ProcessHandle> among = BaseUtilities.isWindows() ? ProcessHandle.allProcesses()
+                : helpers.stream().flatMap(ProcessHandle::descendants);
+        return among.filter(p -> isGit(p.info().command().orElse(null)) && editsInNmox(p)).toList();
+    }
+
+    /** Whether a process beneath {@code git} is an {@code nmox} editor request, or on Windows a command file, as nmox.cmd is. */
     static boolean editsInNmox(ProcessHandle git) {
+        if (BaseUtilities.isWindows()) {
+            return git.descendants().anyMatch(d -> d.info().command()
+                    .map(c -> c.toLowerCase(Locale.ROOT).endsWith("\\cmd.exe")).orElse(false));
+        }
         return git.descendants().anyMatch(d -> d.info().commandLine()
                 .or(() -> d.info().command()).map(TerminalReaper::namesNmox).orElse(false));
     }

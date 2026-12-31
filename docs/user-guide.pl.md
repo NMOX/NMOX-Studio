@@ -133,7 +133,7 @@ Przychodzisz z VS Code? [Przesiadka z VS Code](coming-from-vscode.pl.md) mapuje 
 
 Stojak jest sercem produktu. Każde narzędzie twojego procesu pracy — npm, bundler, uruchamiacz testów, serwer deweloperski, linter, git, wdrożenie — jest urządzeniem w stojaku: pokrętła wybierają zadanie, GO je uruchamia, diody pokazują stan, a wyświetlacz mówi słowami, co się stało.
 
-![Stojak wycelowany w klasyczną stronę na jQuery — zestaw Classic Web Bench: MAESTRO, CRATE, DYNAMO (jego pokrętło TASK odczytało prawdziwy Gruntfile), IGNITION serwuje statykę, VITALS pilnuje jakości](images/pl/task-rack.png)
+![Stojak wycelowany w mały sklep podczas pracy — VERITAS przeszedł testy, SURGE serwuje witrynę, MONITOR wypisuje jej dziennik, TEMPO wybija takt, a PING pyta o stronę przy każdym takcie](images/pl/task-rack.png)
 
 **Podstawy:**
 
@@ -143,7 +143,7 @@ Stojak jest sercem produktu. Każde narzędzie twojego procesu pracy — npm, bu
 - **Cofnij dowolną zmianę struktury** przez **⌘Z** — dodanie, usunięcie, przełożenie kabli. Usunięcie działającego urządzenia najpierw zatrzymuje jego proces.
 - **Zestawy** dają cały okablowany stojak jednym kliknięciem — Ship Gate, Dev Intelligence, Monorepo Lanes, E2E Loop, LAMP Bench, Web3 Bench, Uptime Watch. **Zapisz patch** zapisuje stojak obok projektu jako `.nmoxrack.json`; ponowne wskazanie tego projektu go wczytuje. Nic nie jest zapisywane, dopóki nie naciśniesz tego przycisku.
 
-![Tab obraca stojak — kable krosowe prowadzą MAESTRO przez CRATE, DYNAMO i IGNITION do VITALS](images/pl/rack-rear.png)
+![Tab obraca stojak — kable krosowe tego samego uruchomienia: VERITAS uruchamia SURGE, oba piszą do MONITOR, SURGE włącza TEMPO i podaje PING swój adres, a każdy takt TEMPO uruchamia PING](images/pl/rack-rear.png)
 
 **Koordynacja, gdy potok rośnie:**
 
@@ -169,7 +169,7 @@ Stojak jest sercem produktu. Każde narzędzie twojego procesu pracy — npm, bu
 
 ### KVASIR — wyjaśnia ostatnią porażkę
 
-![KVASIR wyjaśniający prawdziwe nieudane uruchomienie: zatwierdzona diagnoza na płycie czołowej i pełne kroki naprawy w podglądzie](images/pl/kvasir-explain.png)
+![KVASIR wyjaśniający prawdziwe nieudane uruchomienie: zatwierdzona diagnoza i naprawa na płycie czołowej](images/pl/kvasir-explain.png)
 
 **KVASIR** to pomoc SI po stojakowemu: urządzenie, które wyjaśnia błąd leżący właśnie na szynie MONITOR, a nie boczny panel czatu. Gdy uruchomienie padnie, naciśnij **EXPLAIN**, a KVASIR spyta twoją SI, co poszło nie tak i jaki jest konkretny następny krok. Krótki werdykt ląduje na wyświetlaczu; **VIEW** otwiera pełną odpowiedź. **MODEL** wybiera **FAST** (szybko i tanio, domyślnie) albo **DEEP** (mocniej). EXPLAIN jest niebieski: czyta i pyta, nigdy nie dotyka twojego projektu.
 

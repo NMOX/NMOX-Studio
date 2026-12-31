@@ -133,7 +133,7 @@ Bạn chuyển sang từ VS Code? [Chuyển từ VS Code sang](coming-from-vscod
 
 Giá là trái tim của sản phẩm. Mọi công cụ trong luồng làm việc của bạn — npm, trình đóng gói, trình chạy kiểm thử, máy chủ phát triển, trình soi lỗi, git, việc triển khai — đều là một thiết bị trong một giá: các núm chọn tác vụ, GO chạy nó, các đèn LED cho thấy trạng thái, và một màn hình LCD kể cho bạn bằng lời chuyện gì đã xảy ra.
 
-![Giá hướng vào một trang jQuery cổ điển — bộ dựng sẵn Classic Web Bench: MAESTRO, CRATE, DYNAMO (núm TASK của nó đã đọc đúng tệp Gruntfile thật), IGNITION phục vụ tĩnh, VITALS canh chất lượng](images/vi/task-rack.png)
+![Giá hướng vào một cửa hàng nhỏ khi đang chạy — VERITAS đã qua các bài kiểm thử, SURGE phục vụ trang, MONITOR in nhật ký của nó, TEMPO giữ nhịp, và PING gọi trang theo từng nhịp](images/vi/task-rack.png)
 
 **Những điều căn bản:**
 
@@ -143,7 +143,7 @@ Giá là trái tim của sản phẩm. Mọi công cụ trong luồng làm việ
 - **Hoàn tác mọi thay đổi cấu trúc** bằng **⌘Z** — thêm, bớt, đấu lại. Gỡ một thiết bị đang chạy sẽ dừng tiến trình của nó trước.
 - **Các bộ dựng sẵn** trao cho bạn cả một giá đã đấu dây chỉ với một cú nhấp — Ship Gate, Dev Intelligence, Monorepo Lanes, E2E Loop, LAMP Bench, Web3 Bench, Uptime Watch. **Lưu bản đấu nối** ghi giá bên cạnh dự án thành `.nmoxrack.json`; nhắm lại vào dự án đó sẽ nạp nó. Không có gì được lưu cho đến khi bạn nhấn nút này.
 
-![Tab lật giá lại — những sợi dây patch dẫn MAESTRO qua CRATE, DYNAMO và IGNITION tới VITALS](images/vi/rack-rear.png)
+![Tab lật giá lại — những sợi dây patch của cùng lần chạy đó: VERITAS khởi động SURGE, cả hai ghi vào MONITOR, SURGE bật TEMPO và trao địa chỉ cho PING, và mỗi nhịp của TEMPO kích PING](images/vi/rack-rear.png)
 
 **Sự phối hợp, khi dây chuyền của bạn lớn dần:**
 
@@ -169,7 +169,7 @@ Giá là trái tim của sản phẩm. Mọi công cụ trong luồng làm việ
 
 ### KVASIR — giải thích lần hỏng gần nhất
 
-![KVASIR đang giải thích một lần chạy hỏng thật: chẩn đoán đã được cho phép trên mặt máy và trọn các bước sửa trong ô xem](images/vi/kvasir-explain.png)
+![KVASIR đang giải thích một lần chạy hỏng thật: chẩn đoán đã được cho phép và cách sửa trên mặt máy](images/vi/kvasir-explain.png)
 
 **KVASIR** là trợ giúp AI theo cách của giá: một thiết bị giải thích cái lỗi đang nằm trên bus MONITOR, chứ không phải một khung trò chuyện bên lề. Khi một lần chạy hỏng, hãy nhấn **EXPLAIN** và KVASIR sẽ hỏi AI của bạn xem đã sai ở đâu và bước tiếp theo cụ thể là gì. Một phán quyết ngắn hiện lên màn hình; **VIEW** mở ra câu trả lời đầy đủ. **MODEL** chọn giữa **FAST** (nhanh, rẻ, mặc định) và **DEEP** (mạnh hơn). EXPLAIN màu xanh: nó đọc và hỏi, nó không bao giờ đụng vào dự án của bạn.
 

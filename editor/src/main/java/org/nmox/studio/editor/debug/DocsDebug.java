@@ -200,8 +200,9 @@ public final class DocsDebug implements DocsScene {
                     return false;
                 }
                 File root = DapDebugAction.projectRoot(script);
-                org.nmox.studio.rack.service.WorkspaceTrust.clearForTest(); // the scratch store, emptied
-                org.nmox.studio.rack.service.WorkspaceTrust.trust(root);
+                if (org.nmox.studio.rack.service.DocsStaging.trust(root) == null) {
+                    return false; // a real store: nothing is trusted in it, and the picture is left out
+                }
                 DapDebugAction.launch(script, "text/javascript");
                 advance(now);
             }

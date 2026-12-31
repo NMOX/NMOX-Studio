@@ -20,6 +20,8 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.netbeans.modules.lsp.client.spi.LanguageServerProvider.LanguageServerDescription;
 import org.nmox.studio.core.process.ToolLocator;
+import org.nmox.studio.testsupport.StandIn;
+import org.openide.util.BaseUtilities;
 import org.nmox.studio.editor.lsp.ServerTrust.Verdict;
 import org.openide.util.Lookup;
 
@@ -39,6 +41,7 @@ class TypeScriptAroundTheFileTest {
     Path tmp;
 
     private final java.util.function.Predicate<File> realTrusted = ServerTrust.trusted;
+    private final java.util.function.Supplier<File> realGuard = NoWayOut.guard;
     private String home;
 
     @BeforeEach
@@ -48,6 +51,7 @@ class TypeScriptAroundTheFileTest {
         System.setProperty("user.home", Files.createDirectories(tmp.resolve("home")).toString());
         System.setProperty("nmox.shots.dir", "the notification is not under test"); // log only
         ServerTrust.trusted = d -> false;
+        NoWayOut.guard = () -> new File("src/main/release/lsp/no-shares.cjs").getAbsoluteFile(); // Windows asks for it
     }
 
     @AfterEach
@@ -55,6 +59,7 @@ class TypeScriptAroundTheFileTest {
         System.setProperty("user.home", home);
         System.clearProperty("nmox.shots.dir");
         ServerTrust.trusted = realTrusted;
+        NoWayOut.guard = realGuard;
         ServerTrust.forgetForTest();
         ServerTrust.tookRefusal();
         LanguageServerHealth.resetForTest();
@@ -113,28 +118,33 @@ class TypeScriptAroundTheFileTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "NOT_PORTED(163): npm lays its folders out otherwise there, and nobody looked")
     @DisplayName("a file in no project: the server is told to load its own TypeScript, and one that has none is not started")
     void aLoneFile() throws Exception {
         Path prefix = tmp.resolve("prefix");
         Path heard = tmp.resolve("heard");
-        Path server = prefix.resolve("bin/" + SERVER);
-        Files.createDirectories(server.getParent());
-        Files.writeString(server, "#!/bin/sh\nexec cat > '" + heard + "'\n");
-        assertThat(server.toFile().setExecutable(true)).isTrue();
+        // npm's own layout: a script in bin beside lib, and on Windows a batch file with node_modules beside it
+        boolean windows = BaseUtilities.isWindows();
+        Path beside = prefix.resolve(windows ? "node_modules/typescript" : "lib/node_modules/typescript");
+        Path server = prefix.resolve(windows ? SERVER + ".cmd" : "bin/" + SERVER);
+        if (windows) {
+            Path node = StandIn.at(prefix.resolve("node")).reads(heard).make();
+            Files.writeString(server, "@ECHO off\r\n\"%~dp0\\" + node.getFileName() + "\" %*\r\n");
+        } else {
+            StandIn.at(server).reads(heard).make();
+        }
         located().put(SERVER, server.toString());
 
         LanguageServerDescription none = LanguageServers.launchNpm(Lookup.EMPTY, SERVER, "--stdio");
         try {
             // null, or this machine's own TypeScript 7, which loads nothing of anybody's
             assertThat(none == null ? "" : ((Process) field(none, "process")).info().command().orElse(""))
-                    .doesNotContain(prefix.toString()).doesNotContain("sh");
+                    .doesNotContain(prefix.toString()).doesNotContain("sh").doesNotContain("cmd.exe");
             assertThat(heard).as("it would load whatever lies around the file").doesNotExist();
         } finally {
             end(none);
         }
 
-        typescript(prefix.resolve("lib/node_modules/typescript"), true);
+        typescript(beside, true);
         LanguageServerDescription started = LanguageServers.launchNpm(Lookup.EMPTY, SERVER, "--stdio");
         try {
             assertThat(started).isNotNull();
@@ -149,7 +159,7 @@ class TypeScriptAroundTheFileTest {
             String sent = Files.readString(heard);
             assertThat(new JSONObject(sent.substring(sent.indexOf('{'))).getJSONObject("params")
                     .getJSONObject("initializationOptions").getJSONObject("tsserver").getString("path"))
-                    .isEqualTo(prefix.resolve("lib/node_modules/typescript/lib/tsserver.js").toString());
+                    .isEqualTo(beside.resolve("lib/tsserver.js").toString());
         } finally {
             end(started);
         }

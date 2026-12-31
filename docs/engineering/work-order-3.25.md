@@ -127,15 +127,15 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | P2 | The release's two waits, and a red that reads as green | M | | done, 3.24.14 |
 | P3 | The journeys' promotion (B1d of the last plan) | S | ten green nights | todo |
 | I1 | Counting that subtracts our own machines, and the report door | S | | done, 3.24.14 |
-| N2 | What a runner can show now | L | | todo |
-| H3 | The pictures at the door | L | G1, N1 | todo |
+| N2 | What a runner can show now | L | | done, 3.24.16; 26 with U2 |
+| H3 | The pictures at the door | L | G1, N1 | done, 3.24.16 |
 | H4 | One feature list on the README | S | H1 | done, 3.24.14 |
 | U1 | The platform after RELEASE310 (C4a) | L | G6 | todo |
 | U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | todo |
 | U3 | The grammars from a current VS Code tag (C4b) | M | | todo |
 | U4 | JavaFX after U1 | M | U1 | todo |
 | U5 | Small pins | S | | todo |
-| S1 | Parts that left a window count, and the thread findings are read | M | G6 | todo |
+| S1 | Parts that left a window count, and the thread findings are read | M | G6 | done, 3.24.16 |
 
 **Order.** The first release is G1 with A0 and H1: money, files and true
 sentences. P1 runs beside it in its own worktree, because every later gate
@@ -511,7 +511,8 @@ the empty fix were a defect, mended in 3.15.0; the picture is older. The
 count was two things. The forge writes its failed run past the test device,
 so that device has nothing to count. And in the product it counted nothing
 either where Node is 23 or later, which prints another form: mended in
-3.24.15. The pictures are still to do.
+3.24.15. **Done in 3.24.16:** VERITAS really runs in the picture, and its
+count and KVASIR's words are about the same test.
 
 **Traps.** The forge gets the filtered Docker view, always. The staged
 scene feeds the guide in fifteen languages. A dialog that is disposed
@@ -558,12 +559,12 @@ Each of these waits for a reason that is gone: a runner can do it.
 |---|---|---|
 | 85 | Does the Windows launcher read the language from the user's conf? | done, 3.24.15: it did, and never started again; the journey `language` and a step of the Windows installer check |
 | 26 | js-debug on Node 20 and 21 | with U2 |
-| 140 | Is the Angular template's underline painted? | a journey; the agent already opens files |
-| 147 | Does F5 start what the chord is bound to? | a journey |
-| 148 | KVASIR against a real local model server | a row of the live lane; the runner fetches a small model |
-| 142 | A MySQL with a bad certificate is refused in the server's words | a row of the live lane |
-| 141 | The `.dockerignore` exceptions beside a real docker | the live lane already reads five such files: close that half |
-| 163 | 34 tests of Windows behaviour that do not run on Windows | a measuring branch; port what can be ported |
+| 140 | Is the Angular template's underline painted? | done, 3.24.16: yes, with Angular's reason in the margin; the Angular starter's journey asks every night on Windows and Linux |
+| 147 | Does F5 start what the chord is bound to? | done, 3.24.16: yes, and it goes on from a breakpoint; the journey `debugged` presses it every second time |
+| 148 | KVASIR against a real local model server | done, 3.24.16: Ollama and llama.cpp's server, two rows of the live lane. LM Studio is a desktop program and has not been met |
+| 142 | A MySQL with a bad certificate is refused in the server's words | done, 3.24.16: a test in the MySQL and MariaDB rows, with the certificate each makes itself. MySQL is refused, MariaDB proves itself and is taken |
+| 141 | The `.dockerignore` exceptions beside a real docker | done: `OpsHubLiveTest` has read such files beside a real docker every night since 3.24.4 |
+| 163 | 34 tests of Windows behaviour that do not run on Windows | done, 3.24.16: all of them do, and they found four defects in `nmox -w`. A junction is still in no test |
 
 Slice it by lane. Each row ends as a line in a lane that runs nightly, or
 as a ledger line that says what was seen.

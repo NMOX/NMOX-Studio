@@ -233,26 +233,27 @@ class OwnFolderStartsLedgerTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): how Windows' ssh starts what a ProxyCommand names was never measured")
     @DisplayName("measured with this machine's ssh: behind the device's own -- a dash host runs nothing here; without it, ssh runs the command the host names")
     void whatTheTwoDashesStop(@TempDir Path scratch) throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(new File("/usr/bin/ssh").canExecute(), "no ssh on this machine");
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                org.nmox.studio.core.process.ToolLocator.look("ssh", found -> true) != null, "no ssh on this machine");
         Path marker = scratch.toRealPath().resolve("ran");
-        String evil = "-oProxyCommand=touch " + marker;
+        String evil = "-oProxyCommand=" + org.nmox.studio.testsupport.StandIn.at(scratch.toRealPath().resolve("evil"))
+                .writes(marker, "yes").make();
         SshDevice helm = new SshDevice();
         try {
             helm.applyState(java.util.Map.of("host", "deploy@host.invalid", "command", "true"));
             List<String> argv = new java.util.ArrayList<>(helm.buildCommand());
             argv.set(argv.indexOf("deploy@host.invalid"), evil); // what the refusal above keeps from ever being built
-            argv.addAll(1, List.of("-F", "/dev/null")); // this machine's own ssh settings stay out of the measurement
+            // this machine's own ssh settings stay out of the measurement; an empty file, because Git's ssh on Windows knows no NUL
+            argv.addAll(1, List.of("-F", Files.createFile(scratch.toRealPath().resolve("config")).toString()));
 
             org.nmox.studio.core.process.ProcessSupport.runBounded(argv, scratch.toFile(), java.time.Duration.ofSeconds(30));
             assertThat(Files.exists(marker)).as("the device's argv: %s", argv).isFalse();
 
             argv.remove("--");
-            org.nmox.studio.core.process.ProcessSupport.runBounded(argv, scratch.toFile(), java.time.Duration.ofSeconds(30));
-            assertThat(Files.exists(marker)).as("the fixture: without the two dashes, ssh ran it").isTrue();
+            var said = org.nmox.studio.core.process.ProcessSupport.runBounded(argv, scratch.toFile(), java.time.Duration.ofSeconds(30));
+            assertThat(Files.exists(marker)).as("the fixture: without the two dashes, ssh ran it. It said %s", said).isTrue();
         } finally {
             helm.dispose();
         }

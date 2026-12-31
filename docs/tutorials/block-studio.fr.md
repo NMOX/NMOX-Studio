@@ -28,7 +28,7 @@ lignes exactes qu’il a produites.
    les imbrications légales sont permises — la toile prévisualise les
    emplacements de dépôt valides et refuse les autres, même au chargement.
 
-3. **Lisez le code.** Le panneau du milieu montre le `text/javascript`
+3. **Lisez le code.** Le panneau de code montre le `text/javascript`
    généré — un élément personnalisé complet. Cliquez n’importe quel bloc
    et les lignes qu’il a produites se surlignent ; la correspondance est
    exacte.

@@ -61,7 +61,7 @@
   "site.see.editor.alt": "Trình soạn thảo: một tệp jQuery nhỏ với từ khóa và chuỗi có màu và bản đồ thu nhỏ ở góc trên bên phải, các tệp của dự án ở bên trái và dàn ý của tệp ở bên dưới chúng",
   "site.see.browser.alt": "Trình duyệt trong ứng dụng với DevTools đang mở: một phần tử được chọn và khoanh viền trên trang, nút của nó được chọn trong cây DOM, bên cạnh là Mở mã nguồn và Chỉnh sửa kiểu",
   "site.see.board.alt": "Bảng công việc: ba cột, mỗi cột một thẻ, một chiếc đồng hồ đang chạy trên thẻ ở cột giữa, và nút Standup ở phía trên",
-  "site.see.learn.alt": "Bảng chọn không gian học: một ô tìm kiếm phía trên danh sách các không gian, trong đó có Python, JavaScript, TypeScript, Ruby, Go và Rust, mỗi cái kèm loại của nó và một dòng mô tả, cùng ghi chú rằng đã tìm thấy công cụ mà không gian được chọn cần",
+  "site.see.learn.alt": "Một không gian học Python đang mở: hướng dẫn và mã ví dụ nằm cạnh nhau, bên dưới là giá tác vụ với một REPL sống đã trả lời những dòng đầu của hướng dẫn",
   "site.see.contract.alt": "Studio hợp đồng trên một chuỗi cục bộ: hợp đồng StorefrontEscrow được chọn trong cây và mở ra tới hàm khởi tạo, sáu hàm và ba sự kiện, bên dưới còn hai hợp đồng nữa; bên cạnh là thẻ Tương tác với một biểu mẫu để triển khai nó, hai ô địa chỉ, tài khoản gửi, cùng các nút để triển khai hoặc gắn vào một địa chỉ, phía trên một nhật ký trống",
   "site.readon.h": "Đọc tiếp",
   "site.readon.faq": "Những câu hỏi mọi người hỏi trước tiên — dung lượng, bộ nhớ, thứ gì rời khỏi máy bạn, AI, giấy phép",

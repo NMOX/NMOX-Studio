@@ -104,6 +104,9 @@ final class Templates {
             made.served("npm start", "", "<app-root>", "main.js", "zoneless");
             made.ended("Test", "npm test", "1 passed");
             made.built("npm run build", "dist/" + NAME + "/browser/index.html", "<app-root>");
+            made.underlined("src/app/app.component.html", "doubled()", "doubledd()",
+                    "Property 'doubledd' does not exist on type 'App'", "npm", "install", "--save-dev", "--no-audit", "--no-fund",
+                    "@angular/language-server", "@angular/language-service");
         });
         template("ELIXIR_MIX", "Elixir (mix)", made -> {
             made.offers("Run", "Build", "Test");
@@ -256,6 +259,38 @@ final class Templates {
             hands.action("Project", ACTIONS.get(action));
             journal().await(action + " says why it does nothing", 30, () -> app.ask("status").get(0).contains(why));
             Journal.check(programs(app).equals(before), action + " started something: " + programs(app) + " and not " + before);
+        }
+
+        /**
+         * Installs a language server the way the catalogue says, misspells a
+         * word in a file, opens it and finds that word underlined, with the
+         * server's reason in the margin, because a spell checker draws the
+         * same line; then takes it all back (ledger 140).
+         */
+        void underlined(String file, String right, String wrong, String says, String... install) throws Exception {
+            Outside.run(stage.work(), project, install);
+            Path source = project.resolve(file);
+            String was = Files.readString(source);
+            Journal.check(was.contains(right), file + " does not hold " + right);
+            Files.writeString(source, was.replace(right, wrong));
+            String name = source.getFileName().toString();
+            new Journeys.Hands(app, journal(), source.getParent()).file(name);
+            String word = wrong.substring(0, wrong.indexOf('('));
+            List<String> waves = new ArrayList<>();
+            try {
+                journal().await(word + " is underlined in " + name, 120, () -> {
+                    waves.clear();
+                    waves.addAll(app.ask("underlined", name));
+                    return waves.stream().map(w -> Wire.fields(w).get(1)).anyMatch(word::equals)
+                            && app.ask("marks", name).stream().anyMatch(m -> Wire.fields(m).get(2).contains(says));
+                });
+            } catch (Failed no) {
+                throw new Failed(no.getMessage() + "; underlined: " + waves + "; the margin: " + app.ask("marks", name) + "; told: " + app.ask("told"));
+            } finally {
+                app.picture("underlined");
+            }
+            journal().note("underlined " + waves + ", the margin says " + app.ask("marks", name));
+            git("checkout", "--", ".");
         }
 
         private String end(String command) throws Exception {

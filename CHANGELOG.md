@@ -4,6 +4,74 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.16] - 2026-12-31
+
+**The pictures show the product at work.** On the README, the website and in
+the guide you see a shop running in the rack, a real failure explained by
+KVASIR, a component in Block Studio and an open learning space, in fifteen
+languages. Making them ran the product, and that found the defects below.
+
+### Security
+
+- **On Windows, a file's name can no longer run a command** when git or Git
+  Bash opens it with `nmox`. What stood after an `&` in the name was run, a
+  program of the repository included. It was measured on the script itself,
+  called as `git difftool` calls it. PowerShell hands such a name to every
+  command file in a way that still does this; we cannot mend that from
+  `nmox.cmd` (ledger 185).
+
+### Fixed
+
+- **On Windows, `git commit` waits for the message you type in NMOX Studio.**
+  With `nmox -w` as git's editor the commit was given up after a second, and
+  in a folder with a space in its name it did not start.
+- **In Git Bash, `nmox /c/work/app.es6:42` opens line 42**, and more names than
+  Windows takes in one command are refused aloud.
+- **On Windows, quitting with a commit message open in the Terminal keeps the
+  commit**, as on macOS and Linux, also when you close the tab and quit at
+  once. The Terminal needs Cygwin there.
+- **Opening a project could freeze the window for good**, if the status line
+  arrived while the first rack was being built. No start is known to have
+  met it; a test arranged the moment.
+- **An empty line reaches the REPL.** Python needs one to end a `def`, so a
+  function typed there never ended.
+- **A REPL whose program does not read no longer holds the window.** What you
+  type waits beside it, a line that does not fit is refused in words, and
+  STOP does not make the window wait. It also says when the program takes no
+  more input.
+- **A device whose plugin is missing no longer breaks the rack's picture**
+  while its project opens, and a knob turned at that time reaches its device.
+- **In Settings, a cancelled language server install stays cancelled**,
+  Cancel reaches the one started after it, and a server that had already
+  arrived is started.
+- **BLACKBOX's statistics are all of one moment.**
+- **Private names in JavaScript are no longer marked as errors.** `#total`
+  in a class was red.
+- **Block Studio lights the code of the piece you choose**, as its pane says,
+  and shows long piece names whole.
+- **KVASIR's faceplate shows the fix in every language.** In several it was
+  lost, and Chinese was wrapped too early.
+- **Switches on the rack show their whole words**, and the serial number on
+  the rear can be read.
+- **The line under the project tree follows the folder you open.**
+- **Sixteen sentences in Hebrew and Arabic keep their order** where a name or
+  a number stands inside them.
+
+### For contributors
+
+- No test is left out on Windows any more because nobody had written its
+  Windows half. There were 34, and they found the three points above.
+- SpotBugs' findings about threads are on in every module. What is excluded
+  is named by field or method, with a reason, and a gate holds that.
+- 22 classes count for the coverage floors again, four of API Studio's among
+  them.
+- A scene of the picture script may run its project. Its yes to trust goes to
+  a store in memory, and it is skipped where the store is a real one.
+- The nightly live lane asks a real Ollama and a real llama.cpp server what
+  KVASIR asks, and checks the certificate sentences of MySQL and MariaDB.
+- The journey `debugged` starts and continues with F5, and the Angular
+  starter's journey waits for a mistake to be underlined, with its reason.
+
 ## [3.24.15] - 2026-12-31
 
 **Taking your trust in a folder back counts at once.** The rule that decides
@@ -28783,6 +28851,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.16]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.15...v3.24.16
 [3.24.15]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.14...v3.24.15
 [3.24.14]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.13...v3.24.14
 [3.24.13]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.12...v3.24.13

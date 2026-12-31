@@ -253,8 +253,9 @@ class ReloadUnderDialogTest {
                 StandardCharsets.UTF_8).replace("\r\n", "\n");
         Matcher chooser = Pattern.compile("\\.showOpenDialog\\(\\);\n([^\n]*)\n").matcher(source);
         List<String> after = chooser.results().map(r -> r.group(1).strip()).toList();
-        assertThat(source.split("stillIn\\(from, ", -1)).as("and once more when the file has been read").hasSize(7);
-        assertThat(after).hasSize(6).containsOnly("if (file == null || window.envs.reloadedSince(opened)) {");
+        assertThat(source.split("stillIn\\(from, ", -1)).as("and once more when the file has been read: the one reader of all six").hasSize(2);
+        assertThat(source.split("choose\\(Bundle", -1)).as("the six kinds, through the one chooser").hasSize(7);
+        assertThat(after).containsExactly("if (file == null || window.envs.reloadedSince(opened)) {");
         assertThat(source.replaceAll("\\s+", " "))
                 .contains("DialogDescriptor.OK_OPTION || window.envs.reloadedSince(opened)");
     }

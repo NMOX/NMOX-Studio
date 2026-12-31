@@ -38,6 +38,16 @@ public final class FlightRecorder implements RackBus.Listener {
         private long lastMs = -1;
         private long lastOkAt = -1;
 
+        private Stats() {
+        }
+
+        private Stats(Stats of) {
+            count = of.count;
+            avgMs = of.avgMs;
+            lastMs = of.lastMs;
+            lastOkAt = of.lastOkAt;
+        }
+
         void addOk(long ms) {
             lastMs = ms;
             count++;
@@ -212,8 +222,14 @@ public final class FlightRecorder implements RackBus.Listener {
         return null;
     }
 
+    /**
+     * As they stand now. Copies: a reader on the event thread takes them
+     * field by field, and a pump records the next run in between.
+     */
     public synchronized Map<String, Stats> statistics() {
-        return new HashMap<>(stats);
+        Map<String, Stats> now = new HashMap<>();
+        stats.forEach((device, s) -> now.put(device, new Stats(s)));
+        return now;
     }
 
     /** Any device whose latest run crept well past its average. */

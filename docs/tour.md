@@ -31,7 +31,7 @@ honestly is skipped whole with the reason logged). The toolbar's ▶ runs
 the aimed project the way its toolchain runs, and the ■ stops every
 command the product started for you.
 
-![The task rack: hardware-styled devices with patch cables](images/task-rack.png)
+![The task rack: hardware-styled devices while a small shop runs](images/task-rack.png)
 
 ---
 
@@ -274,7 +274,7 @@ answering with the space's own hint and offering the KVASIR tutor; and
 students can load. Experiments teach the same way: every one is born
 with a walkthrough that opens on aim.
 
-![Learning Space with tutorial, sample code and pre-wired rack](images/tabs/learning-spaces.png)
+![Learning Space with tutorial, sample code and pre-wired rack](images/learning-space.png)
 
 ![Check My Work — the ✗ answers with the space's own hint](images/check-my-work.png)
 

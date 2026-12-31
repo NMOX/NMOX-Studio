@@ -417,6 +417,7 @@ final class Journeys {
      * and find it finished. Ten times, because on Windows it sometimes waits
      * once before the first line (ledger 156): that is gone past, as a person
      * would, and counted. Nowhere else may it, and there not every time.
+     * Every second time F5 is pressed instead of the menu, to start and to go on.
      */
     private static void debugged(Runner.Stage stage) throws Exception {
         Journal journal = stage.journal();
@@ -435,7 +436,12 @@ final class Journeys {
             for (int time = 1; time <= DEBUGGED_TIMES; time++) {
                 Files.deleteIfExists(before);
                 Files.deleteIfExists(after);
-                hands.action("Debug", "org.nmox.studio.tools.vscode.StartDebuggingAction");
+                boolean byKey = time % 2 == 0;
+                if (byKey) {
+                    app.ask("key", "app.js", "F5");
+                } else {
+                    hands.action("Debug", "org.nmox.studio.tools.vscode.StartDebuggingAction");
+                }
                 hands.dialog("Start Debugging");
                 hands.button("dialog:Start Debugging", "Debug");
                 if (time == 1) {
@@ -461,9 +467,15 @@ final class Journeys {
                     app.picture("waiting");
                 }
                 long program = Long.parseLong(Files.readString(before));
-                hands.action("Debug", DEBUG + "ContinueAction");
+                if (byKey) {
+                    app.ask("key", "app.js", "F5");
+                } else {
+                    hands.action("Debug", DEBUG + "ContinueAction");
+                }
                 journal.await("run " + time + " finished", 60, () -> Files.exists(after) && Files.readString(after).equals("42")
-                        && ProcessHandle.of(program).isEmpty() && !enabled(app, DEBUG + "ContinueAction"));
+                        && ProcessHandle.of(program).isEmpty() && !enabled(app, DEBUG + "ContinueAction")
+                        // the session goes after its program, later on Windows, and until then F5 starts nothing: it says that a program runs
+                        && !enabled(app, DEBUG + "KillAction"));
             }
             journal.note("early stops: " + early + " of " + DEBUGGED_TIMES);
             Journal.check(App.windows() ? early < DEBUGGED_TIMES : early == 0, "stopped before the first line " + early + " times of " + DEBUGGED_TIMES);

@@ -66,7 +66,7 @@ class LeftOutOnWindowsLedgerTest {
     static final int LEDGER = 163;
 
     /** Tests, not annotations: one on a class counts every test in it. Lower it when you port one; it never goes up. */
-    static final int NOT_PORTED = 34;
+    static final int NOT_PORTED = 0;
 
     private static final Pattern ANNOTATION = Pattern.compile("@(?:org\\.junit\\.jupiter\\.api\\.condition\\.)?(Enabled|Disabled)OnOs\\b\\s*");
     private static final Pattern TEST = Pattern.compile("@(?:org\\.junit\\.jupiter\\.(?:api|params)\\.)?(?:Test|RepeatedTest|ParameterizedTest|TestFactory)\\b");

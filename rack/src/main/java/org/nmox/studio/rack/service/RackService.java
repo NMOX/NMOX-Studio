@@ -81,7 +81,7 @@ public class RackService {
     private static final int MAX_RECENT = 10;
 
     private final Rack rack = new Rack();
-    private boolean initialized;
+    private final BuiltOnce mounted = new BuiltOnce();
     private volatile boolean aimed;
 
     public static RackService getDefault() {
@@ -95,36 +95,36 @@ public class RackService {
     }
 
     /** The shared rack; first access mounts the starter patch. */
-    public synchronized Rack getRack() {
-        if (!initialized) {
-            initialized = true;
-            loadDefaultRack();
-            // the starter patch is not undoable; interactive edits from here are
-            rack.enableUndoCapture();
-            rack.addListener(new Rack.Listener() {
-                @Override
-                public void projectChanged() {
-                    cablesSaid = false;
-                    autoLoadPatch();
-                    offerResume();
-                    restartManifestPulse();
-                }
-
-                @Override
-                public void cablesAtRest() {
-                    sayCablesAtRest();
-                }
-            });
-            WorkspaceTrust.addGrantListener(this::onTrustGranted);
-            followOpenProjects();
-            aimAtDefaultWorkspace();
-            startSessionSnapshots();
-            restartManifestPulse();
-            // told at start, before a question about a project can surprise:
-            // an old yes for the home folder is no longer used (3.17.0)
-            OwnFolderNotices.atStart();
-        }
+    public Rack getRack() {
+        mounted.ensure(this::mountStarterRack);
         return rack;
+    }
+
+    private void mountStarterRack() {
+        loadDefaultRack();
+        // the starter patch is not undoable; interactive edits from here are
+        rack.enableUndoCapture();
+        rack.addListener(new Rack.Listener() {
+            @Override
+            public void projectChanged() {
+                cablesSaid = false;
+                autoLoadPatch();
+                offerResume();
+                restartManifestPulse();
+            }
+
+            @Override
+            public void cablesAtRest() {
+                sayCablesAtRest();
+            }
+        });
+        WorkspaceTrust.addGrantListener(this::onTrustGranted);
+        followOpenProjects();
+        aimAtDefaultWorkspace();
+        startSessionSnapshots();
+        restartManifestPulse();
+        // before a question about a project can surprise: an old yes for the home folder is no longer used (3.17.0)
+        OwnFolderNotices.atStart();
     }
 
     // ---- manifest pulse: edited manifests re-sync what reads them ----

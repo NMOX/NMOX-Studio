@@ -25,7 +25,7 @@ see it run. Click a block to highlight the exact lines it produced.
    with a **Toggle class** inside it. Only legal nestings are allowed — the canvas
    previews valid drop slots and refuses illegal ones, even on load.
 
-3. **Read the code.** The middle pane shows the generated
+3. **Read the code.** The code pane shows the generated
    `text/javascript` — a complete custom element. Click any block and the
    lines it produced highlight; the mapping is exact.
 

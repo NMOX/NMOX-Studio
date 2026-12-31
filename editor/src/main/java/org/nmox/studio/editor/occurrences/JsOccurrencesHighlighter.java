@@ -37,7 +37,7 @@ public class JsOccurrencesHighlighter implements CaretListener {
     private final OffsetsBag bag;
     private RequestProcessor.Task pending;
 
-    private JsOccurrencesHighlighter(JTextComponent component, OffsetsBag bag) {
+    JsOccurrencesHighlighter(JTextComponent component, OffsetsBag bag) {
         this.component = component;
         this.bag = bag;
         component.addCaretListener(this);
@@ -52,7 +52,7 @@ public class JsOccurrencesHighlighter implements CaretListener {
         pending = RP.post(() -> recompute(dot), 200);
     }
 
-    private void recompute(int caretOffset) {
+    void recompute(int caretOffset) {
         Document doc = component.getDocument();
         final String[] text = new String[1];
         doc.render(() -> {
@@ -89,7 +89,7 @@ public class JsOccurrencesHighlighter implements CaretListener {
                 ? TypeScriptLanguage.language() : JavaScriptTokenId.language();
     }
 
-    /** The identifier the caret rests on or touches, else null. */
+    /** The identifier the caret rests on or touches, else null. A private name has its mark: {@code #total} is another name than {@code total}. */
     static String identifierAt(String text, int offset) {
         if (text.isEmpty()) {
             return null;
@@ -97,6 +97,9 @@ public class JsOccurrencesHighlighter implements CaretListener {
         int at = Math.min(offset, text.length() - 1);
         if (!isIdentChar(text.charAt(at)) && at > 0 && isIdentChar(text.charAt(at - 1))) {
             at--; // caret just after the word
+        }
+        if (text.charAt(at) == '#' && at + 1 < text.length() && isIdentChar(text.charAt(at + 1))) {
+            at++; // caret before a private name's mark
         }
         if (!isIdentChar(text.charAt(at))) {
             return null;
@@ -110,7 +113,10 @@ public class JsOccurrencesHighlighter implements CaretListener {
             end++;
         }
         String word = text.substring(start, end + 1);
-        return Character.isDigit(word.charAt(0)) ? null : word;
+        if (Character.isDigit(word.charAt(0))) {
+            return null;
+        }
+        return start > 0 && text.charAt(start - 1) == '#' ? '#' + word : word;
     }
 
     private static boolean isIdentChar(char c) {

@@ -131,6 +131,36 @@ class ProjectStudioFileSelectionTest {
     }
 
     @Test
+    @DisplayName("a manifest written into the open folder takes back the line that says there is none")
+    void theFooterFollowsTheFolder(@TempDir Path dir) throws Exception {
+        File aimed = dir.toFile();
+        RackService.getDefault().getRack().setProjectDir(aimed);
+        ProjectStudioTopComponent[] tc = new ProjectStudioTopComponent[1];
+        SwingUtilities.invokeAndWait(() -> tc[0] = new ProjectStudioTopComponent());
+        SwingUtilities.invokeAndWait(tc[0]::componentOpened);
+        try {
+            assertThat(footer(tc[0])).endsWith("(no manifest yet)");
+
+            Files.writeString(dir.resolve("go.mod"), "module shop\n");
+            FileTreePanel panel = findPanel(tc[0]);
+            panel.changedOnDisk(aimed);
+            panel.awaitScanner();
+
+            assertThat(footer(tc[0])).endsWith("(go.mod)");
+        } finally {
+            SwingUtilities.invokeAndWait(tc[0]::componentClosed);
+        }
+    }
+
+    /** The line under the tree, once the lane that names the manifest has run. */
+    private static String footer(ProjectStudioTopComponent tc) throws Exception {
+        ProjectStudioTopComponent.awaitKind();
+        String[] text = new String[1];
+        SwingUtilities.invokeAndWait(() -> text[0] = tc.footer());
+        return text[0];
+    }
+
+    @Test
     @DisplayName("a hidden studio publishes nothing for selection changes — the boot law")
     void hiddenStudioIgnoresSelectionChanges(@TempDir Path dir) throws Exception {
         File file = dir.resolve("hidden.js").toFile();

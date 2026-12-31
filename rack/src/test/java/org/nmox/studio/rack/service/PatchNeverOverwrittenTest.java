@@ -17,7 +17,6 @@ import org.nmox.studio.rack.model.RackDevice;
 import org.nmox.studio.rack.model.RackIO;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * A patch this session could not read, or one git has not finished
@@ -113,19 +112,15 @@ class PatchNeverOverwrittenTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "NOT_PORTED(163): a file its owner may not read is made with a permission of macOS and Linux")
-    @DisplayName("a patch this user cannot read (mode 000): the previous devices go, no copy, and Save refuses")
+    @DisplayName("a patch this user may not read: the previous devices go, no copy, and Save refuses")
     void unreadablePatch(@TempDir Path tmp) throws Exception {
         Path previous = Files.createDirectory(tmp.resolve("previous"));
         Path locked = Files.createDirectory(tmp.resolve("locked"));
         Path patch = locked.resolve(RackIO.DEFAULT_FILENAME);
         JSONPatch.write(patch, "lint");
-        Files.setPosixFilePermissions(patch, java.util.Set.of());
-        assumeTrue(!Files.isReadable(patch), "running as a user who reads anything (root)");
         RackService service = new RackService();
         Rack rack = service.getRack();
-        try {
+        try (var closed = org.nmox.studio.testsupport.KeptOut.ofReading(patch)) {
             rack.setProjectDir(previous.toFile());
             rack.addDevice(DeviceType.REPL.create());
             rack.setProjectDir(locked.toFile());
@@ -133,9 +128,6 @@ class PatchNeverOverwrittenTest {
             assertThat(locked.resolve(RackIO.DEFAULT_FILENAME + ".bak")).doesNotExist();
             assertThat(service.saveRefusal(patch.toFile())).isNotNull();
         } finally {
-            Files.setPosixFilePermissions(patch, java.util.EnumSet.of(
-                    java.nio.file.attribute.PosixFilePermission.OWNER_READ,
-                    java.nio.file.attribute.PosixFilePermission.OWNER_WRITE));
             rack.shutdown();
         }
     }
