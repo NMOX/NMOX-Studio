@@ -168,7 +168,7 @@ class ReaimedWindowTest {
             StatusDisplayer.getDefault().removeChangeListener(heard);
         }
         assertThat(Files.readString(file)).isEqualTo(corrupt);
-        assertThat(said).anyMatch(s -> s.contains("can't save") && s.contains(StudioFixture.OTHER));
+        assertThat(said).anyMatch(s -> s.contains("the address book keeps it") && s.contains(StudioFixture.OTHER));
     }
 
     private static List<String> book(File project) {

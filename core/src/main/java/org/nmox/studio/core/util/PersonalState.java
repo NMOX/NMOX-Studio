@@ -149,4 +149,9 @@ public final class PersonalState {
         Files.createDirectories(file.getParent());
         AtomicFiles.writeString(file, document);
     }
+
+    /** Takes the studio's document for this project away; there may be none. */
+    public static void delete(File projectDir, String studio) throws IOException {
+        Files.deleteIfExists(fileFor(projectDir, studio));
+    }
 }

@@ -1202,7 +1202,7 @@ public final class DbStudioTopComponent extends TopComponent {
         retire(backend == null ? List.of() : List.of(backend), spec.id());
         // removed before its save landed: it must not come back with a reload
         File dir = boundDir(); // another project's, held under the same id, is not this one
-        pending.heldConnections.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
+        pending.letGo(dir, spec);
         // 3.4: the password goes when the save that drops the connection
         // LANDS, not before. A refused save reloads the file, the file still
         // names the connection, and it came back without its password.
@@ -1316,10 +1316,12 @@ public final class DbStudioTopComponent extends TopComponent {
             // this person's console history (3.4) is read on the same thread
             List<DbWorkspaceIO.HistoryEntry> personal = DbWorkspaceIO.personalHistory(
                     org.nmox.studio.core.util.PersonalState.read(dir, DbWorkspaceIO.PERSONAL_STUDIO));
+            List<ConnectionSpec> unsaved = org.nmox.studio.dbstudio.io.UnsavedConnections.read(dir);
             SwingUtilities.invokeLater(() -> {
                 if (seq != reloadSeq) {
                     return; // a newer reload superseded this read
                 }
+                pending.takeUp(dir, unsaved);
                 applyReloadedWorkspace(dir, outcome, ownStamp, personal);
             });
         });
@@ -1489,6 +1491,7 @@ public final class DbStudioTopComponent extends TopComponent {
                     org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(file));
             saveFailureNotified = false;
             if (!carried.isEmpty()) {
+                PendingConnections.landed(file.getParentFile(), carried);
                 SwingUtilities.invokeLater(() -> pending.heldConnectionsLanded(carried));
             }
             if (!removed.isEmpty()) {

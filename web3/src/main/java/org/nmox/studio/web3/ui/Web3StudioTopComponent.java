@@ -46,6 +46,7 @@ import org.nmox.studio.web3.engine.EventMatcher;
 import org.nmox.studio.web3.engine.InteractSession;
 import org.nmox.studio.web3.engine.JsonRpcClient;
 import org.nmox.studio.web3.io.RpcSecrets;
+import org.nmox.studio.web3.io.UnsavedDeployments;
 import org.nmox.studio.web3.io.Web3WorkspaceIO;
 import org.nmox.studio.web3.model.AbiEntry;
 import org.nmox.studio.web3.model.ContractArtifact;
@@ -186,7 +187,7 @@ import org.openide.windows.TopComponent;
     "Web3StudioTopComponent_workspaceNewer={0} was written by a newer NMOX Studio \u2014 it is read-only here so nothing it holds is lost",
     "Web3StudioTopComponent_notWrittenReloaded={0} changed on disk, so your last change was not written over it \u2014 the file was reloaded as it is now; make the change again",
     "# {0} contract name, {1} its address, {2} the workspace file name",
-    "Web3StudioTopComponent_deploymentUnsaved=Deployed {0} at {1}, but {2} cannot be written now \u2014 the address book keeps it in this window, and it is saved as soon as the file can be",
+    "Web3StudioTopComponent_deploymentUnsaved=Deployed {0} at {1}, but {2} cannot be written now \u2014 the address book keeps it, and it is saved as soon as the file can be",
     "Web3StudioTopComponent_workspaceBackupKept=The unreadable original was kept at {0}.",
     "Web3StudioTopComponent_addressRow=Address:",
     "Web3StudioTopComponent_notAnAddress=Not an address \u2014 expected 0x + 40 hex characters",
@@ -635,6 +636,8 @@ public final class Web3StudioTopComponent extends TopComponent {
             if (!deployments.remove(record)) {
                 return; // the book was read again under the question, and this one is not in it
             }
+            pendingDeployments.remove(record);
+            SAVES.save(() -> UnsavedDeployments.settled(asked, List.of(record)));
             saveWorkspace();
             deploymentsModel.fireTableDataChanged();
             rebuildDeploymentsBranch();
@@ -1125,10 +1128,12 @@ public final class Web3StudioTopComponent extends TopComponent {
                     org.nmox.studio.core.util.SelfWriteTracker.Stamp.of(new File(dir, Web3WorkspaceIO.FILENAME));
             Web3WorkspaceIO.LoadOutcome outcome = Web3WorkspaceIO.loadGuarded(dir);
             boolean trusted = ChosenNetwork.isTrusted(dir);
+            List<DeploymentRecord> unsaved = UnsavedDeployments.read(dir);
             SwingUtilities.invokeLater(() -> {
                 if (seq != reloadSeq) {
                     return; // a newer reload superseded this read
                 }
+                takeUp(dir, unsaved);
                 applyReloadedWorkspace(dir, outcome, seen, trusted);
             });
         });
@@ -1250,6 +1255,8 @@ public final class Web3StudioTopComponent extends TopComponent {
         }
         pendingDir = boundDir();
         pendingDeployments.add(0, record);
+        File dir = pendingDir;
+        SAVES.save(() -> UnsavedDeployments.keep(dir, record));
         saveWorkspace();
         rebuildDeploymentsBranch();
         deploymentsModel.refresh();
@@ -1274,9 +1281,10 @@ public final class Web3StudioTopComponent extends TopComponent {
             return;
         }
         SAVES.save(() -> {
-            String why;
+            UnsavedDeployments.keep(of, record);
             try {
                 if (Web3WorkspaceIO.addDeployment(of, record)) {
+                    UnsavedDeployments.settled(of, List.of(record));
                     // that project may be on its way back into the window, read before this write
                     SwingUtilities.invokeLater(() -> {
                         if (of.equals(asked)) {
@@ -1285,13 +1293,31 @@ public final class Web3StudioTopComponent extends TopComponent {
                     });
                     return;
                 }
-                why = new File(of, Web3WorkspaceIO.FILENAME).getPath();
             } catch (IOException failed) {
-                why = failed.getMessage();
+                java.util.logging.Logger.getLogger(Web3StudioTopComponent.class.getName())
+                        .log(java.util.logging.Level.WARNING, "Contract Studio could not write the book of " + of, failed);
             }
-            String detail = record.address() + " \u2014 " + why;
-            SwingUtilities.invokeLater(() -> balloon(Bundle.Web3StudioTopComponent_saveFailedTitle(), detail, false));
+            // kept, and written when that project is read again
+            SwingUtilities.invokeLater(() -> balloon(Bundle.Web3StudioTopComponent_deploymentUnsaved(
+                    record.contractName(), record.address(), new File(of, Web3WorkspaceIO.FILENAME).getPath()),
+                    record.address(), false));
         });
+    }
+
+    /**
+     * EDT, before the workspace of {@code dir} is applied: the deployments an
+     * earlier window could not write, or this one for a project it had left,
+     * are pending again.
+     */
+    private void takeUp(File dir, List<DeploymentRecord> kept) {
+        if (kept.isEmpty()) {
+            return;
+        }
+        if (!dir.equals(pendingDir)) {
+            pendingDeployments.clear();
+            pendingDir = dir;
+        }
+        kept.stream().filter(r -> !pendingDeployments.contains(r)).forEach(pendingDeployments::add);
     }
 
     /** The {@link #pendingDeployments} the file {@code onDisk} does not already hold. */
@@ -1343,6 +1369,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         List<DeploymentRecord> carried = List.copyOf(pendingDeployments);
         SAVES.save(() -> {
             if (writeSnapshot(file, json) && !carried.isEmpty()) {
+                UnsavedDeployments.settled(file.getParentFile(), carried);
                 SwingUtilities.invokeLater(() -> pendingDeployments.removeAll(carried));
             }
         });

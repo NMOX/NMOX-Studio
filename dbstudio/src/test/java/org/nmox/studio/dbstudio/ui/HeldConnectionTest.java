@@ -210,6 +210,99 @@ class HeldConnectionTest {
         assertThat(idsOnDisk(dir)).containsExactlyInAnyOrder("c1", "c9");
     }
 
+    private static void reload(DbStudioTopComponent w) throws Exception {
+        Method reload = DbStudioTopComponent.class.getDeclaredMethod("reloadWorkspace");
+        reload.setAccessible(true);
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                reload.invoke(w);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    /** The studio of the next start: a new window that reads {@code dir} the way the app does. */
+    private static DbStudioTopComponent nextStart(File dir) throws Exception {
+        System.setProperty("user.home", dir.getAbsolutePath());
+        final DbStudioTopComponent[] w = new DbStudioTopComponent[1];
+        SwingUtilities.invokeAndWait(() -> w[0] = new DbStudioTopComponent());
+        reload(w[0]);
+        return w[0];
+    }
+
+    private static boolean says(DbStudioTopComponent w, String word) {
+        try {
+            return statusText(w).contains(word);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Test
+    @DisplayName("a connection the file could not take is there after the app was closed, and is written when it can be")
+    void aHeldConnectionOutlivesTheApp(@TempDir File dir) throws Exception {
+        File f = new File(dir, DbWorkspaceIO.FILENAME);
+        DbWorkspaceIO.save(dir, List.of(LOCAL));
+        DbStudioTopComponent before = boundTo(dir);
+        Files.writeString(f.toPath(), TeamDbWorkspaceTest.conflicted(), StandardCharsets.UTF_8);
+        confirmed(before, ORDERS);
+        until(() -> says(before, "orders"));
+
+        // the next start, and the file is still in conflict: said again
+        DbStudioTopComponent still = nextStart(dir);
+        until(() -> says(still, "orders"));
+        assertThat(statusText(still)).as("still waiting, by name").contains("orders");
+
+        // the one after, with the conflict resolved
+        Files.writeString(f.toPath(), DbWorkspaceIO.toJson(List.of(LOCAL)), StandardCharsets.UTF_8);
+        nextStart(dir);
+        until(() -> idsOnDisk(dir).contains("c9"));
+        assertThat(idsOnDisk(dir)).containsExactlyInAnyOrder("c1", "c9");
+
+        // written once: a teammate removes it, and it does not come back
+        until(() -> filesIn(personal).stream().noneMatch(n -> n.contains("unsaved")));
+        DbWorkspaceIO.save(dir, List.of(LOCAL));
+        DbStudioTopComponent later = nextStart(dir);
+        until(() -> says(later, "1"));
+        assertThat(idsOnDisk(dir)).containsExactly("c1");
+    }
+
+    @Test
+    @DisplayName("a held connection that is removed again does not come back with the next start")
+    void aRemovedOneStaysAway(@TempDir File dir) throws Exception {
+        File f = new File(dir, DbWorkspaceIO.FILENAME);
+        DbWorkspaceIO.save(dir, List.of(LOCAL));
+        DbStudioTopComponent before = boundTo(dir);
+        Files.writeString(f.toPath(), TeamDbWorkspaceTest.conflicted(), StandardCharsets.UTF_8);
+        confirmed(before, ORDERS);
+        until(() -> says(before, "orders"));
+        Method remove = DbStudioTopComponent.class.getDeclaredMethod("removeConfirmed", ConnectionSpec.class);
+        remove.setAccessible(true);
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                remove.invoke(before, ORDERS);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+
+        Files.writeString(f.toPath(), DbWorkspaceIO.toJson(List.of(LOCAL)), StandardCharsets.UTF_8);
+        DbStudioTopComponent next = nextStart(dir);
+        until(() -> says(next, "1"));
+
+        assertThat(held(next)).isEmpty();
+        assertThat(idsOnDisk(dir)).containsExactly("c1");
+    }
+
+    private static List<String> filesIn(Path base) {
+        try (java.util.stream.Stream<Path> all = Files.walk(base)) {
+            return all.filter(Files::isRegularFile).map(p -> base.relativize(p).toString()).toList();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     @Test
     @DisplayName("every dialog that confirms a connection holds it until its save lands")
     void everyConfirmHolds() throws Exception {

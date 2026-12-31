@@ -7,6 +7,7 @@ import java.util.List;
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.dbstudio.engine.Passwords;
 import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
+import org.nmox.studio.dbstudio.io.UnsavedConnections;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
 import org.openide.util.NbBundle.Messages;
 
@@ -45,7 +46,8 @@ final class PendingConnections {
      * connection the user had just confirmed while its password stayed in
      * the keychain under an id no file named. It is held here instead,
      * written onto the version on disk, and leaves only when a write that
-     * carries it lands. EDT-confined.
+     * carries it lands. EDT-confined. {@link UnsavedConnections} keeps a
+     * copy that outlives the app.
      */
     final List<HeldConnection> heldConnections = new ArrayList<>();
     /** Held connections already said as waiting — said once, not once per reload. */
@@ -103,6 +105,7 @@ final class PendingConnections {
         } catch (java.io.IOException stillHeld) {
             return false;
         }
+        landed(held.dir(), List.of(held));
         return true;
     }
 
@@ -110,7 +113,32 @@ final class PendingConnections {
         HeldConnection held = new HeldConnection(dir, spec);
         heldConnections.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
         heldConnections.add(held);
+        DbStudioTopComponent.SAVES.save(() -> UnsavedConnections.keep(dir, spec));
         return held;
+    }
+
+    /**
+     * EDT, before the workspace of {@code dir} is applied: what an earlier window could not write
+     * is held again, unless this one holds or has removed a connection of that id.
+     */
+    void takeUp(File dir, List<ConnectionSpec> kept) {
+        for (ConnectionSpec spec : kept) {
+            if (java.util.stream.Stream.concat(heldConnections.stream(), removalsPending.stream())
+                    .noneMatch(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()))) {
+                heldConnections.add(new HeldConnection(dir, spec));
+            }
+        }
+    }
+
+    /** EDT: the person removed {@code spec}; it is held no longer, here or for the next start. */
+    void letGo(File dir, ConnectionSpec spec) {
+        heldConnections.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
+        DbStudioTopComponent.SAVES.save(() -> UnsavedConnections.removed(dir, spec.id()));
+    }
+
+    /** Save lane, in the task of the write that carried {@code held}. */
+    static void landed(File dir, List<HeldConnection> held) {
+        UnsavedConnections.landed(dir, held.stream().map(HeldConnection::spec).toList());
     }
 
     /** EDT. True, and said, when the window reads another project than the one a question was asked for. */

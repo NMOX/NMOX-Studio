@@ -28,15 +28,19 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class Web3WriteRecheckTest {
 
+    @TempDir
+    java.nio.file.Path personal;
     private String home;
 
     @BeforeEach
     void rememberHome() {
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(personal);
         home = System.getProperty("user.home");
     }
 
     @AfterEach
     void restoreHome() {
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(null);
         System.setProperty("user.home", home);
     }
 
@@ -128,6 +132,85 @@ class Web3WriteRecheckTest {
         SwingUtilities.invokeAndWait(() -> { });
         assertThat((List<?>) field(w, "pendingDeployments"))
                 .as("a deployment a write carried is no longer held").isEmpty();
+    }
+
+    /** The studio of the next start: a new window that reads {@code dir} the way the app does. */
+    private static Web3StudioTopComponent nextStart(File dir) throws Exception {
+        System.setProperty("user.home", dir.getAbsolutePath());
+        final Web3StudioTopComponent[] made = new Web3StudioTopComponent[1];
+        SwingUtilities.invokeAndWait(() -> made[0] = new Web3StudioTopComponent());
+        onEdt(made[0], "reloadWorkspace", new Class<?>[0]);
+        return made[0];
+    }
+
+    /** The save lane, the read and the news on the event thread, until {@code done} or 10 s. */
+    private static void until(java.util.concurrent.Callable<Boolean> done) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            flushSaveLane();
+            SwingUtilities.invokeAndWait(() -> { });
+            if (done.call()) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+    }
+
+    private static List<String> addressesOnDisk(File dir) {
+        return Web3WorkspaceIO.load(dir).deployments().stream().map(DeploymentRecord::address).toList();
+    }
+
+    @Test
+    @DisplayName("a deployment the file could not take is there after the app was closed, and is written when it can be")
+    void aDeploymentOutlivesTheApp(@TempDir File dir) throws Exception {
+        File f = new File(dir, Web3WorkspaceIO.FILENAME);
+        Files.writeString(f.toPath(), TeamWeb3WindowTest.conflicted(), StandardCharsets.UTF_8);
+        onEdt(boundTo(dir), "recordDeployment", new Class<?>[]{DeploymentRecord.class}, VAULT);
+        flushSaveLane();
+
+        // the next start, and the file is still in conflict: said again
+        Web3StudioTopComponent still = nextStart(dir);
+        until(() -> addressBook(still).contains(VAULT));
+        assertThat(addressBook(still)).contains(VAULT);
+        assertThat(((JLabel) field(still, "statusLabel")).getText()).contains(VAULT.address());
+
+        // the one after, with the conflict resolved
+        Web3WorkspaceIO.save(dir, Web3WorkspaceIO.Workspace.empty());
+        nextStart(dir);
+        until(() -> addressesOnDisk(dir).contains(VAULT.address()));
+        assertThat(addressesOnDisk(dir)).containsExactly(VAULT.address());
+
+        // written once: a teammate removes it, and it does not come back
+        until(() -> nothingKept());
+        assertThat(nothingKept()).isTrue();
+        Web3WorkspaceIO.save(dir, Web3WorkspaceIO.Workspace.empty());
+        Web3StudioTopComponent later = nextStart(dir);
+        until(() -> dir.equals(field(later, "boundDir")));
+        assertThat(addressBook(later)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a receipt for a project that was left, whose file cannot take it, waits for that project")
+    void aReceiptForAProjectThatWasLeftWaits(@TempDir File left, @TempDir File here) throws Exception {
+        File f = new File(left, Web3WorkspaceIO.FILENAME);
+        Files.writeString(f.toPath(), TeamWeb3WindowTest.conflicted(), StandardCharsets.UTF_8);
+        Web3WorkspaceIO.save(here, Web3WorkspaceIO.Workspace.empty());
+        Web3StudioTopComponent w = boundTo(here);
+
+        onEdt(w, "recordDeployment", new Class<?>[]{DeploymentRecord.class, File.class}, VAULT, left);
+        flushSaveLane();
+        assertThat(addressesOnDisk(here)).as("not this project's").isEmpty();
+
+        Web3WorkspaceIO.save(left, Web3WorkspaceIO.Workspace.empty());
+        nextStart(left);
+        until(() -> addressesOnDisk(left).contains(VAULT.address()));
+        assertThat(addressesOnDisk(left)).containsExactly(VAULT.address());
+    }
+
+    private boolean nothingKept() throws java.io.IOException {
+        try (java.util.stream.Stream<java.nio.file.Path> all = Files.walk(personal)) {
+            return all.noneMatch(Files::isRegularFile);
+        }
     }
 
     @Test
