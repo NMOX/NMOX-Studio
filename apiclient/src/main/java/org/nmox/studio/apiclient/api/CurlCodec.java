@@ -404,7 +404,7 @@ public final class CurlCodec {
         boolean file = r.sendsBodyFile() && ApiClient.sendsBody(r.method)
                 && r.bodyFile.value != null && !r.bodyFile.value.isBlank();
         boolean rows = FormBody.used(r) && ApiClient.sendsBody(r.method);
-        boolean bodied = r.sendsText() && r.body != null && !r.body.isBlank();
+        boolean bodied = ApiClient.sendsBody(r.method) && r.sendsText() && r.body != null && !r.body.isBlank();
         // -X whenever it carries information: any non-GET method, or a
         // GET with a body (bare --data would flip curl to POST)
         if (!"GET".equals(r.method) || bodied) {

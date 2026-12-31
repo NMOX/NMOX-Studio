@@ -108,6 +108,9 @@ public final class RecordingKeyring implements KeyringProvider {
 
     @Override
     public char[] read(String key) {
+        if (key.equals("nmox.nothing")) {
+            return null; // SecretStore looks once whether there is a keychain: no entry of anybody's
+        }
         note("read", key, null);
         java.util.function.Consumer<String> first = beforeRead;
         if (first != null && !SETTLE.equals(key)) {

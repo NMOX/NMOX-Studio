@@ -9,39 +9,117 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.openide.util.NbBundle.Messages;
 
 /**
  * The port radar: who is listening on localhost, by port, with the
- * process that owns it. Built on lsof because every macOS and Linux
- * box has it - the flags nobody remembers, remembered once, here.
+ * process that owns it. lsof says it on macOS and Linux - the flags nobody
+ * remembers, remembered once, here - and netstat on Windows.
  */
+@Messages({
+    "# {0} - the program's name, lsof or netstat",
+    "PortScanner_missing=SONAR could not look at the ports: {0} could not be started. Is it installed and on your PATH?",
+    "# {0} - the program's name, lsof or netstat",
+    "PortScanner_failed=SONAR could not look at the ports: {0} gave no answer.",
+    "# {0} - the port",
+    "# {1} - the process number",
+    "PortScanner_nameless=The system does not say which program holds port {0} (process {1}), so SONAR does not end it."
+})
 public final class PortScanner {
 
-    /** One listening socket: the port and the process holding it. */
+    /** One listening socket: the port and the process holding it; the command is "" where the system does not name it. */
     public record PortInfo(int port, long pid, String command) {
+    }
+
+    /**
+     * What one look came to. No ports and no reason is a machine with
+     * nothing listening; a reason is a look that did not happen, which was
+     * told as the same thing until ledger 158.
+     *
+     * @param why why nothing was looked at, for a person to read, or null
+     */
+    public record Sweep(List<PortInfo> ports, String why) {
+
+        public boolean looked() {
+            return why == null;
+        }
     }
 
     private PortScanner() {
     }
 
-    /** All listening TCP ports, deduped by port, lowest pid wins. */
-    public static CompletableFuture<List<PortInfo>> scan() {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                // runBounded: waitFor FIRST while both streams drain on their
-                // own threads (stderr included — it was never consumed here
-                // before), forcible kill on timeout, UTF-8 explicit. A wedged
-                // lsof used to pin a commonPool thread per sweep until the
-                // whole pool starved app-wide.
-                ProcessSupport.BoundedResult r = ProcessSupport.runBounded(
-                        List.of("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"),
-                        null, java.time.Duration.ofSeconds(10));
-                return parse(r.stdout());
-            } catch (Exception ex) {
-                return List.of();
-            }
-        });
+    /** All listening TCP ports, deduped by port, lowest pid wins; or why they could not be looked at. */
+    public static CompletableFuture<Sweep> scan() {
+        boolean windows = org.openide.util.BaseUtilities.isWindows();
+        return CompletableFuture.supplyAsync(() -> sweep(windows ? List.of("netstat", "-ano")
+                : List.of("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"), windows));
     }
+
+    /** One look with this command, whose answer is netstat's or lsof's. Off the event thread; {@link #scan} is the one door. */
+    static Sweep sweep(List<String> command, boolean netstat) {
+        String tool = command.get(0);
+        ProcessSupport.BoundedResult r;
+        try {
+            // runBounded: waitFor FIRST while both streams drain on their
+            // own threads (stderr included — it was never consumed here
+            // before), forcible kill on timeout, UTF-8 explicit. A wedged
+            // lsof used to pin a commonPool thread per sweep until the
+            // whole pool starved app-wide.
+            r = ProcessSupport.runBounded(command, null, java.time.Duration.ofSeconds(10));
+        } catch (java.io.IOException notStarted) {
+            return new Sweep(List.of(), Bundle.PortScanner_missing(tool));
+        }
+        if (netstat ? !r.ok() : lsofFailed(r)) {
+            return new Sweep(List.of(), Bundle.PortScanner_failed(tool));
+        }
+        try {
+            return new Sweep(netstat ? parseNetstat(r.stdout(), PortScanner::nameOf) : parse(r.stdout()), null);
+        } catch (NumberFormatException notItsAnswer) {
+            return new Sweep(List.of(), Bundle.PortScanner_failed(tool));
+        }
+    }
+
+    /**
+     * lsof ends with 1 when it found nothing, and also when it could not
+     * look; then it says so, and a line that is only a warning is not that.
+     * Anything it did list counts, whatever its code.
+     */
+    private static boolean lsofFailed(ProcessSupport.BoundedResult r) {
+        return r.timedOut() || !r.stdout().isBlank() && !PROCESS.matcher(r.stdout()).find()
+                || r.stdout().isBlank() && (r.exitCode() > 1
+                || r.stderr().lines().anyMatch(l -> l.startsWith("lsof:") && !l.contains("WARNING")));
+    }
+
+    /** The line each program begins with. BusyBox's lsof knows no option and lists every open file instead. */
+    private static final Pattern PROCESS = Pattern.compile("(?m)^p\\d+\\s*$");
+
+    /** The program a process runs, without its folder, or "" where the system does not say. */
+    private static String nameOf(long pid) {
+        return ProcessHandle.of(pid).flatMap(p -> p.info().command())
+                .map(path -> path.substring(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1)).orElse("");
+    }
+
+    /**
+     * {@code netstat -ano}'s listening rows. The word for "listening" is in
+     * the system's language, so a row is known by its far end, which has
+     * port 0 while nobody is there. Pure; tested on canned output.
+     */
+    static List<PortInfo> parseNetstat(String out, java.util.function.LongFunction<String> nameOf) {
+        Map<Integer, PortInfo> byPort = new java.util.TreeMap<>();
+        Matcher m = LISTENS.matcher(out);
+        while (m.find()) {
+            int port = Integer.parseInt(m.group(1));
+            long pid = Long.parseLong(m.group(2));
+            if (!byPort.containsKey(port)) {
+                byPort.put(port, new PortInfo(port, pid, nameOf.apply(pid)));
+            }
+        }
+        return new ArrayList<>(byPort.values());
+    }
+
+    /** TCP, the address and its port, a far end with port 0, the state's word or words, the process. */
+    private static final Pattern LISTENS =
+            Pattern.compile("(?m)^\\s*TCP\\s+\\S+:(\\d{1,5})\\s+\\S+:0\\s.*?(\\d{1,18})\\s*$");
 
     /**
      * Parses lsof -F pcn machine output: p<pid>, c<command>, n<name>
@@ -77,6 +155,11 @@ public final class PortScanner {
         List<PortInfo> result = new ArrayList<>(byPort.values());
         result.sort(java.util.Comparator.comparingInt(PortInfo::port));
         return result;
+    }
+
+    /** Why a port whose program the system does not name is left alone. */
+    public static String nameless(String port, String pid) {
+        return Bundle.PortScanner_nameless(port, pid);
     }
 
     /** SIGTERM the owner of a port; the caller confirms first. */

@@ -7,6 +7,7 @@ import java.util.List;
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.dbstudio.engine.Passwords;
 import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
+import org.nmox.studio.dbstudio.io.UnsavedConnections;
 import org.nmox.studio.dbstudio.model.ConnectionSpec;
 import org.openide.util.NbBundle.Messages;
 
@@ -23,6 +24,8 @@ import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.RP;
     "DbStudioTopComponent_askedElsewhere=Nothing was changed — the question was about another project",
     "DbStudioTopComponent_savedInItsOwn={0} was saved in {1}, the project it was made for",
     "DbStudioTopComponent_connectionWaiting={0} is not saved in {1} yet — it is kept here and written as soon as the file can be; its password stays in the keychain",
+    // {0} the connections' names, {1} the project's file
+    "DbStudioTopComponent_earlierChange=Your earlier change to {0}, which could not be saved then, now replaces what {1} says",
     // {0} the entry's name in the system's keychain
     "DbStudioTopComponent_olderStays=The password saved by an earlier version stays in the keychain as {0}, since another project may use it"
 })
@@ -45,11 +48,16 @@ final class PendingConnections {
      * connection the user had just confirmed while its password stayed in
      * the keychain under an id no file named. It is held here instead,
      * written onto the version on disk, and leaves only when a write that
-     * carries it lands. EDT-confined.
+     * carries it lands. EDT-confined. {@link UnsavedConnections} keeps a
+     * copy that outlives the app.
      */
     final List<HeldConnection> heldConnections = new ArrayList<>();
     /** Held connections already said as waiting — said once, not once per reload. */
     private final java.util.Set<HeldConnection> heldSaid = new java.util.HashSet<>();
+    /** Those of an earlier start: the file may have moved on since, so replacing its connection is said. */
+    private final java.util.Set<HeldConnection> fromBefore = new java.util.HashSet<>();
+    /** The names whose connection in the file one of those has just replaced. */
+    private final List<String> replaced = new ArrayList<>();
 
     /** EDT: {@code spec} was just confirmed; it is held until a write carries it. */
     void holdUntilSaved(ConnectionSpec spec) {
@@ -103,6 +111,7 @@ final class PendingConnections {
         } catch (java.io.IOException stillHeld) {
             return false;
         }
+        landed(held.dir(), List.of(held));
         return true;
     }
 
@@ -110,7 +119,39 @@ final class PendingConnections {
         HeldConnection held = new HeldConnection(dir, spec);
         heldConnections.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
         heldConnections.add(held);
+        DbStudioTopComponent.SAVES.save(() -> UnsavedConnections.keep(dir, spec));
         return held;
+    }
+
+    /**
+     * EDT, before the workspace of {@code dir} is applied: what an earlier window could not write
+     * is held again, unless this one holds or has removed a connection of that id.
+     */
+    void takeUp(File dir, List<ConnectionSpec> kept) {
+        for (ConnectionSpec spec : kept) {
+            if (java.util.stream.Stream.concat(heldConnections.stream(), removalsPending.stream())
+                    .noneMatch(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()))) {
+                HeldConnection held = new HeldConnection(dir, spec);
+                heldConnections.add(held);
+                fromBefore.add(held);
+            }
+        }
+    }
+
+    /** EDT: the person removed {@code spec}; it is held no longer, here or for the next start. */
+    void letGo(File dir, ConnectionSpec spec) {
+        heldConnections.removeIf(h -> h.dir().equals(dir) && h.spec().id().equals(spec.id()));
+        DbStudioTopComponent.SAVES.save(() -> UnsavedConnections.removed(dir, spec.id()));
+    }
+
+    /** EDT: what the next write of {@code dir} carries. */
+    List<HeldConnection> heldFor(File dir) {
+        return heldConnections.stream().filter(h -> h.dir().equals(dir)).toList();
+    }
+
+    /** Save lane, in the task of the write that carried {@code held}. */
+    static void landed(File dir, List<HeldConnection> held) {
+        UnsavedConnections.landed(dir, held.stream().map(HeldConnection::spec).toList());
     }
 
     /** EDT. True, and said, when the window reads another project than the one a question was asked for. */
@@ -135,6 +176,9 @@ final class PendingConnections {
         for (HeldConnection held : heldConnections) {
             if (!readOnly && held.dir().equals(dir)) {
                 ConnectionSpec spec = held.spec();
+                if (fromBefore.remove(held) && window.specs.stream().anyMatch(s -> s.id().equals(spec.id()) && !s.equals(spec))) {
+                    replaced.add(spec.name());
+                }
                 window.specs.removeIf(s -> s.id().equals(spec.id()));
                 window.specs.add(spec);
             } else if (heldSaid.add(held)) {
@@ -146,6 +190,12 @@ final class PendingConnections {
 
     /** EDT: the held connections a read could not take, said — last, so the status line keeps it. */
     void sayHeldWaiting(List<String> waiting) {
+        if (!replaced.isEmpty()) {
+            String said = Bundle.DbStudioTopComponent_earlierChange(String.join(", ", replaced), DbWorkspaceIO.FILENAME);
+            replaced.clear();
+            window.status(said, Color.GRAY);
+            window.notice(said, null, false);
+        }
         if (waiting.isEmpty()) {
             return;
         }

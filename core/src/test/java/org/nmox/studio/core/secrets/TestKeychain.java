@@ -8,6 +8,8 @@ import org.netbeans.spi.keyring.KeyringProvider;
 public final class TestKeychain implements KeyringProvider {
 
     static final Map<String, String> HELD = new ConcurrentHashMap<>();
+    /** A keychain that takes a save and keeps what it had: it is locked, or the person said no. */
+    static volatile boolean refuses;
     /** The array the platform handed over last, which it wipes after the call. */
     static volatile char[] handed;
 
@@ -25,7 +27,9 @@ public final class TestKeychain implements KeyringProvider {
     @Override
     public void save(String key, char[] password, String description) {
         handed = password;
-        HELD.put(key, new String(password));
+        if (!refuses) {
+            HELD.put(key, new String(password));
+        }
     }
 
     @Override

@@ -577,7 +577,7 @@ public final class ApiClientTopComponent extends TopComponent {
             }
         }));
         top.add(nameField);
-        editor.add(top, BorderLayout.NORTH);
+        editor.add(requestBar.over(top), BorderLayout.NORTH);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab(Bundle.ApiClientTopComponent_params(), new JScrollPane(paramsTable));
@@ -868,6 +868,7 @@ public final class ApiClientTopComponent extends TopComponent {
             keepTable.setModel(new KeepTableModel(r.keeps, this::touch));
             KeepTableModel.install(keepTable);
         });
+        requestBar.sayWhatStays();
         hydrateAuth(r, () -> {
             if (current == r) {
                 withLoading(() -> authField.setText(r.authToken));
@@ -1484,6 +1485,7 @@ public final class ApiClientTopComponent extends TopComponent {
     void touch() {
         if (!loading) {
             saveDebounce.restart();
+            requestBar.sayWhatStays();
         }
     }
 

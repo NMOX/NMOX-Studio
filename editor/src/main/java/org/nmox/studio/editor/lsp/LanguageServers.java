@@ -325,12 +325,12 @@ public final class LanguageServers {
                 return nativeTypeScript(lookup, dir, v);
             }
             if (v.kind() == TsServerPrecheck.Kind.NOT_FOUND) {
-                // no TypeScript where the older server would look: the
-                // user's own TypeScript 7 serves, or the one the app carries
+                // none where the older server would look: the user's own 7 serves, or the app's
                 File reader = TsNative.reader(tscOnPath.get(), dir);
                 if (reader != null) {
                     boolean trusted = dir != null && ServerTrust.trusted.test(dir);
-                    return launchTypeScript7(lookup, reader, Asking.all(true, TsNative.offline(reader, trusted)));
+                    return DeclaredTypeScript.explained(dir, reader,
+                            launchTypeScript7(lookup, reader, Asking.all(true, TsNative.offline(reader, trusted))));
                 }
                 if (!haveServer) {
                     // nothing on this machine serves TypeScript or JavaScript:

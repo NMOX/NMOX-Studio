@@ -114,8 +114,8 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | H1 | The front page says what the code does | M | | done, 3.24.9 |
 | P1 | Flaky tests as a class: open files, and ten builds of one commit | M | | done, 3.24.10 |
 | H2 | A language server that only reads, and the address a file names | M | | done, 3.24.11 |
-| N1 | The first hour: Run, names, ports, hints | M | | todo |
-| L1 | Nothing typed is lost quietly | M | | todo |
+| N1 | The first hour: Run, names, ports, hints | M | | done, 3.24.12 |
+| L1 | Nothing typed is lost quietly | M | | done, 3.24.12 |
 | G2 | One type and one ledger for "asked in" | M | G1 | todo |
 | G3 | Git: the chip and the GIT device | S | G2 | todo |
 | G4 | The Task Board | L | G2 | todo |
@@ -536,7 +536,7 @@ as a ledger line that says what was seen.
 |---|---|---|
 | 167 | The keychain can refuse a secret and nobody is told. `saveAndCheck` has two callers, both migrations | First measure on a Linux runner with no keyring service what the platform does. Then every save a person typed is checked, and a refusal is said where the secret was typed |
 | 170 | A deployment receipt that cannot be saved is only in a balloon. A held database connection dies with the app | The receipt is held and offered again. Held connections are kept in the personal state |
-| 164 | Saving a project file that is a link replaces the link with a file | `AtomicFiles` writes to what the link points at |
+| 164 | Saving a project file that is a link replaces the link with a file | `AtomicFiles` writes to what the link points at. **Corrected in 3.24.12:** only where that is an existing file of the same name. A repository can carry a link, and one that leads to another kind of file would have let a clone choose which of your files is overwritten |
 | 36 | Four kits write `index.html` raw under an open editor | Through the file's `DataObject`, as the house law says |
 
 **Traps.** `Keyring.read` answers null for "refused" and for "nothing

@@ -75,10 +75,13 @@ final class StudioFixture implements AutoCloseable {
     final Person person = new Person();
     final Chain chain = new Chain();
     private final String home = System.getProperty("user.home");
+    /** What the window keeps for this person: this test's, not the machine's. */
+    private final java.nio.file.Path personal = java.nio.file.Files.createTempDirectory("nmox-web3-personal");
     final Aim aim = new Aim();
     private final List<Object> services = new ArrayList<>(List.of(person, aim));
 
     StudioFixture(File dir) throws Exception {
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(personal);
         System.setProperty("user.home", dir.getAbsolutePath());
         Web3StudioTopComponent[] made = new Web3StudioTopComponent[1];
         SwingUtilities.invokeAndWait(() -> made[0] = new Web3StudioTopComponent());
@@ -94,6 +97,10 @@ final class StudioFixture implements AutoCloseable {
         settle();
         ((SaveLane) staticField("SAVES")).flush(5, TimeUnit.SECONDS);
         System.setProperty("user.home", home);
+        org.nmox.studio.core.util.PersonalState.setBaseForTest(null);
+        try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(personal)) {
+            all.map(java.nio.file.Path::toFile).sorted(java.util.Comparator.reverseOrder()).forEach(File::delete);
+        }
     }
 
     /** Something the default lookup answers with while the test drives the event thread. */

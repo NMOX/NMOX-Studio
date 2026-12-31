@@ -13,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.web3.engine.InteractSession;
+import org.nmox.studio.web3.io.UnsavedDeployments;
 import org.nmox.studio.web3.io.Web3WorkspaceIO;
 import org.nmox.studio.web3.model.ContractArtifact;
 import org.nmox.studio.web3.model.DeploymentRecord;
@@ -168,7 +169,7 @@ class ReaimedWindowTest {
             StatusDisplayer.getDefault().removeChangeListener(heard);
         }
         assertThat(Files.readString(file)).isEqualTo(corrupt);
-        assertThat(said).anyMatch(s -> s.contains("can't save") && s.contains(StudioFixture.OTHER));
+        assertThat(said).anyMatch(s -> s.contains("the address book keeps it") && s.contains(StudioFixture.OTHER));
     }
 
     private static List<String> book(File project) {
@@ -187,6 +188,7 @@ class ReaimedWindowTest {
 
         assertThat(book(ours)).containsExactly(StudioFixture.OTHER, StudioFixture.CONTRACT);
         assertThat(book(theirs)).isEmpty();
+        assertThat(UnsavedDeployments.read(ours)).as("written, so kept no longer").isEmpty();
         assertThat(studio.window.deployments).isEmpty();
         assertThat(studio.window.session).as("nothing of the first project's is open in the second").isNull();
         assertThat(studio.status()).as("it is said wherever the person is").contains("Ours");

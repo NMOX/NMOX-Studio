@@ -63,6 +63,152 @@ final class KitFiles {
         return new Write(path + ".suggested",
                 "existing " + path + " kept — suggestion written alongside", true);
     }
+
+    /** A change to a page: its text before and after, and whether it is only in the open editor so far. */
+    record Rewrite(String before, String after, boolean unsaved) {
+
+        boolean changed() {
+            return !after.equals(before);
+        }
+
+        /** What a report says after its own words when the person has to save. */
+        String note() {
+            return unsaved ? " (in the open editor, not saved yet: it held changes of yours)" : "";
+        }
+    }
+
+    /**
+     * Changes a page that may be open in an editor (3.24.12, ledger 36).
+     * An open page is changed where the person sees it, as one step to undo,
+     * so what they typed and did not save stays. It is saved too, unless it
+     * held such typing: then the save is theirs. A page that is not open is
+     * changed on the disk. Off the event thread.
+     *
+     * @param change the page's new text from its present one, with {@code \n} at the line ends either way
+     */
+    static Rewrite rewrite(File page, java.util.function.UnaryOperator<String> change) throws IOException {
+        org.openide.cookies.EditorCookie editor = editorOf(page);
+        javax.swing.text.StyledDocument open = editor == null ? null : editor.getDocument();
+        if (open == null) {
+            String text = Files.readString(page.toPath(), StandardCharsets.UTF_8);
+            boolean windows = text.contains("\r\n") && !text.replace("\r\n", "").contains("\n");
+            String before = windows ? text.replace("\r\n", "\n") : text;
+            Rewrite done = new Rewrite(before, change.apply(before), false);
+            if (done.changed()) {
+                Files.writeString(page.toPath(), windows ? done.after().replace("\n", "\r\n") : done.after(), StandardCharsets.UTF_8);
+            }
+            return done;
+        }
+        boolean behind = !editor.isModified() && !readAgain(page, editor, open);
+        Rewrite[] done = new Rewrite[1];
+        Runnable edit = () -> {
+            try {
+                boolean theirs = behind || editor.isModified(); // asked here: a key may have come first
+                String before = open.getText(0, open.getLength());
+                String after = change.apply(before);
+                replaceWhatDiffers(open, before, after);
+                done[0] = new Rewrite(before, after, theirs && !after.equals(before));
+            } catch (javax.swing.text.BadLocationException outsideTheText) {
+                throw new IllegalStateException(outsideTheText);
+            }
+        };
+        onEventThread(() -> {
+            try {
+                org.openide.text.NbDocument.runAtomicAsUser(open, edit);
+            } catch (javax.swing.text.BadLocationException protectedText) {
+                throw new IllegalStateException(protectedText);
+            }
+        });
+        if (done[0].changed() && !done[0].unsaved()) {
+            editor.saveDocument();
+            // the platform may answer a save with a question instead
+            return new Rewrite(done[0].before(), done[0].after(), editor.isModified());
+        }
+        return done[0];
+    }
+
+    /**
+     * Waits until an open page without changes shows what the file says: a
+     * pull may have written it a moment ago. The platform reads it again by
+     * itself, once it has been told.
+     *
+     * @return false when it did not get there: the page is then not saved, because that would undo the pull
+     */
+    private static boolean readAgain(File page, org.openide.cookies.EditorCookie editor, javax.swing.text.StyledDocument open) throws IOException {
+        org.openide.filesystems.FileObject file = org.openide.filesystems.FileUtil.toFileObject(
+                org.openide.filesystems.FileUtil.normalizeFile(page));
+        file.refresh();
+        for (int i = 0; i < 100; i++) { // two seconds
+            String[] shown = new String[1];
+            onEventThread(() -> {
+                try {
+                    shown[0] = open.getText(0, open.getLength());
+                } catch (javax.swing.text.BadLocationException outsideTheText) {
+                    throw new IllegalStateException(outsideTheText);
+                }
+            });
+            if (shown[0].equals(file.asText().replace("\r\n", "\n").replace('\r', '\n'))) {
+                return true;
+            }
+            if (editor.isModified() || javax.swing.SwingUtilities.isEventDispatchThread()) {
+                return false; // the person types, or it is read again on this thread
+            }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new java.io.InterruptedIOException("interrupted before the open page was changed");
+            }
+        }
+        return false;
+    }
+
+    /** Only the part that is another one, so the caret and the marks beside it stay where they are. */
+    private static void replaceWhatDiffers(javax.swing.text.Document document, String before, String after)
+            throws javax.swing.text.BadLocationException {
+        int most = Math.min(before.length(), after.length());
+        int start = 0;
+        while (start < most && before.charAt(start) == after.charAt(start)) {
+            start++;
+        }
+        int end = 0;
+        while (end < most - start && before.charAt(before.length() - 1 - end) == after.charAt(after.length() - 1 - end)) {
+            end++;
+        }
+        if (before.length() - end > start) {
+            document.remove(start, before.length() - end - start);
+        }
+        if (after.length() - end > start) {
+            document.insertString(start, after.substring(start, after.length() - end), null);
+        }
+    }
+
+    private static org.openide.cookies.EditorCookie editorOf(File page) {
+        org.openide.filesystems.FileObject file = org.openide.filesystems.FileUtil.toFileObject(
+                org.openide.filesystems.FileUtil.normalizeFile(page));
+        try {
+            return file == null ? null
+                    : org.openide.loaders.DataObject.find(file).getLookup().lookup(org.openide.cookies.EditorCookie.class);
+        } catch (org.openide.loaders.DataObjectNotFoundException noEditorHasIt) {
+            return null;
+        }
+    }
+
+    private static void onEventThread(Runnable work) throws IOException {
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+            work.run();
+            return;
+        }
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(work);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new java.io.InterruptedIOException("interrupted before the open page was changed");
+        } catch (java.lang.reflect.InvocationTargetException ex) {
+            throw new IOException("the open page could not be changed: " + ex.getCause(), ex.getCause());
+        }
+    }
+
     /**
      * The entry page a web kit wires, wherever this project keeps it:
      * root, public/ (Vite-era), or src/ (Angular). Returns null when

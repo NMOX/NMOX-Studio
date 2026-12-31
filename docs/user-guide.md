@@ -315,10 +315,14 @@ empty shelf offers the 93-space catalog instead of a dead end.
 **Run, Build, Test — and Stop:** the toolbar's ▶ (F6) runs the aimed
 project the way its toolchain runs: the `dev`, `start` or `serve`
 script from package.json (the first it has), `cargo run`, `go run`,
-`dotnet run`, and for a plain folder of HTML a small static server on the
-first free port from 8080. A Node project with none of those three
+`dotnet run`, a Python project's `main.py`, `app.py` or `src/main.py` (the
+first it has), PHP's own server for a PHP project's `public` folder, or for
+the project itself when `index.php` is there, and for a plain folder of
+HTML a small static server. Both servers take the first free port from
+8000. A Node project with none of those three
 scripts says so when you press ▶ and shows its scripts in the NPM
-Explorer, where a double-click runs one. Build,
+Explorer, where a double-click runs one; a Python or PHP project with
+nothing to run says what ▶ looks for. Build,
 Test and Clean sit beside it and in the Run menu. A dev server that
 announces its address lights the ⇄ chip on the status line and opens
 the page in the in-app Browser. Everything runs behind the Workspace
@@ -549,8 +553,8 @@ for every KVASIR face (EXPLAIN, Ask, Edit, Complete, Draft Commit Message,
 the studio explainers) and also sits in Options ▸ Rack & Cloud. FAST and
 DEEP map onto each vendor's own pair: Haiku / Sonnet, GPT-6.1 Terra / GPT-6.1 Sol,
 Gemini Flash / Pro. The key is stored in your OS keychain (macOS Keychain,
-GNOME Keyring, Windows Credential Vault), one entry per provider, never on
-disk and never in any project file. Alternatively, KVASIR reads the
+GNOME Keyring; on Windows, encrypted in the app's own settings), one entry
+per provider, and never in any project file. Alternatively, KVASIR reads the
 provider's environment variable — **`ANTHROPIC_API_KEY`** (or
 **`CLAUDE_API_KEY`**), **`OPENAI_API_KEY`** (or **`CHATGPT_API_KEY`**),
 **`GEMINI_API_KEY`** (or **`GOOGLE_API_KEY`**) — a stored key winning over
@@ -1758,7 +1762,8 @@ how a picture goes to S3-style storage with a signed URL, and what Postman
 calls *binary*. The file goes as it is: a `{{variable}}` written inside it
 is not filled in. Its name decides the `Content-Type`, unless the Headers
 tab has one. Like the other bodies, it goes with POST, PUT and PATCH; with
-any other method, Send refuses and says why.
+any other method, Send refuses and says why. A text or a form is left out
+with any other method, and a line above the tabs says so before you send.
 
 A path in a request is text somebody else may have written, so **no file
 leaves this machine without a yes from you**. The first time a request
@@ -2950,7 +2955,14 @@ keeps a chord in that profile too.
   STOPPED — neither a green nor a failure, and never the thing KVASIR
   is asked to explain.
 - **SONAR** shows who owns your ports, cross-referenced with Docker, with
-  a one-click kill for the squatter on 3000.
+  a one-click kill for the squatter on 3000. It asks `lsof` on macOS and
+  Linux and `netstat` on Windows; where that program is missing or fails
+  it says COULD NOT LOOK, and VIEW says why. A program Windows does not
+  name is shown as `?`, and SONAR leaves it alone.
+- **A secret that was not saved.** The keychain can be locked, you can
+  answer its question with Deny, or a Linux can have none. When a key,
+  token or password you typed was not kept, a notification says so. The
+  app uses it until you quit and asks for it again after that.
 - **Never-clobber files.** Every studio workspace file
   (`.nmoxrack.json`, `.nmoxapi.json`, `.nmoxdb.json`, `.nmoxweb3.json`,
   `.nmoxinfra.json`, `.nmoxtasks.json`, `.nmoxblocks.json`) reloads when
@@ -2968,6 +2980,11 @@ keeps a chord in that profile too.
   you had open are kept outside the project, so they are not what two
   people conflict over. A clock on the Task Board belongs to the person who
   started it.
+- **What a project's file could not take is kept.** A connection you added
+  or a contract you deployed while `.nmoxdb.json` or `.nmoxweb3.json` could
+  not be written stays in the app's own folder. It is shown again when you
+  open the project and written as soon as the file can be. If it replaces
+  what the file says by then, DB Studio says so. A password is never in it.
 - **What went wrong says so.** A server that sends its headers and then
   stops sending is refused with how many bytes arrived. A body still
   arriving slowly is read to the end, not called stopped. A language
@@ -3139,7 +3156,7 @@ six are done, or when you press **Hide this list**.
   where nothing else does, and makes way for your own server or your
   project's compiler as soon as one may start.
   **Tools ▸ Language Servers…** says so under its TypeScript row when
-  your copy has it.
+  your copy has it, or names your own TypeScript 7 where that one serves.
   - In a project with TypeScript 7 installed, or none, it reports every
     error. Version 7 refuses some settings that 5 and 6 accept, so in a
     project with TypeScript 6 installed it reports errors until it meets
@@ -3148,8 +3165,10 @@ six are done, or when you press **Hide this list**.
     notice offers the server that knows your version.
   - What counts is the TypeScript INSTALLED for the project, in its own
     folder or one above it. Before `npm install` there is none, so every
-    error is shown; when the install brings an older version, the server
-    starts again within a few seconds and goes by that one.
+    error is shown, and a notice says so when `package.json` asks for
+    another version than the one that checks. When the install brings an
+    older version, the server starts again within a few seconds and goes
+    by that one.
   - It downloads nothing. TypeScript's own habit of fetching type
     packages for JavaScript projects is switched off in it, so a library
     without types of its own has none here until you install them.

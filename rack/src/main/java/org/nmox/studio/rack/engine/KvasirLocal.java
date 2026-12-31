@@ -439,6 +439,10 @@ public final class KvasirLocal {
      * that is the address the key was saved beside.
      */
     public static String keyHost() {
+        String here = thisSession;
+        if (here != null) {
+            return here;
+        }
         String kept = node().get(KEY_HOST_PREF, "");
         if (kept.isEmpty() || kept.contains("://")) {
             return kept;
@@ -459,12 +463,29 @@ public final class KvasirLocal {
 
     /** Records which server ({@link KvasirEndpoint#scope()}) the key being saved belongs to. */
     public static void bindKeyTo(String scope) {
+        thisSession = null;
         if (scope == null || scope.isEmpty()) {
             node().remove(KEY_HOST_PREF);
         } else {
             node().put(KEY_HOST_PREF, scope);
         }
     }
+
+    /**
+     * The same for a key the keychain did not take, which is held in memory:
+     * nothing is written down, so after a restart no key is bound at all.
+     */
+    public static void bindForThisSession(String scope) {
+        bindKeyTo("");
+        thisSession = scope;
+    }
+
+    /** True while the bound key is the one in memory, and what the keychain holds is another server's. */
+    public static boolean boundForThisSession() {
+        return thisSession != null;
+    }
+
+    private static volatile String thisSession;
 
     // ---- the sentences of a failed send -----------------------------------
 

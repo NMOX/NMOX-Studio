@@ -43,7 +43,7 @@ class WorkspaceSaveWiringTest {
         assertThat(call).isPositive();
         assertThat(src.indexOf("Web3WorkspaceIO.addDeployment(", call + 1)).as("one place").isNegative();
         String method = src.substring(src.lastIndexOf("void recordDeployment(", call), call);
-        assertThat(method.replaceAll("\\s+", " ")).endsWith("SAVES.save(() -> { String why; try { if (");
+        assertThat(method.replaceAll("\\s+", " ")).endsWith("SAVES.save(() -> { UnsavedDeployments.keep(of, record); try { if (");
 
         String io = java.nio.file.Files.readString(java.nio.file.Path.of(
                 "src/main/java/org/nmox/studio/web3/io/Web3WorkspaceIO.java"));

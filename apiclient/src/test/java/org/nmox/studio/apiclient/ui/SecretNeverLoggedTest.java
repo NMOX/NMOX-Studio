@@ -159,7 +159,8 @@ class SecretNeverLoggedTest {
         nothingPlantedIn("what Explain hands over", fx.explained.toString());
 
         Logger.getLogger("org.nmox.probe").finest("the handler hears the finest level");
-        assertThat(records).as("the handler was listening").anyMatch(line -> line.contains("the handler hears"));
-        nothingPlantedIn("a log record", String.join("\n", records));
+        List<String> heard = List.of(records.toArray(new String[0])); // the window's own lanes still log
+        assertThat(heard).as("the handler was listening").anyMatch(line -> line.contains("the handler hears"));
+        nothingPlantedIn("a log record", String.join("\n", heard));
     }
 }

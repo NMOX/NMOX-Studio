@@ -135,6 +135,7 @@ public final class Agent {
             case "window" -> onEdt(() -> window(ask.get(1)));
             case "open" -> open(ask.get(1));
             case "status" -> onEdt(Agent::status);
+            case "told" -> onEdt(Agent::told);
             case "java" -> List.of(System.getProperty("java.home"));
             case "doubleclick" -> onEdt(() -> doubleClick(ask.get(1), ask.get(2)));
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
@@ -622,6 +623,28 @@ public final class Agent {
                 out.add(Wire.line(List.of(String.valueOf(line + 1), String.valueOf(described.getMethod("getAnnotationType").invoke(mark)),
                         String.valueOf(described.getMethod("getShortDescription").invoke(mark)))));
             }
+        }
+        return out;
+    }
+
+    /** The notifications the app holds, as {title, words}: a balloon is gone after a while, and its window is not always open. */
+    private static List<String> told() throws Exception {
+        Class<?> centre = platform("org.netbeans.modules.notifications.center.NotificationCenterManager");
+        java.lang.reflect.Method all = centre.getDeclaredMethod("getFilteredNotifications");
+        all.setAccessible(true);
+        List<String> out = new ArrayList<>();
+        for (Object one : (List<?>) all.invoke(centre.getMethod("getInstance").invoke(null))) {
+            List<String> words = new ArrayList<>();
+            components((Container) one.getClass().getMethod("getBalloonComp").invoke(one), c -> {
+                if (c instanceof javax.swing.JLabel l && l.getText() != null) {
+                    words.add(l.getText());
+                } else if (c instanceof AbstractButton b) {
+                    words.add(b.getText());
+                } else if (c instanceof JTextComponent t) {
+                    words.add(t.getText());
+                }
+            });
+            out.add(Wire.line(List.of((String) one.getClass().getMethod("getTitle").invoke(one), String.join(" ", words))));
         }
         return out;
     }

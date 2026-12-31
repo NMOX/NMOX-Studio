@@ -225,19 +225,17 @@ public final class A11yKit {
                     + " into your entry page by hand (A11Y-NOTES.md shows what goes where)");
         }
         String rel = KitFiles.entryPageRel(projectDir, index);
-        String before = Files.readString(index.toPath(), StandardCharsets.UTF_8);
-        String after = wire(before);
-        String zoomNote = zoomDisabled(before)
+        KitFiles.Rewrite page = KitFiles.rewrite(index, A11yKit::wire);
+        String zoomNote = zoomDisabled(page.before())
                 ? " WARNING: the viewport meta disables pinch zoom"
                 + " (user-scalable=no / maximum-scale=1) — low-vision users"
                 + " need zoom; the kit never rewrites your markup, so remove"
                 + " that yourself" : "";
-        if (after.equals(before)) {
+        if (!page.changed()) {
             return new Outcome(rel, false, ("already wired — the kit is"
                     + " idempotent." + zoomNote).strip());
         }
-        Files.writeString(index.toPath(), after, StandardCharsets.UTF_8);
-        return new Outcome(rel, true, ("lang + skip link + a11y.css wired;"
+        return new Outcome(rel, true, ("lang + skip link + a11y.css wired" + page.note() + ";"
                 + " give your main content id=\"main\" so the skip link lands."
                 + zoomNote).strip());
     }

@@ -1,10 +1,16 @@
 package org.nmox.studio.apiclient.ui;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JToolBar;
+import org.nmox.studio.apiclient.api.ApiClient;
 import org.nmox.studio.apiclient.ui.ApiClientTopComponent.SimpleDoc;
+import org.nmox.studio.core.util.TextDirection;
 import org.openide.util.NbBundle.Messages;
 
 /**
@@ -22,7 +28,10 @@ import org.openide.util.NbBundle.Messages;
     "ApiClientTopComponent_copyFetch=Copy fetch",
     "ApiClientTopComponent_copyFetchTooltip=Copy this request as the fetch() call your code would make",
     "ApiClientTopComponent_copyTypes=Copy TS types",
-    "ApiClientTopComponent_copyTypesTooltip=Copy TypeScript interfaces for the JSON response on screen"
+    "ApiClientTopComponent_copyTypesTooltip=Copy TypeScript interfaces for the JSON response on screen",
+    "# {0} - the method, such as GET",
+    "RequestBar_bodyStays=A request with {0} goes out without a body, so what is on the Body tab is not sent. Choose POST, PUT or PATCH to send it.",
+    "RequestBar_bodyStaysA11y=This request goes out without its body"
 })
 final class RequestBar {
 
@@ -30,6 +39,33 @@ final class RequestBar {
 
     RequestBar(ApiClientTopComponent window) {
         this.window = window;
+    }
+
+    /** Over the tabs, so that it is read before the send whichever tab is in front. */
+    private final JTextArea stays = TextDirection.followsReader(new JTextArea());
+
+    /** The row above the request's tabs, with the sentence about a body that stays here under it. */
+    JPanel over(JPanel row) {
+        FormPanel.asHint(stays);
+        stays.setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 8));
+        stays.getAccessibleContext().setAccessibleName(Bundle.RequestBar_bodyStaysA11y());
+        stays.setVisible(false);
+        JPanel both = new JPanel(new BorderLayout());
+        both.add(row, BorderLayout.NORTH);
+        both.add(stays, BorderLayout.CENTER);
+        return both;
+    }
+
+    /** EDT, after every edit and for every request shown: a method without a body used to drop it unsaid (ledger 152). */
+    void sayWhatStays() {
+        boolean left = window.current != null && ApiClient.leavesBodyOut(window.current);
+        if (left) {
+            stays.setText(Bundle.RequestBar_bodyStays(window.current.method));
+        }
+        if (stays.isVisible() != left) {
+            stays.setVisible(left);
+            stays.revalidate();
+        }
     }
 
     // ---- toolbar: environment + send ----

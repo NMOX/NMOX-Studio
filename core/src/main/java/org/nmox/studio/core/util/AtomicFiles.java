@@ -128,6 +128,27 @@ public final class AtomicFiles {
     }
 
     /**
+     * The file a link of the same name leads to: a project file shared by
+     * two folders stays shared (3.24.12). Only the product's own project
+     * files, by their name: a component a clone links to another project's
+     * is not one. A link to anything else is
+     * replaced by the file, as every link was before. A stranger's clone can
+     * hold a {@code .nmoxapi.json} that leads to the person's
+     * {@code .zshrc}, and a save must not write there.
+     */
+    private static Path behindItsLink(Path target) {
+        if (!target.getFileName().toString().startsWith(".nmox") || !Files.isSymbolicLink(target)) {
+            return target;
+        }
+        try {
+            Path real = target.toRealPath();
+            return Files.isRegularFile(real) && real.getFileName().equals(target.getFileName()) ? real : target;
+        } catch (IOException leadsNowhere) {
+            return target;
+        }
+    }
+
+    /**
      * Writes UTF-8 text so that readers never observe a partial file.
      *
      * <p>Permissions: {@code createTempFile} makes the temp owner-only
@@ -138,7 +159,8 @@ public final class AtomicFiles {
      * and consistent with the keyring-only secrets posture. Non-POSIX
      * filesystems (Windows) skip both steps.
      */
-    public static void writeString(Path target, String content) throws IOException {
+    public static void writeString(Path named, String content) throws IOException {
+        Path target = behindItsLink(named);
         Path dir = target.toAbsolutePath().getParent();
         java.util.Set<java.nio.file.attribute.PosixFilePermission> keep = null;
         try {

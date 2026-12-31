@@ -47,6 +47,7 @@ final class Journeys {
         ALL.put("kept-in", Journeys::keptIn);
         ALL.put("slow-server", Journeys::slowServer);
         ALL.put("not-ours", Journeys::notOurs);
+        ALL.put("no-keychain", Journeys::noKeychain);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -637,6 +638,50 @@ final class Journeys {
     }
 
     /**
+     * A key is typed where the system has no keychain, which is how every
+     * journey's app is started. The platform keeps such a value in memory
+     * and says nothing, so the person found out at the next start. The app
+     * says so, uses the key until it ends, and writes it nowhere.
+     */
+    private static void noKeychain(Runner.Stage stage) throws Exception {
+        String key = "journey-key-" + java.util.UUID.randomUUID();
+        String kvasir = "tab:RackTopComponent/KVASIR";
+        String asks = "dialog:KVASIR \u2014 provider and API key";
+        Path project = Fixtures.hostile(stage.work(), DEVICES);
+        Fixtures.standIns(stage.work());
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, stage.journal(), project);
+            Journal.check(!said(app, kvasir).contains("KEY SET"), "it has a key before one was typed");
+            Journal.check(app.ask("told").stream().noneMatch(t -> t.contains("Keychain unavailable")), "it was said before anything was typed");
+            app.ask("act", kvasir, "push button", "KEY\u2026");
+            stage.journal().await("it asks for the key", 20, () -> titles(app).contains(asks.substring("dialog:".length())));
+            app.ask("fill", asks, "API key", key);
+            app.ask("act", asks, "push button", "OK");
+            stage.journal().await("the person is told that it was not saved", 30, () -> app.ask("told").stream()
+                    .anyMatch(t -> t.contains("Keychain unavailable") && t.contains("will not be saved")));
+            stage.journal().await("the key is used all the same", 30, () -> said(app, kvasir).contains("KEY SET"));
+            app.picture("told");
+            Journal.check(app.exits(), "the app did not end when it was asked to");
+            // closing the stage's app takes the folder with it, so this is asked here
+            try (Stream<Path> kept = Files.walk(stage.work())) {
+                List<Path> files = kept.filter(p -> Files.isRegularFile(p, java.nio.file.LinkOption.NOFOLLOW_LINKS)).toList();
+                List<Path> holds = files.stream().filter(p -> holds(p, key)).toList();
+                Journal.check(holds.isEmpty(), "the key is on the disk: " + holds);
+                Journal.check(files.stream().anyMatch(p -> p.endsWith("messages.log")), "the app's own files were not among those read");
+                stage.journal().note("the key is in none of the " + files.size() + " files");
+            }
+        }
+    }
+
+    private static boolean holds(Path file, String text) {
+        try {
+            return Files.readString(file, java.nio.charset.StandardCharsets.ISO_8859_1).contains(text);
+        } catch (IOException gone) {
+            return false; // a lock or a log that went as the app ended
+        }
+    }
+
+    /**
      * Open a stranger's clone, read it, change and save files, and press
      * nothing that starts a tool: no question is asked and nothing runs. Its
      * rack is saved with a clock running and a watcher armed, both cabled to
@@ -1031,6 +1076,7 @@ final class Journeys {
 
     static final List<Errand> OWN_ERRANDS = List.of(
             new Errand("lsof", "-nP -iTCP -sTCP:LISTEN", false, "which ports serve, for the status line"),
+            new Errand("netstat", "-ano", false, "the same on Windows"),
             new Errand("ldconfig", "-p", false, "the platform's native access library asks Linux where its libraries are"),
             new Errand("docker", "ps ", false, "the Docker chip"),
             new Errand("docker", "version ", false, "the Docker chip"),

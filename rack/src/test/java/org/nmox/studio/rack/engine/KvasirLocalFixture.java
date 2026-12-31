@@ -24,6 +24,7 @@ public final class KvasirLocalFixture {
 
     /** Stores the key's binding as a build from before the scheme was part of it left it: a bare host:port. */
     public static void storeRawKeyBinding(String value) {
+        KvasirLocal.bindKeyTo(""); // a file has no key bound for the session only
         KvasirLocal.storeRawForTest(KvasirLocal.KEY_HOST_PREF, value);
     }
 

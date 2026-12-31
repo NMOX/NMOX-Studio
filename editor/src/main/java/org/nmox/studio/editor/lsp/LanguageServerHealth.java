@@ -140,6 +140,33 @@ public final class LanguageServerHealth {
     }
 
     /**
+     * A TypeScript 7 checks a project that asks for another version and has
+     * not installed it: said once for each project (ledger 151).
+     *
+     * @param asked the version as package.json writes it
+     * @param serving the version that checks meanwhile
+     * @param install the project's own package manager's install, which the click copies
+     */
+    static void reportNotInstalledYet(java.io.File project, String asked, String serving, String install) {
+        if (!REPORTED.add("typescript:not-installed:" + project.getAbsolutePath())) {
+            return;
+        }
+        java.util.logging.Logger.getLogger(LanguageServerHealth.class.getName()).info(
+                "A project asks for TypeScript " + asked + ", which is not installed yet; its errors come from TypeScript "
+                + serving + " \u2014 " + install);
+        if (forgeRun()) {
+            return; // a docs picture shows the product, not this machine's toolchain
+        }
+        notice.show(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_tsNotYetTitle", serving),
+                NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_tsNotYet", asked, serving,
+                        NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_tsRun", install)),
+                () -> {
+                    Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(install), null);
+                    StatusDisplayer.getDefault().setStatusText(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_copied", install));
+                });
+    }
+
+    /**
      * True under the docs forge ({@code -Dnmox.shots.dir}, the UpdateCheck
      * precedent): a balloon about THIS machine's missing or wrong toolchain
      * would be painted into every documentation picture. The log still speaks.

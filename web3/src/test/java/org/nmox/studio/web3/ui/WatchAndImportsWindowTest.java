@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.web3.io.UnsavedDeployments;
 import org.nmox.studio.web3.io.Web3WorkspaceIO;
 import org.nmox.studio.web3.model.ContractArtifact;
 import org.nmox.studio.web3.model.DeploymentRecord;
@@ -312,6 +313,24 @@ class WatchAndImportsWindowTest {
         assertThat(studio.status()).as("nothing was forgotten, so nothing says so").isEmpty();
         StudioFixture.flushSaves();
         assertThat(Web3WorkspaceIO.load(dir).deployments()).containsExactly(arrived);
+    }
+
+    @Test
+    @DisplayName("Forget also lets go of a deployment that the file could not take")
+    void forgetOneThatIsOnlyKept() throws Exception {
+        DeploymentRecord vault = record("Vault", CONTRACT, studio.window.selectedNetwork().name());
+        java.nio.file.Files.writeString(new File(dir, Web3WorkspaceIO.FILENAME).toPath(), TeamWeb3WindowTest.conflicted());
+        studio.bind(dir);
+        studio.edt(() -> studio.window.recordDeployment(vault));
+        StudioFixture.flushSaves();
+        assertThat(UnsavedDeployments.read(dir)).containsExactly(vault);
+
+        studio.person.then(NotifyDescriptor.YES_OPTION);
+        forget(0);
+        StudioFixture.flushSaves();
+        assertThat(UnsavedDeployments.read(dir)).isEmpty();
+        studio.bind(dir);
+        assertThat(studio.window.deployments).isEmpty();
     }
 
     // ---- sizes -------------------------------------------------------------------------------------

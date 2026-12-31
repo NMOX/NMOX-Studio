@@ -109,17 +109,20 @@ final class CloudTokens {
 
     /**
      * The stored token for a provider's pref key, or {@code ""} when
-     * none: keychain first, then the in-memory degraded store, then the
+     * none: what the keychain refused, then the keychain, then the
      * legacy plaintext preference (migrating it into the keychain when
      * the keychain works).
      */
     static String read(String prefKey, String description) {
         String key = KEY_PREFIX + prefKey;
-        char[] kept = STORE.readKeychain(key);
-        dropOlderCopy(prefKey, kept);
+        char[] kept = STORE.readMemory(key); // first: the keychain has refused it, and may have the one before
+        if (kept == null) {
+            kept = STORE.readKeychain(key);
+            dropOlderCopy(prefKey, kept);
+        }
         // an empty entry is no token: look further
-        if (kept == null || kept.length == 0) {
-            kept = STORE.readMemory(key);
+        if (kept != null && kept.length == 0) {
+            kept = null;
         }
         if (kept != null) {
             String value = new String(kept);
