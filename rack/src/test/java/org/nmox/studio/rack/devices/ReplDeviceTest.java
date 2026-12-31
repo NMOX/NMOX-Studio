@@ -102,6 +102,82 @@ class ReplDeviceTest {
         }
     }
 
+    @Test
+    @DisplayName("Enter on an empty line reaches a live interpreter: it is how Python is told that a def is finished")
+    void anEmptyLineIsSent() throws Exception {
+        org.nmox.studio.rack.model.Rack rack = new org.nmox.studio.rack.model.Rack();
+        rack.setProjectDir(org.nmox.studio.rack.TrustedTempFolders.root());
+        ReplDevice repl = new ReplDevice();
+        rack.addDevice(repl);
+        try {
+            enter(repl, "");
+            assertThat(repl.screenText()).as("with nothing running there is nobody to tell").isEmpty();
+
+            repl.applyState(Map.of("command", String.join(" ", org.nmox.studio.rack.JavaChild
+                    .command(org.nmox.studio.rack.JavaChild.Counts.class).stream()
+                    .map(part -> '"' + part.replace('\\', '/') + '"').toList())));
+            java.util.concurrent.CountDownLatch ended = new java.util.concurrent.CountDownLatch(1);
+            javax.swing.event.DocumentListener watch = new javax.swing.event.DocumentListener() {
+                @Override
+                public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                    if (repl.screenText().contains("[exited")) {
+                        ended.countDown();
+                    }
+                }
+
+                @Override
+                public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                    // only what is added is waited for
+                }
+
+                @Override
+                public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                    // only what is added is waited for
+                }
+            };
+            screen(repl).getDocument().addDocumentListener(watch);
+            repl.startRepl();
+            flushEdt();
+            enter(repl, "def f(): return 1");
+            enter(repl, "");
+            enter(repl, "end");
+            assertThat(ended.await(30, java.util.concurrent.TimeUnit.SECONDS)).as(repl.screenText()).isTrue();
+            flushEdt();
+            assertThat(repl.screenText()).contains("1 [def f(): return 1]").contains("2 []").contains("3 [end]");
+        } finally {
+            repl.dispose();
+            rack.shutdown();
+        }
+    }
+
+    /** Types a line into the device's field and presses Enter. */
+    private static void enter(ReplDevice repl, String line) throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            javax.swing.JTextField field = field(repl);
+            field.setText(line);
+            field.postActionEvent();
+        });
+    }
+
+    private static javax.swing.JTextField field(ReplDevice repl) {
+        return inside(repl, javax.swing.JTextField.class);
+    }
+
+    private static javax.swing.JTextArea screen(ReplDevice repl) {
+        return inside(repl, javax.swing.JTextArea.class);
+    }
+
+    private static <T> T inside(java.awt.Container in, Class<T> type) {
+        for (java.awt.Component c : in.getComponents()) {
+            T found = type.isInstance(c) ? type.cast(c)
+                    : c instanceof java.awt.Container cc ? inside(cc, type) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
     // ---------------- INSTALL: argv vs shell ----------------
 
     @Test

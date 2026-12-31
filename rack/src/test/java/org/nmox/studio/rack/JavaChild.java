@@ -60,6 +60,21 @@ public final class JavaChild {
         }
     }
 
+    /** It says the number and the text of every line it reads, an empty one too, and ends after {@code end}. */
+    public static final class Counts {
+
+        public static void main(String[] args) throws Exception {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+            int number = 0;
+            for (String line = in.readLine(); line != null; line = in.readLine()) {
+                System.out.println(++number + " [" + line + "]");
+                if ("end".equals(line)) {
+                    return;
+                }
+            }
+        }
+    }
+
     /** It says its arguments and then does nothing for a minute, unless somebody ends it. */
     public static final class Waits {
 

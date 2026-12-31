@@ -390,11 +390,16 @@ public class ReplDevice extends RackDevice {
 
     private void submit() {
         String line = input.getText();
-        if (line.isBlank()) {
+        InteractiveProcess s = session;
+        boolean live = s != null && s.isAlive();
+        if (line.isBlank() && !live) {
             return;
         }
-        InteractiveProcess s = session;
-        if (s == null || !s.isAlive()) {
+        // an empty line means something to a live interpreter: it is how
+        // Python is told that a def is finished. Until 3.24.15 it was dropped
+        // here, and the Python space's own hints, typed in their order, ended
+        // in a SyntaxError
+        if (!live) {
             append("Nothing running — press START first.", ERR_TEXT);
             return;
         }
