@@ -4,6 +4,38 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.16] - 2026-12-31
+
+**The pictures show the product at work.** On the README, the website and in
+the guide you see a shop running in the rack, a real failure explained by
+KVASIR, a component in Block Studio and an open learning space, in fifteen
+languages. Making them ran the product, and that found the defects below.
+
+### Fixed
+
+- **An empty line reaches the REPL.** Python needs one to end a `def`, so a
+  function typed there never ended.
+- **Private names in JavaScript are no longer marked as errors.** `#total`
+  in a class was red.
+- **Block Studio lights the code of the piece you choose**, as its pane says,
+  and shows long piece names whole.
+- **KVASIR's faceplate shows the fix in every language.** In several it was
+  lost, and Chinese was wrapped too early.
+- **Switches on the rack show their whole words**, and the serial number on
+  the rear can be read.
+- **The line under the project tree follows the folder you open.**
+- **Sixteen sentences in Hebrew and Arabic keep their order** where a name or
+  a number stands inside them.
+
+### For contributors
+
+- A scene of the picture script may run its project. Its yes to trust goes to
+  a store in memory, and it is skipped where the store is a real one.
+- The nightly live lane asks a real Ollama and a real llama.cpp server what
+  KVASIR asks, and checks the certificate sentences of MySQL and MariaDB.
+- The journey `debugged` starts and continues with F5, and the Angular
+  starter's journey waits for a mistake to be underlined, with its reason.
+
 ## [3.24.15] - 2026-12-31
 
 **Taking your trust in a folder back counts at once.** The rule that decides

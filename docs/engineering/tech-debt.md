@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-42 items.
+43 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -46,6 +46,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
 | 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
@@ -99,7 +100,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Standing by decision
 
-28 items.
+29 items.
 
 | Item | Kind | What stands | Reopens when |
 |---|---|---|---|
@@ -130,9 +131,45 @@ code again is a decision; one you only remember making is a guess.
 | 2 | structure | Build, Test and Run each switch over the project's kind. | two of them come to share a command. |
 | 1 | structure | Rack devices place their controls one by one. | a release takes on before and after pictures of every device. |
 | 68 | words | "Workspace" has four meanings, by the owner's decision. | a real user confuses two of them in one place. |
+| 182 | owner | KVASIR is given lines of stderr, and most test tools print a failure on stdout, so it often knows the exit code only. | the owner says whether lines of stdout may go too. |
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.16 (2026-12-31)
+
+### 182. KVASIR is not told why most tests failed
+Status: standing [owner] KVASIR is given lines of stderr, and most test tools print a failure on stdout, so it often knows the exit code only. Reopens when: the owner says whether lines of stdout may go too.
+
+Measured 2026-12-31 with one wrong discount. `node --test` and `go test`
+wrote every line on stdout, so nothing would be sent. The first five lines
+of `cargo test` on stderr are its progress. Python's `unittest` writes to
+stderr, and its first five lines end before the reason.
+
+It is the owner's because of the consent. The dialog says "up to five
+sampled error lines", and a yes given to it is remembered. Lines of stdout
+would go out under a yes that was given for less. If the answer is that they
+may, the sentence changes in every language and the question is asked again.
+What can be done without that answer is to choose better among the lines of
+stderr, and to take secrets out of the command and the lines before they
+are sent.
+
+### 183. What the new pictures showed and did not mend
+Status: open [correctness] MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored.
+
+Found while the pictures of package H3 were staged.
+
+- MONITOR prints a line of stderr in the colour of stdout when it comes
+  over a patched OUT cable, and the ERR lamp stays dark.
+- The code editor draws an Arabic word with a vowel mark in pieces, and
+  swaps the halves of a Hebrew or Arabic sentence with a comma inside code.
+- Block Studio gives its code pane little room, and its canvas is not
+  mirrored in Hebrew and Arabic.
+- The guide's picture `story-06-devtools-pick` was not made again and keeps
+  an older Arabic spelling.
+- Before 3.24.16 the script that makes the pictures stored a yes for its two
+  folders under `/tmp/nmox/.nmox` in the preferences of the person who ran
+  it. It stores nothing now, and does not look for the old ones.
 
 ## Added by 3.24.13 (2026-12-31)
 

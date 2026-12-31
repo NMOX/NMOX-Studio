@@ -20,6 +20,22 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.16
+
+The pictures at the door (H3) and what a runner can show now (N2).
+
+1. **A picture is a test nobody wrote.** Staging a real run found eleven
+   defects that an idle rack had hidden.
+2. **A scene that writes past a device shows a device that contradicts
+   itself.** Press what a person presses, or do not take the picture.
+3. **A script that runs projects needs a store that forgets.** The old one
+   left its yes in the preferences of whoever ran it.
+4. **A wider control is a layout change on every faceplate.** Run the whole
+   module, not the control's own test.
+5. **Improving what KVASIR is told would have widened what is sent.** Lines
+   of stdout looked like a repair, and people had said yes to error lines. A
+   remembered yes covers what it was given for; the rest is asked (182).
+
 ## 2026-12-31: v3.24.15
 
 The trust rule moves to `core` (T2), and two finds from beside the road.
