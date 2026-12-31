@@ -485,6 +485,18 @@ public final class BlockStudioTopComponent extends TopComponent {
     @Override
     public void componentClosed() {
         aimFollower.closed();
+        // an edit is saved 0.8 s after it was made: what still waits is
+        // written before the window is gone, as in the other studios
+        // (bounded; the lane writes one small file)
+        if (saver.isRunning()) {
+            saver.stop();
+            persist();
+            try {
+                RP.post(() -> { }).waitFinished(5_000);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
         RackService.getDefault().getRack().removeListener(rackListener);
         stopPulse();
         stopPreview();
