@@ -1,14 +1,12 @@
 {
-	"name": "Dart",
-	"version": "1.5.0",
-	"fileTypes": [
-		"dart"
+	"information_for_contributors": [
+		"This file has been converted from https://github.com/dart-lang/dart-syntax-highlight/blob/master/grammars/dart.json",
+		"If you want to provide a fix or improvement, please create a pull request against the original repository.",
+		"Once accepted there, we are happy to receive an update request."
 	],
+	"version": "https://github.com/dart-lang/dart-syntax-highlight/commit/122ddbf14fa40d617a8d547140bf8f3114212273",
+	"name": "Dart",
 	"scopeName": "source.dart",
-
-	"foldingStartMarker": "\\{\\s*$",
-	"foldingStopMarker": "^\\s*\\}",
-
 	"patterns": [
 		{
 			"name": "meta.preprocessor.script.dart",
@@ -73,16 +71,15 @@
 			"include": "#strings"
 		}
 	],
-
 	"repository": {
 		"dartdoc-codeblock-triple": {
-			"begin": "^\\s*///\\s*(?!\\s*```)",
-			"end": "\n",
+			"begin": "^\\s*///\\s*",
+			"end": "$",
 			"contentName": "variable.other.source.dart"
 		},
 		"dartdoc-codeblock-block": {
-			"begin": "^\\s*\\*\\s*(?!(\\s*```|\/))",
-			"end": "\n",
+			"begin": "^\\s*\\*\\s*",
+			"end": "$",
 			"contentName": "variable.other.source.dart"
 		},
 		"dartdoc": {
@@ -96,8 +93,8 @@
 					}
 				},
 				{
-					"begin": "^\\s*///\\s*(```)",
-					"end": "^\\s*///\\s*(```)|^(?!\\s*///)",
+					"begin": "^\\s*///\\s*(`{3,})",
+					"end": "^\\s*///\\s*(?=\\1)`*|^(?!\\s*///)",
 					"patterns": [
 						{
 							"include": "#dartdoc-codeblock-triple"
@@ -105,8 +102,8 @@
 					]
 				},
 				{
-					"begin": "^\\s*\\*\\s*(```)",
-					"end": "^\\s*\\*\\s*(```)|^(?=\\s*\\*\/)",
+					"begin": "^\\s*\\*\\s*(`{3,})",
+					"end": "^\\s*\\*\\s*(?=\\1)`*|^(?=\\s*\\*/)",
 					"patterns": [
 						{
 							"include": "#dartdoc-codeblock-block"
@@ -118,7 +115,7 @@
 					"name": "variable.other.source.dart"
 				},
 				{
-					"match": "(?:\\*|\\/\\/)\\s{4,}(.*?)(?=($|\\*\\/))",
+					"match": "(?:\\*|\\/\\/)\\s{5,}(.*?)(?=($|\\*\\/))",
 					"captures": {
 						"1": {
 							"name": "variable.other.source.dart"
