@@ -159,4 +159,41 @@ class LearningCatalogTest {
                         .as("once the config names projects, the install line must name their browsers")
                         .doesNotContain("projects"));
     }
+
+    /**
+     * Debian's and Ubuntu's own {@code nodejs} is years behind (18 on
+     * Ubuntu 24.04), and the spaces need the Node their tutorials name
+     * (ledger 143). The line is run as it stands, by INSTALL through a
+     * shell and by SOLDER without one, so it has to bring its own shell.
+     */
+    @Test
+    @DisplayName("on Linux a space that installs Node gets one new enough for every tutorial, by either button")
+    void linuxInstallsANodeThatIsNewEnough() {
+        java.util.regex.Pattern floor = java.util.regex.Pattern.compile("Node (\\d+)\\.\\d+");
+        int needed = LearningCatalog.all().stream().flatMap(s -> floor.matcher(s.tutorial()).results())
+                .mapToInt(m -> Integer.parseInt(m.group(1))).max().orElseThrow();
+        assertThat(needed).as("the tutorials name their floor").isGreaterThanOrEqualTo(22);
+
+        java.util.regex.Pattern source = java.util.regex.Pattern.compile("https://deb\\.nodesource\\.com/setup_(\\d+)\\.x");
+        int seen = 0;
+        for (LearningCatalog.Space space : LearningCatalog.all()) {
+            String hint = space.install().getOrDefault("linux", "");
+            if (!hint.contains("nodejs")) {
+                continue;
+            }
+            seen++;
+            java.util.regex.Matcher from = source.matcher(hint);
+            assertThat(from.find()).as("%s says where a new Node comes from: %s", space.slug(), hint).isTrue();
+            assertThat(Integer.parseInt(from.group(1))).as("%s: the Node it installs", space.slug())
+                    .isGreaterThanOrEqualTo(needed);
+            List<String> argv = org.nmox.studio.rack.devices.CommandLineDevice.splitArgs(hint);
+            assertThat(argv).as("%s runs without a shell around it", space.slug()).startsWith("sh", "-c");
+            assertThat(argv.get(2)).as("%s: the whole line is the shell's", space.slug())
+                    .contains(" | sudo bash - && sudo apt-get install -y nodejs");
+            assertThat(argv.size() == 3 || "#".equals(argv.get(3))).as("%s: only a remark follows", space.slug()).isTrue();
+            assertThat(hint).as("%s: a global install writes where root does", space.slug())
+                    .doesNotContainPattern("(?<!sudo )npm (install|i) -g");
+        }
+        assertThat(seen).as("the spaces that install Node").isGreaterThan(20);
+    }
 }
