@@ -334,6 +334,9 @@ public class JavaScriptCompletionProvider implements CompletionProvider {
                             && caretInWindow <= ts.offset() + name.length()) {
                         continue;
                     }
+                    if (name.startsWith("#")) {
+                        name = name.substring(1); // the mark is no part of what is typed after it
+                    }
                     if (name.length() > 1 && !KEYWORDS.contains(name)
                             && !GLOBAL_OBJECTS.containsKey(name)
                             && name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix.toLowerCase(java.util.Locale.ROOT))) {

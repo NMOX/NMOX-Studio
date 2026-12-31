@@ -27,7 +27,7 @@ as linhas exatas que ele produziu.
    são permitidos — a tela mostra onde dá para soltar e recusa os inválidos,
    inclusive ao carregar.
 
-3. **Leia o código.** O painel do meio mostra o `text/javascript` gerado —
+3. **Leia o código.** O painel de código mostra o `text/javascript` gerado —
    um custom element completo. Clique em qualquer bloco e as linhas que ele
    produziu ficam realçadas; o mapeamento é exato.
 

@@ -9,7 +9,7 @@ AI — Claude, ChatGPT, Gemini or a model server of your own — what went wrong
 metaphor: one button, a clear consent gate, and an honest LCD — no
 project files or secrets are sent, only the bounded failure context.
 
-![KVASIR explaining a real failed run: the consent-gated diagnosis on the faceplate and the full fix steps in the viewer](../images/kvasir-explain.png)
+![KVASIR explaining a real failed run: the consent-gated diagnosis and the fix on the faceplate](../images/kvasir-explain.png)
 
 ## Before you start
 

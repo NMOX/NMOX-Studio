@@ -27,7 +27,7 @@ máy chủ xem trước đang sống để bạn thấy nó chạy. Nhấp vào 
    vẽ cho xem trước những chỗ thả hợp lệ và từ chối chỗ không hợp lệ, kể cả
    lúc nạp.
 
-3. **Đọc mã.** Khung giữa hiển thị `text/javascript` được sinh ra — một phần
+3. **Đọc mã.** Khung mã hiển thị `text/javascript` được sinh ra — một phần
    tử tùy biến hoàn chỉnh. Nhấp vào khối nào thì những dòng nó sinh ra được
    tô sáng; ánh xạ là chính xác.
 

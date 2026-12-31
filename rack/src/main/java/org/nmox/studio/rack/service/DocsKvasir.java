@@ -75,7 +75,9 @@ public final class DocsKvasir implements DocsScene {
         write(dir, "cart.js", """
                 export function total(items, code) {
                   const sum = items.reduce((so, item) => so + item.price * item.count, 0);
-                  return code === 'SAVE10' ? sum - 10 : sum;
+                  const off = code === 'SAVE10' ? 10 : 0;
+                  if (off) console.error(`cart.js: ${code} takes ${off} off ${sum}`);
+                  return sum - off;
                 }
                 """);
         write(dir, "cart.test.js", """

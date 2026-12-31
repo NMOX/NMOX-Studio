@@ -75,15 +75,23 @@ final class KvasirLcdText {
      * space after it.
      */
     private static final Pattern LABEL = Pattern.compile("^" + WORDS + "(?:[ \\u00A0\\u202F]?:|\\uFF1A)");
-    /** A label written as a heading or as a bold line of its own, with no colon: {@code ## Fix}, {@code **Fix**}. */
+    /**
+     * A label written as a heading or as a bold line of its own, with no colon:
+     * {@code ## Fix}, {@code **Fix**}. One bold line alone is no title: it is
+     * the command to run or the name that matters ({@code **npm install**}).
+     */
     private static final Pattern TITLE = Pattern.compile("^(?:#{1,6} +.*|\\*\\*[^*]+\\*\\*|__[^_]+__)$");
     /** The English word a model adds to a heading of another language: {@code ## निदान (Diagnosis)}. */
+    private static final Pattern HEADING = Pattern.compile("^#{1,6} +.*");
     private static final Pattern GLOSS = Pattern.compile(" \\([^()]*\\)$");
     private static final Pattern TITLE_WORDS = Pattern.compile("^" + WORDS + "$");
     private static final int LABEL_MAX = 24;
     private static final Pattern BULLET = Pattern.compile("^[-*+] +");
     /** A list mark, bulleted or numbered: looked past to find a label, never removed for it. */
     private static final Pattern ITEM = Pattern.compile("^(?:[-*+]|\\d{1,3}[.)]) +");
+    /** The first two steps of a numbered list. */
+    private static final Pattern FIRST = Pattern.compile("^1[.)] +");
+    private static final Pattern SECOND = Pattern.compile("(?:^| )2[.)] ");
     private static final Pattern IDENTIFIER = Pattern.compile("[\\p{L}\\p{N}_]+");
 
     private KvasirLcdText() {
@@ -101,6 +109,8 @@ final class KvasirLcdText {
         // the consult lane for 12 s, and 1 MB did not finish in 20 s.
         String head = answer.length() > MAX_CHARS ? answer.substring(0, MAX_CHARS) : answer;
         List<String> lines = new ArrayList<>();
+        List<String> bold = new ArrayList<>(); // for each line, what it says as a title; null where it is none
+        boolean headed = false;
         boolean fenced = false;
         for (String whole : head.replace("\r\n", "\n").split("\n", -1)) {
             String raw = whole.length() > MAX_LINE_CHARS ? whole.substring(0, MAX_LINE_CHARS) : whole;
@@ -116,23 +126,39 @@ final class KvasirLcdText {
             String words = GLOSS.matcher(line.strip()).replaceFirst("");
             boolean title = !fenced && TITLE.matcher(trimmed).matches()
                     && words.length() <= LABEL_MAX && TITLE_WORDS.matcher(words).matches();
-            lines.add(title ? words + ":" : line);
+            boolean heading = title && HEADING.matcher(trimmed).matches();
+            headed |= heading;
+            lines.add(heading ? words + ":" : line);
+            bold.add(title && !heading ? words + ":" : null);
+        }
+        if (headed || bold.stream().filter(java.util.Objects::nonNull).count() > 1) {
+            for (int i = 0; i < lines.size(); i++) {
+                lines.set(i, bold.get(i) == null ? lines.get(i) : bold.get(i));
+            }
         }
         List<String> rows = new ArrayList<>();
+        java.util.Set<Integer> listed = new java.util.HashSet<>(); // rows whose text stood under its label as a list's first step
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             if (labelOnly(line) && i + 1 < lines.size() && !labelOnly(lines.get(i + 1))) {
                 // "Fix:" over its own text: one row, and the text is no longer a list item
-                line = line.strip() + " " + BULLET.matcher(lines.get(++i).strip()).replaceFirst("");
+                String under = lines.get(++i).strip();
+                if (FIRST.matcher(under).find()) {
+                    listed.add(rows.size());
+                }
+                line = line.strip() + " " + BULLET.matcher(under).replaceFirst("");
             }
             rows.add(line);
         }
         List<String> sections = new ArrayList<>();
         boolean own = false; // a section that is no item of a list: the items after it are its steps
-        for (String row : rows) {
+        for (int i = 0; i < rows.size(); i++) {
+            String row = rows.get(i);
             boolean step = ITEM.matcher(row.strip()).find();
             if (labelled(row) && !(own && step)) {
-                sections.add(section(row.strip()));
+                boolean list = listed.contains(i) || SECOND.matcher(row).find()
+                        || i + 1 < rows.size() && rows.get(i + 1).strip().matches("2[.)] .*");
+                sections.add(section(row.strip(), list));
                 own |= !step;
             }
         }
@@ -143,31 +169,36 @@ final class KvasirLcdText {
     /**
      * Two sections leave a row of the glass empty while the diagnosis ends
      * in an ellipsis: a section too wide for its row goes on in the next one
-     * while there is a row to spare.
+     * while there is a row to spare. The last one first: that is the fix, and
+     * what to do is worth more than the rest of what went wrong.
      */
     private static List<String> overSpareRows(List<String> sections) {
-        List<String> out = new ArrayList<>();
+        java.util.LinkedList<String> out = new java.util.LinkedList<>();
         int spare = ROWS - sections.size();
-        for (String section : sections) {
+        for (String section : sections.reversed()) {
             int cut = spare > 0 && columns(section) > KvasirDevice.LCD_COLUMNS ? rowEnd(section) : -1;
             if (cut > 0) {
-                out.add(section.substring(0, cut));
-                out.add(section.substring(cut).stripLeading());
+                out.addFirst(section.substring(cut).stripLeading());
+                out.addFirst(section.substring(0, cut));
                 spare--;
             } else {
-                out.add(section);
+                out.addFirst(section);
             }
         }
         return out;
     }
 
-    /** Where the first row of a wide section ends: at a space, or beside an ideograph, which needs none. */
+    /** Where the first row of a wide section ends: at a space, or beside an ideograph, which needs none; never right after the label. */
     private static int rowEnd(String section) {
+        java.util.regex.Matcher item = ITEM.matcher(section);
+        int text = item.find() ? item.end() : 0;
+        java.util.regex.Matcher label = LABEL.matcher(section.substring(text));
+        text += label.find() ? label.end() + 1 : 1;
         int end = -1;
         int used = 0;
         for (int i = 0; i < section.length() && used <= KvasirDevice.LCD_COLUMNS; i++) {
             char c = section.charAt(i);
-            if (c == ' ' || i > 0 && ideograph(c) || i > 0 && wide(section.charAt(i - 1)) && !wide(c) && Character.isLetterOrDigit(c)) {
+            if (i >= text && (c == ' ' || ideograph(c) || wide(section.charAt(i - 1)) && !wide(c) && Character.isLetterOrDigit(c))) {
                 end = i;
             }
             used += wide(c) ? 2 : 1;
@@ -208,15 +239,18 @@ final class KvasirLcdText {
     /**
      * A labelled row cut to its label and the first sentence after it. The
      * sentence is looked for AFTER the label, so the full stop of a list
-     * number ({@code 1. Fix: …}) is not taken for its end.
+     * number ({@code 1. Fix: …}) is not taken for its end. A number after
+     * the label goes only where a list begins: in {@code Exit code: 1. The
+     * test failed.} it is the answer.
      */
-    private static String section(String row) {
+    private static String section(String row, boolean list) {
         java.util.regex.Matcher item = ITEM.matcher(row);
         int from = item.find() ? item.end() : 0;
         java.util.regex.Matcher label = LABEL.matcher(row.substring(from));
         int head = label.find() ? from + label.end() : from;
         // "Fix: 1. Run it again." is the first step of a list: its number is not the sentence
-        String text = ITEM.matcher(row.substring(head).strip()).replaceFirst("");
+        String text = BULLET.matcher(row.substring(head).strip()).replaceFirst("");
+        text = list ? FIRST.matcher(text).replaceFirst("") : text;
         return text.isEmpty() ? row.substring(0, head) : row.substring(0, head) + " " + firstSentence(text);
     }
 

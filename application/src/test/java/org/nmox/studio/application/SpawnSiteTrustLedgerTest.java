@@ -365,8 +365,7 @@ class SpawnSiteTrustLedgerTest {
                 "org.nmox.studio.rack.projectstudio.NewProjectDialog", "trust", // the project the person has just had made
                 "org.nmox.studio.rack.projectstudio.Experiments", "trust", // the folder the IDE makes for its own experiments
                 "org.nmox.studio.rack.projectstudio.LearningSpace", "trust", // and the one for the learning spaces
-                "org.nmox.studio.rack.service.DocsStaging", "trust", // the same pictures' scenes that run a project: refused unless the store is the one in memory (ForgeKeepsNoGrantGateTest)
-                "org.nmox.studio.editor.debug.DocsDebug", "clearForTest trust")); // the pictures for the documents: a store of its own, for that run
+                "org.nmox.studio.rack.service.DocsStaging", "trust")); // the same pictures' scenes that run a project: refused unless the store is the one in memory (ForgeKeepsNoGrantGateTest)
     }
 
     @Test

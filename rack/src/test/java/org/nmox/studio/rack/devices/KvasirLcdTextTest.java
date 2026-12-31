@@ -44,6 +44,24 @@ class KvasirLcdTextTest {
     }
 
     @Test
+    @DisplayName("a number that is the answer stays: only where a list begins is it a mark")
+    void aNumberThatIsTheAnswer() {
+        for (String label : new String[] {"Exit code: 1.", "Exit code: 127.", "Expected: 36.", "Line: 12.", "Node: 18."}) {
+            assertThat(KvasirLcdText.glance(label + " The program was not found.\nFix: Install it."))
+                    .isEqualTo(label + "\nFix: Install it.");
+        }
+    }
+
+    @Test
+    @DisplayName("one bold line alone is a command or a name, not a title: it keeps its row")
+    void oneBoldLineIsNoTitle() {
+        assertThat(KvasirLcdText.glance("The module is missing.\n**npm install**\nThen press GO again."))
+                .isEqualTo("The module is missing.\nnpm install\nThen press GO again.");
+        assertThat(KvasirLcdText.glance("The file is wrong:\n**Cart**\nis not exported."))
+                .isEqualTo("The file is wrong:\nCart\nis not exported.");
+    }
+
+    @Test
     @DisplayName("a step of a section's own list is not a section, whatever colon it has (photographed in Spanish: '3. Vuelve a ejecutar: npm test' took the third row)")
     void aStepWithAColonIsNotASection() {
         assertThat(KvasirLcdText.glance("**Diagnosis:** The discount is wrong.\n\n**Fix:**\n1. Open `cart.js`.\n"
@@ -86,6 +104,12 @@ class KvasirLcdTextTest {
         String wide = "word ".repeat(15).strip() + ".";
         assertThat(KvasirLcdText.glance("Diagnosis: ok.\nFix: " + wide).split("\n")).hasSize(3)
                 .allSatisfy(row -> assertThat(row.length()).isLessThanOrEqualTo(KvasirDevice.LCD_COLUMNS));
+        assertThat(KvasirLcdText.glance("Diagnosis: " + wide + "\nFix: " + wide).split("\n"))
+                .as("both too wide: the fix is the one that is whole").hasSize(3).startsWith("Diagnosis: " + wide)
+                .satisfies(rows -> assertThat(rows[1] + " " + rows[2]).isEqualTo("Fix: " + wide));
+        String unbroken = "x".repeat(KvasirDevice.LCD_COLUMNS);
+        assertThat(KvasirLcdText.glance("Diagnosis: ok.\nFix: " + unbroken + " y").split("\n"))
+                .as("a label never stands alone").containsExactly("Diagnosis: ok.", "Fix: " + unbroken + " y");
         assertThat(KvasirLcdText.glance("Diagnosis: " + wide + "\nCause: no.\nFix: yes.").split("\n"))
                 .containsExactly("Diagnosis: " + wide, "Cause: no.", "Fix: yes.");
     }

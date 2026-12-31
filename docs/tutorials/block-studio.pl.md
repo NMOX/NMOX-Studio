@@ -27,7 +27,7 @@ a podświetlą się dokładnie te wiersze, które wytworzył.
    zagnieżdżenia — płótno podpowiada poprawne miejsca upuszczenia
    i odrzuca niedozwolone, nawet przy wczytywaniu.
 
-3. **Przeczytaj kod.** Środkowy panel pokazuje wygenerowany
+3. **Przeczytaj kod.** Panel kodu pokazuje wygenerowany
    `text/javascript` — kompletny element niestandardowy. Kliknij dowolny
    blok, a podświetlą się wiersze, które wytworzył; mapowanie jest dokładne.
 

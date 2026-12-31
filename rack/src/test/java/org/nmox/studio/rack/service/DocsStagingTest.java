@@ -136,6 +136,10 @@ class DocsStagingTest {
         assertThat(new DocsRackRun().stage(home, "{}", "en")).isNull();
         assertThat(new DocsKvasir().stage(home, "{}", "en")).isNull();
         assertThat(new DocsLearning().stage(home, "{}", "en")).isNull();
+        // Block Studio's scene runs nothing, so it is painted there too
+        assertThat(org.nmox.studio.rack.blockstudio.DocsBlocksStage.in(home)).isDirectory();
+        assertThat(WorkspaceTrust.trustedFolders()).as("no yes was stored for any of them")
+                .noneMatch(folder -> folder.toPath().startsWith(home.toPath()));
     }
 
     @Test
@@ -168,7 +172,8 @@ class DocsStagingTest {
         JSONObject patch = new JSONObject(Files.readString(new File(dir, RackIO.DEFAULT_FILENAME).toPath()));
         assertThat(types(patch)).containsExactlyInAnyOrder("test", "kvasir", "console");
         assertThat(patch.getJSONArray("cables").length()).isEqualTo(2);
-        assertThat(Files.readString(new File(dir, "cart.js").toPath())).contains("sum - 10");
+        assertThat(Files.readString(new File(dir, "cart.js").toPath())).as("ten, not ten percent, and it says so in its first line, which KVASIR is given")
+                .contains("? 10 : 0", "console.error(`cart.js: ${code} takes ${off} off ${sum}`)");
         assertThat(Files.readString(new File(dir, "cart.test.js").toPath())).contains("SAVE10 takes ten percent off");
     }
 

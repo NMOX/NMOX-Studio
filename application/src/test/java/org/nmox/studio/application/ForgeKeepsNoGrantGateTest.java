@@ -3,6 +3,11 @@ package org.nmox.studio.application;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.nmox.studio.application.journey.MemoryPreferences;
@@ -21,6 +26,26 @@ import static org.assertj.core.api.Assertions.assertThat;
  * is what this holds.
  */
 class ForgeKeepsNoGrantGateTest {
+
+    /** What stores a yes: the rule and its question, and the two that make a folder of their own and trust it. */
+    private static final Pattern GRANTS = Pattern.compile(
+            "\\b(?:WorkspaceTrust|TrustRule|FolderTrust)\\b(?!;)|\\b(?:LearningSpace|Experiments)\\s*(?:\\.|::)\\s*create\\b");
+
+    private static List<Path> scenes() throws Exception {
+        try (Stream<Path> modules = Files.list(Path.of(".."))) {
+            List<Path> found = new ArrayList<>();
+            for (Path sources : modules.map(m -> m.resolve("src/main/java")).filter(Files::isDirectory).toList()) {
+                try (Stream<Path> files = Files.walk(sources)) {
+                    for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                        if (Files.readString(file, StandardCharsets.UTF_8).contains("implements DocsScene")) {
+                            found.add(file);
+                        }
+                    }
+                }
+            }
+            return found;
+        }
+    }
 
     private static String read(String path) throws Exception {
         return Files.readString(Path.of("..").resolve(path), StandardCharsets.UTF_8);
@@ -61,10 +86,15 @@ class ForgeKeepsNoGrantGateTest {
         String staging = read("rack/src/main/java/org/nmox/studio/rack/service/DocsStaging.java");
         assertThat(staging.split("WorkspaceTrust\\.trust\\(", -1)).as("one call in the staging").hasSize(2);
         assertThat(staging).contains("return trustIsForgotten() && WorkspaceTrust.trust(dir) ? dir : null;");
-        for (String scene : new String[] {"service/DocsRackRun", "service/DocsKvasir", "service/DocsLearning",
-            "blockstudio/DocsBlocks"}) {
-            assertThat(read("rack/src/main/java/org/nmox/studio/rack/" + scene + ".java"))
-                    .as(scene).doesNotContain("WorkspaceTrust");
+        List<Path> scenes = scenes();
+        assertThat(scenes).as("every scene of every module").hasSizeGreaterThanOrEqualTo(12);
+        for (Path scene : scenes) {
+            String code = Files.readString(scene, StandardCharsets.UTF_8).replaceAll("(?s)/\\*.*?\\*/|//[^\\n]*", "");
+            int asked = code.indexOf("if (!DocsStaging.trustIsForgotten()) {");
+            Matcher grant = GRANTS.matcher(code);
+            while (grant.find()) {
+                assertThat(asked).as(scene + " asks about the store before " + grant.group()).isBetween(0, grant.start());
+            }
         }
         assertThat(read("ui/src/main/java/org/nmox/studio/ui/DocsShots.java")).doesNotContain("WorkspaceTrust.trust(");
     }
