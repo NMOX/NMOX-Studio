@@ -162,13 +162,11 @@ public final class CommitHooks implements Runnable {
     @Override
     public void run() {
         Toolkit.getDefaultToolkit().addAWTEventListener(CommitHooks::opened, AWTEvent.WINDOW_EVENT_MASK);
-        TrustRule.later(HookGate::stand); // the window is up, and this loads JGit
+        HookGate.standSoon(); // the window is up, and this loads JGit
     }
 
     private static void opened(AWTEvent event) {
         if (event.getID() == WindowEvent.WINDOW_OPENED && event.getSource() instanceof JDialog dialog) {
-            // a transfer that ran while it was put up takes it down again with GIT_SSH set, and most commands open a window first
-            TrustRule.later(HookGate::stand);
             String refused = refusal(dialog, dialog.getTitle(), PANEL);
             if (refused != null) {
                 // the way its own close button goes: disposing of it would read as the default answer, which is Commit

@@ -21,6 +21,7 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 import org.nmox.studio.core.trust.TrustRule;
 import org.openide.util.NbBundle.Messages;
+import org.openide.util.RequestProcessor;
 
 /**
  * Asks about trust before a command of the platform's git window starts a
@@ -31,7 +32,8 @@ import org.openide.util.NbBundle.Messages;
  * <p><b>One place.</b> JGit looks for a hook at one place, and asks for the
  * settings on its way there. {@link HookReader} stands in those settings and
  * calls {@link #beforeSettings}, which looks at who is asking: only a hook
- * that is about to be looked for goes on from there.
+ * that is about to be looked for goes on from there, and a transfer that may
+ * start a program the settings name ({@link RemotePrograms}).
  *
  * <p><b>Which repository.</b> The settings do not say. Every command of the
  * git window is a {@code GitProgressSupport} that runs as one task of a
@@ -79,11 +81,13 @@ import org.openide.util.NbBundle.Messages;
     "# {0} - the repository, a path",
     "HookGate_revertWaits=The revert in {0} is not committed: the git hooks there would have run, and there was no yes to them. The changes are staged. Commit them to finish it.",
     "# {0} - the repository, a path",
+    "HookGate_rebaseWaits=The rebase in {0} is not finished: the git hooks there would have run, and there was no yes to them. The resolved files are staged. Continue the rebase to finish it.",
+    "# {0} - the repository, a path",
     "HookGate_stopped=The git command in {0} stopped: the git hooks there would have run, and there was no yes to them.",
     "# {0} - the name of a hook, as git spells it: pre-push",
     "HookGate_stoppedSomewhere=The git command stopped: it would have run the hook {0}, and there was no yes to it.",
     "# {0} - the name of a hook, as git spells it: post-commit",
-    "HookGate_without=The commit was made without the hook {0}: there was no yes to it."
+    "HookGate_without=The hook {0} did not run: there was no yes to it. Nothing else was left out."
 })
 final class HookGate {
 
@@ -135,32 +139,69 @@ final class HookGate {
         ANSWERED.remove();
     }
 
+    /** A thread of its own: what stands in a queue behind a disk that does not answer would leave every hook unasked. */
+    private static final RequestProcessor LANE = new RequestProcessor("git-hook-gate", 1, true);
+
+    /** How long until it is looked again whether a transfer has ended. */
+    private static final int TRANSFER_MS = 1000;
+
+    static void standSoon() {
+        LANE.post(HookGate::stand);
+    }
+
     /** From here on JGit asks. Any thread but the event thread: it loads JGit. */
     static void stand() {
         try {
             quiet();
             HookReader.stand();
+            if (HookReader.standsOnATransfer()) {
+                LANE.post(HookGate::stand, TRANSFER_MS);
+            }
         } catch (RuntimeException | LinkageError ex) {
             LOG.log(Level.WARNING, "the git window's commands run hooks unasked: JGit could not be reached", ex);
         }
     }
 
-    /** Called whenever JGit wants a repository's settings: does nothing unless it is on its way to a hook. */
+    /** Called whenever JGit wants a repository's settings: does nothing unless it is on its way to a program. */
     static void beforeSettings() {
-        String hook = hookOnTheWay();
-        if (hook != null) {
-            before(hook);
+        String type = onTheWay();
+        if (type == null) {
+            return;
+        }
+        if (type.startsWith(JGIT_HOOKS)) {
+            before(hookOf(type));
+        } else {
+            RemotePrograms.before(whose());
         }
     }
 
     private static final StackWalker STACK = StackWalker.getInstance();
 
-    /** The hook this thread is about to look for, or null. */
-    static String hookOnTheWay() {
-        return STACK.walk(frames -> frames.limit(DEEPEST)
-                .filter(frame -> frame.getMethodName().equals("call") && frame.getClassName().startsWith(JGIT_HOOKS))
-                .findFirst()).map(frame -> hookOf(frame.getClassName())).orElse(null);
+    /** JGit's class for what this thread is about to do, a hook or a transfer on this computer; null for all the rest. */
+    private static String onTheWay() {
+        return STACK.walk(frames -> frames.limit(DEEPEST).filter(HookGate::mayStartAProgram).findFirst())
+                .map(StackWalker.StackFrame::getClassName).orElse(null);
     }
+
+    private static boolean mayStartAProgram(StackWalker.StackFrame frame) {
+        return switch (frame.getMethodName()) {
+            case "call" -> frame.getClassName().startsWith(JGIT_HOOKS);
+            case "<init>" -> frame.getClassName().equals(RemotePrograms.TRANSFER);
+            default -> false;
+        };
+    }
+
+    /**
+     * The command this thread runs. A submodule is another repository than
+     * the command's, with hooks and settings of its own, so there it cannot
+     * be told.
+     */
+    private static Command whose() {
+        boolean submodule = STACK.walk(frames -> frames.anyMatch(frame -> frame.getClassName().equals(SUBMODULE)));
+        return submodule ? Command.UNKNOWN : who.get();
+    }
+
+    private static final String SUBMODULE = "org.eclipse.jgit.api.SubmoduleUpdateCommand";
 
     /** A hook JGit has learnt since is a hook too, and is asked about by the name of its class. */
     private static String hookOf(String type) {
@@ -170,7 +211,7 @@ final class HookGate {
 
     /** Returns when {@code hook} may run or there is none, else throws {@link HookRefused}. */
     static void before(String hook) {
-        Command command = who.get();
+        Command command = whose();
         if (command.repository() == null) {
             if (!onEventThread(() -> somewhere.test(hook, Bundle.HookGate_somewhere(hook)))) {
                 refuse(hook, command);
@@ -222,10 +263,21 @@ final class HookGate {
         return at < 0 ? List.of(hook) : CommitHooks.HOOKS.subList(at, CommitHooks.HOOKS.size());
     }
 
-    /** Workspace Trust's answer, and the person's where it leaves it to them. */
     private static boolean ask(File repository, List<File> hooks) {
-        TrustRule.Start start = WorkspaceTrust.startHere(repository, true);
         String first = hooks.isEmpty() ? "" : Bundle.HookGate_runs(CommitHooks.named(hooks));
+        String words = Bundle.HookGate_once(first.isEmpty() ? Bundle.HookGate_unknown() : first,
+                WorkspaceTrust.leftToRight(repository.getAbsolutePath()));
+        return ask(repository, first, () -> CommitHooks.once.test(repository, words));
+    }
+
+    /**
+     * Workspace Trust's answer, and the person's where it leaves it to them.
+     *
+     * @param first why it is asked now, in front of the question about the folder
+     * @param once the question for this one command, where no yes to the folder can be stored or known
+     */
+    static boolean ask(File repository, String first, BooleanSupplier once) {
+        TrustRule.Start start = WorkspaceTrust.startHere(repository, true);
         // each yes is followed by another look, as in WorkspaceTrust: the folder, then the repository it is part of
         for (int asked = 0; asked < 5 && start.answer() == TrustRule.StartAnswer.ASK; asked++) {
             File folder = start.folder();
@@ -234,9 +286,7 @@ final class HookGate {
             }
             start = WorkspaceTrust.startHereAssuming(repository, true, folder);
         }
-        String words = Bundle.HookGate_once(first.isEmpty() ? Bundle.HookGate_unknown() : first,
-                WorkspaceTrust.leftToRight(repository.getAbsolutePath()));
-        return start.starts() || onEventThread(() -> CommitHooks.once.test(repository, words));
+        return start.starts() || onEventThread(once);
     }
 
     private static boolean askAboutOne(String hook, String words) {
@@ -320,6 +370,7 @@ final class HookGate {
             case "MergeCommand" -> Bundle.HookGate_mergeWaits(where);
             case "RevertCommand" -> Bundle.HookGate_revertWaits(where);
             case "CommitCommand" -> Bundle.HookGate_notCommitted(where);
+            case "RebaseCommand" -> Bundle.HookGate_rebaseWaits(where);
             default -> Bundle.HookGate_stopped(where);
         };
     }

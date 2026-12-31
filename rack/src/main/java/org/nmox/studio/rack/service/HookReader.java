@@ -67,6 +67,20 @@ final class HookReader extends SystemReader {
         return false;
     }
 
+    /**
+     * Whether this one stands in front of the reader that the platform puts
+     * there for as long as a transfer takes ({@code GIT_SSH}). When the
+     * transfer ends the platform puts back what was there before it, and
+     * this one is gone.
+     */
+    static boolean standsOnATransfer() {
+        return SystemReader.getInstance() instanceof HookReader ours
+                && ours.former.getClass().getName().startsWith(TRANSFER);
+    }
+
+    /** The platform's transfers. {@code GitHooksPlatformTest} drives a real one. */
+    private static final String TRANSFER = "org.netbeans.libs.git.jgit.commands.TransportCommand$";
+
     /** Settings without a file and without a value. */
     private static final class Layer extends FileBasedConfig {
 
