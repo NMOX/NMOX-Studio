@@ -25,8 +25,10 @@ pull and a push ran them unasked.
 
 ### Known
 
-- A checkout, a merge and a revert run the filter programs that a repository's
-  own git settings name, and do not ask. A clone brings no such settings; an
+- Commands of the git window that write or compare files (a checkout, a merge,
+  a pull, a rebase, a cherry-pick, a reset, a stash, a diff, annotations) run
+  the filter programs that a repository's own git settings name, and do not
+  ask. Opening the folder runs none. A clone brings no such settings; an
   archive unpacked with its `.git` folder can (ledger 187, SECURITY.md).
 
 ### For contributors

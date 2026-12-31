@@ -1535,9 +1535,10 @@ rebase have made their commit by then: it stands, and its `post-commit` hook
 does not run.
 
 Git can also send files through filter programs that a repository's own
-settings name. A checkout, a merge and a revert run those and do not ask:
-leave them alone in a repository that came as an archive and that you do not
-trust.
+settings name. Commands that write or compare files run those and do not ask:
+a checkout, a merge, a pull, a rebase, a cherry-pick, a reset, a stash, a diff
+and the annotations. Leave them alone in a repository that came as an archive
+and that you do not trust. Opening its folder runs none of them.
 
 ![The platform's Show History window opened from the git chip, with the branch and dirty count in the status line](images/git-history.png)
 
@@ -2844,8 +2845,9 @@ keeps a chord in that profile too.
 - **A folder you have not trusted starts nothing.** Open a repository
   somebody else wrote and none of its code runs: no language server that
   executes the project, no git hook, no task. ([The one gap](../SECURITY.md)
-  is a checkout or a merge that you start there yourself: it runs the filter
-  programs that the repository's own git settings name.) That covers the folder's
+  is a git command that you start there yourself, a checkout or a merge for
+  example: it runs the filter programs that the repository's own git settings
+  name.) That covers the folder's
   own saved rack too. A `.nmoxrack.json` that came with the clone mounts
   **at rest**: every switch that starts something by itself (TEMPO's
   clock, REFLEX armed to fire on save, TAIL following a log, a drop-in

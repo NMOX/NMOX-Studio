@@ -72,7 +72,10 @@ On Windows a path can name another computer, and opening it signs in there as yo
 Every command of the git window asks before a repository's own hooks run.
   = CommitHooksTest, CommitHooksPlatformTest, HookGateTest, GitHooksPlatformTest
 
-One gap is known and open: a checkout, a merge or a revert that you start there in an untrusted repository runs the filter programs that its own git settings name.
+One gap is known and open: a command that you start there in an untrusted repository and that writes or compares files, a checkout, a merge, a pull, a reset or annotations among them, runs the filter programs that its own git settings name.
+  = ledger 187
+
+Opening the folder runs none, nor does a commit.
   = ledger 187
 
 A clone brings neither hooks nor settings; an archive unpacked with its .git folder can.

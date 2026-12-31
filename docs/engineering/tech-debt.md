@@ -137,8 +137,8 @@ code again is a decision; one you only remember making is a guess.
 
 ## Added by 3.24.20 (2026-12-31)
 
-### 187. A checkout or a merge from the git window runs the filter programs a repository names
-Status: open [security] In a repository that came as an archive, a checkout, a merge and a revert from the git window run the filter programs its own settings name, unasked.
+### 187. Commands of the git window run the filter programs a repository names
+Status: open [security] In a repository that came as an archive, a command of the git window that writes or compares files runs the filter programs its own settings name, unasked.
 
 Found while item 166 was closed. Git lets a repository's settings name a
 program that a file goes through on its way to the disk or back
@@ -146,18 +146,32 @@ program that a file goes through on its way to the disk or back
 `.gitattributes`). JGit runs them.
 
 - **Measured on 2026-12-31** with the app's own copy and the client the git
-  window calls: checking out a branch and merging one ran `smudge` and
-  `clean`, taking back the changes to a file and a revert ran `clean`. Status
-  and staging ran neither, as in 3.24.3 (item 135). A rebase, a cherry-pick
-  and a pull write files the same way and were not tried.
+  window calls, on a file of the same length and another time, which is what
+  an unpacked archive holds:
+
+  | Runs a filter | Runs none |
+  |---|---|
+  | switching a branch, merge, cherry-pick, rebase, pull | status, conflicts, submodule status |
+  | reset (mixed, or of files), stash and its apply | commit, stage, remove, rename, reset (soft, hard) |
+  | annotations of the working file, a diff of index and working tree | a diff of anything else, log, fetch, push |
+  | taking back the changes to a file, a revert (`clean`, in some states of the file) | |
+
+- **Opening the folder runs none.** The status the platform asks for by itself
+  never ties its reader of the files to the walk (`setDirCacheIterator`), and
+  without that JGit looks up no filter. JGit's own `Git.status()` does run
+  one; nothing in the app calls it by itself.
 - **How far it reaches.** As with hooks: a clone brings no settings, an
   unpacked archive with its `.git` folder does. The person has to start one of
   these commands in it.
 - **The question before a hook does not help.** It comes when the merge is
-  about to be committed, and the files are written by then.
-- **Not tried yet:** whether JGit asks for the settings right before it runs a
-  filter, as it does before a hook. If not, the commands that write files
-  could be asked about where they begin.
+  about to be committed, and the files are written by then. JGit reads the
+  settings once for each walk, not before each filter.
+- **Where it can be asked.** Right before it starts a filter, and on the same
+  thread, JGit asks `FilterCommandRegistry.isRegistered` whether it has one of
+  its own by that name. The registry is a private map that is not final, so a
+  map of ours can stand there as `HookReader` stands in the settings: a yes
+  answers "no" and JGit starts the program, a No answers "yes" and hands out a
+  filter that changes nothing. Read from the 7.6.0 class file, not built yet.
 
 ## Added by 3.24.19 (2026-12-31)
 
@@ -2140,8 +2154,8 @@ Status: standing [security] Git runs only in a repository that is trusted; the p
   copy and a repository whose settings name a filter: asking for the
   status, a diff and staging a file ran nothing of the repository's. A
   commit did, and asks first since package T1, as every command that runs a
-  hook does since 3.24.20 (item 166). A checkout and a merge run the filter
-  (item 187).
+  hook does since 3.24.20 (item 166). A checkout, a merge and others run the
+  filter (item 187).
 - **A user's own repository waits too** until it is trusted once: the
   count, ahead and behind, and blame are absent in a repository opened
   from disk and never run. **Since 3.5.10 it says so when it is opened**:
