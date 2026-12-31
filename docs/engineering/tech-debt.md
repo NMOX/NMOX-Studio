@@ -570,6 +570,9 @@ was given on Java 21 and 25, and its inputs are kept in
   that tool's own affair: the limit on where Windows looks
   (`BatchCommand.looksInFolder`) is set where a batch file is started, and
   its children inherit it.
+- **A breakpoint in a file on a network folder** (`\\server\share`) was
+  measured with no debugger. The platform writes such a name with two slashes
+  in front, and `PlatformPaths` leaves it as it is.
 - **Debugging `npm run dev` can stop once too early.** Rarer since js-debug
   1.151.0 (3.24.18): 6 of 60 starts with 1.140.1, none of 60 with it, then 1
   of 10 in the journey, a stop that went on by itself. On Windows the

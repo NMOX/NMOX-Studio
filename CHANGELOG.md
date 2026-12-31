@@ -18,12 +18,17 @@ there is no such file. Breakpoints in Node programs were not affected.
   Chrome was installed for one user only or NMOX Studio was started from
   Git Bash.
 - **A missing Python or Go debugger is named, with the command that installs
-  it.** Without debugpy, Debug File on a Python file said nothing at all.
+  it.** Without debugpy, Debug File on a Python file said nothing at all, and
+  could keep every later one waiting. Whatever else stops your Python is said
+  in its own words.
+- **Debug in Chrome waits a minute for the browser, and says so when it does
+  not come.** The limit was ten seconds, and Chrome's first start on a
+  computer can take longer. The session then vanished without a word.
 - **The browser that Debug in Chrome opened leaves nothing behind on
   Windows.** Its temporary profile stayed in NMOX Studio's cache.
 - **A debug session closes when the program has ended.** The session of a
   child process could stay in the Debugging window for good, and the
-  debugger's buttons with it.
+  debugger's buttons with it. What the child printed last is no longer lost.
 
 ### Changed
 

@@ -35,6 +35,12 @@ js-debug 1.151.0 (U2), and what its journeys found.
 3. **To end a session, say so.** A closed link means nothing to the platform's
    client. It was written down for the first session in 3.5.2 and not carried
    over to the sessions of children.
+4. **The first run on a new machine is a case of its own.** The page's journey
+   failed on three of ten fresh runners and never on a second try. A retry
+   would have hidden that Chrome had ten seconds for its first start.
+5. **A mend that waits for a lock is a new way to hang.** To say the end, the
+   relay took the lock of a write that could stand still, before the adapter
+   was stopped. The review found it by not reading a socket.
 
 ## 2026-12-31: v3.24.17
 
