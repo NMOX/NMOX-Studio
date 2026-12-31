@@ -119,27 +119,35 @@ final class TrustStore {
      * @return whether that was written: false, and it may be back in the next session
      */
     static synchronized boolean drop(Collection<File> folders) {
-        java.util.Set<File> gone = new java.util.HashSet<>(folders);
+        java.util.Set<File> taken = new java.util.HashSet<>(folders);
         for (String name : List.copyOf(trustedPaths.keySet())) {
-            if (gone.contains(new File(name))) {
+            if (taken.contains(new File(name))) {
                 trustedPaths.remove(name);
                 store().remove(keyFor(name));
             }
         }
+        boolean gone = true;
         try {
             for (String key : store().keys()) {
                 String name = store().get(key, "");
-                if (!name.isBlank() && gone.contains(new File(name))) {
+                if (!name.isBlank() && taken.contains(new File(name))) {
                     store().remove(key);
                 }
             }
-            store().flush();
-            return true;
         } catch (BackingStoreException ex) {
-            Logger.getLogger(TrustStore.class.getName()).log(
-                    Level.WARNING, "what was taken back could not be stored", ex);
-            return false;
+            gone = notKept(ex); // what was taken out above is written all the same
         }
+        try {
+            store().flush();
+            return gone;
+        } catch (BackingStoreException ex) {
+            return notKept(ex);
+        }
+    }
+
+    private static boolean notKept(BackingStoreException ex) {
+        Logger.getLogger(TrustStore.class.getName()).log(Level.WARNING, "what was taken back could not be stored", ex);
+        return false;
     }
 
     /** Records one trusted path as its own preference entry (in memory + store). */
