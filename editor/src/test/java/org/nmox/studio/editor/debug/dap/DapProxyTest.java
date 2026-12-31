@@ -467,6 +467,48 @@ class DapProxyTest {
     }
 
     @Test
+    @DisplayName("an adapter that hangs up on a launch has refused it; an answered or a stopped one has not")
+    void aHangUpIsARefusal() throws Exception {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        proxy.onRefused(heard::add);
+        client.request("launch", new JSONObject().put("type", "pwa-chrome"));
+        adapter.parentReceived();
+        adapter.drop(1);
+
+        assertThat(client.awaitEvent("terminated")).isNotNull();
+        assertThat(heard).containsExactly("");
+    }
+
+    @Test
+    @DisplayName("a stop before the launch is answered is no refusal")
+    void aStopIsNoRefusal() throws Exception {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        proxy.onRefused(heard::add);
+        client.request("launch", new JSONObject().put("type", "pwa-chrome"));
+        adapter.parentReceived();
+        client.request("disconnect", new JSONObject());
+        adapter.parentReceived();
+        adapter.drop(1);
+
+        assertThat(client.awaitEvent("terminated")).isNotNull();
+        assertThat(heard).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a link that drops after the launch was answered is no refusal")
+    void anAnsweredLaunchIsNoRefusal() throws Exception {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        proxy.onRefused(heard::add);
+        client.request("launch", new JSONObject().put("type", "pwa-chrome"));
+        adapter.respondParent(adapter.parentReceived(), new JSONObject());
+        assertThat(client.awaitResponse("launch").getBoolean("success")).isTrue();
+        adapter.drop(1);
+
+        assertThat(client.awaitEvent("terminated")).isNotNull();
+        assertThat(heard).isEmpty();
+    }
+
+    @Test
     @DisplayName("the adapter drops a child's link without a word: its session is told")
     void aDroppedChildLinkIsAnEnd() throws Exception {
         DapClient session = childSession();

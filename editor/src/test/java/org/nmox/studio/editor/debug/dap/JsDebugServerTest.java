@@ -80,6 +80,18 @@ class JsDebugServerTest {
     }
 
     @Test
+    @DisplayName("what the adapter prints when it gives up is read from its first line")
+    void aPrintedError() {
+        assertThat(JsDebugServer.printedError("q [Error]: Unable to launch browser: \"Unable to attach to browser\""))
+                .isEqualTo("Unable to launch browser: \"Unable to attach to browser\"");
+        assertThat(JsDebugServer.printedError("TypeError: x is not a function")).isEqualTo("x is not a function");
+        assertThat(JsDebugServer.printedError("Error: Cannot find pending target")).isEqualTo("Cannot find pending target");
+        assertThat(JsDebugServer.printedError("Debug server listening at 127.0.0.1:48917")).isNull();
+        assertThat(JsDebugServer.printedError("(node:4) [DEP0190] DeprecationWarning: Passing args")).isNull();
+        assertThat(JsDebugServer.printedError("    at a (/x/dapDebugServer.js:101:9783)")).isNull();
+    }
+
+    @Test
     @DisplayName("start returns once the READY line appears; stop kills the tree")
     void shouldStartAndStop() throws Exception {
         assumeTrue(nodePresent(), "node not installed");

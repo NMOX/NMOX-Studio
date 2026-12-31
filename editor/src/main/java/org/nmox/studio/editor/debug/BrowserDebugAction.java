@@ -208,7 +208,8 @@ public class BrowserDebugAction extends BaseAction {
         try {
             DapProxy proxy = DapProxy.start(server.port(), cleanup);
             proxy.onRefused(why -> StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(
-                    org.openide.util.NbBundle.getMessage(BrowserDebugAction.class, "BrowserDebugAction_failed", why))));
+                    org.openide.util.NbBundle.getMessage(BrowserDebugAction.class, "BrowserDebugAction_failed",
+                    DapDebugAction.inItsWords(why, server, browser.getPath())))));
             DAPConfiguration.create(proxy.clientInput(), proxy.clientOutput())
                     .addConfiguration(Map.of(
                             "type", "pwa-chrome",

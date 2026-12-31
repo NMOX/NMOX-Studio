@@ -54,6 +54,32 @@ class RealJsDebugIntegrationTest {
     }
 
     @Test
+    @DisplayName("a browser that never comes is said, in the adapter's own words")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "the browser that never comes is a shell script")
+    void aBrowserThatNeverComes(@TempDir Path dir) throws Exception {
+        assumeTrue(nodePresent(), "node not installed");
+        Path browser = Files.writeString(dir.resolve("chrome"), "#!/bin/sh\nexec sleep 60\n");
+        assertThat(browser.toFile().setExecutable(true)).isTrue();
+        java.util.concurrent.CompletableFuture<String> why = new java.util.concurrent.CompletableFuture<>();
+        server = JsDebugServer.start(SERVER_JS, (java.io.File) null);
+        proxy = DapProxy.start(server.port(), () -> { });
+        proxy.onRefused(answered -> why.complete(answered + server.lastError()));
+        Client nb = new Client(proxy.clientInput(), proxy.clientOutput());
+        nb.request("initialize", new JSONObject().put("clientID", "test").put("adapterID", "test")
+                .put("pathFormat", "path").put("linesStartAt1", true).put("columnsStartAt1", true));
+        nb.awaitResponse("initialize");
+        nb.request("launch", new JSONObject().put("type", "pwa-chrome").put("request", "launch").put("name", "none")
+                .put("url", "http://127.0.0.1:1/").put("webRoot", dir.toString())
+                .put("runtimeExecutable", browser.toString()).put("userDataDir", dir.resolve("profile").toString())
+                .put("timeout", 1_000));
+        nb.awaitEvent("initialized");
+        nb.request("configurationDone", new JSONObject());
+
+        assertThat(why.get(30, java.util.concurrent.TimeUnit.SECONDS)).contains("Unable to launch browser");
+    }
+
+    @Test
     @DisplayName("a quick program's output, args and env reach the client through the real adapter (3.1.0)")
     void argsAndEnvReachTheProgram(@TempDir Path dir) throws Exception {
         assumeTrue(nodePresent(), "node not installed");

@@ -450,6 +450,12 @@ public class DapDebugAction extends BaseAction {
         return request.get("program") instanceof String program ? new File(program).getParentFile() : null;
     }
 
+    /** Why a start failed: as answered, else as printed, else at least what did not start. */
+    static String inItsWords(String answered, JsDebugServer server, String what) {
+        String why = answered.isBlank() ? server.lastError() : answered;
+        return why.isBlank() ? what : why;
+    }
+
     /**
      * Node scripts debug through the vendored js-debug server. Its parent
      * connection only coordinates — the real target arrives on a child
@@ -475,7 +481,7 @@ public class DapDebugAction extends BaseAction {
         try {
             DapProxy proxy = DapProxy.start(server.port(), server::stop);
             proxy.onRefused(why -> StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(
-                    org.openide.util.NbBundle.getMessage(DapDebugAction.class, "DapDebugAction_failed", why))));
+                    org.openide.util.NbBundle.getMessage(DapDebugAction.class, "DapDebugAction_failed", inItsWords(why, server, sessionName)))));
             // auto-attach stays ON (js-debug's default): every child
             // process and worker the program starts becomes a debug session
             // of its own through the proxy's child-session door (v2.156.0)

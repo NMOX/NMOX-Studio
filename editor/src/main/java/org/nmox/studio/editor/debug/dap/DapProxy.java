@@ -130,7 +130,7 @@ public final class DapProxy {
         }
         DapProxy proxy = new DapProxy(parent, proxySide, actionSide, adapterPort, onClosed);
         proxy.pump("nmox-dap-client", proxySide, proxy::onClientFrame);
-        proxy.pump("nmox-dap-parent", parent, proxy::onParentFrame);
+        proxy.pump("nmox-dap-parent", parent, proxy::onParentFrame, proxy::onParentGone);
         return proxy;
     }
 
@@ -180,8 +180,12 @@ public final class DapProxy {
         }
         String command = frame.optString("command");
         int clientSeq = frame.optInt("seq");
+        if ("launch".equals(command) || "attach".equals(command)) {
+            startUnanswered = true;
+        }
         switch (command) {
             case "disconnect", "terminate" -> {
+                startUnanswered = false;
                 // Both connections must hear it; the client gets one reply.
                 // Gated on childSocket, NOT spliced: a disconnect can land
                 // while the child dance is still running (spliced flips only
@@ -229,8 +233,11 @@ public final class DapProxy {
         switch (frame.optString("type")) {
             case "response" -> {
                 String command = frame.optString("command");
-                if (!frame.optBoolean("success", true) && ("launch".equals(command) || "attach".equals(command))) {
-                    refused.accept(whyRefused(frame));
+                if ("launch".equals(command) || "attach".equals(command)) {
+                    startUnanswered = false;
+                    if (!frame.optBoolean("success", true)) {
+                        refused.accept(whyRefused(frame));
+                    }
                 }
                 Integer origin = parentPending.remove(frame.optInt("request_seq"));
                 if (origin != null && origin != PROXY) {
@@ -262,7 +269,27 @@ public final class DapProxy {
         return said.isBlank() ? response.optString("message") : said;
     }
 
-    /** Hears why the adapter did not start, or attach to, what it was asked to. */
+    /**
+     * The launcher's link is gone. js-debug's server does not answer a launch
+     * that failed: it prints why and hangs up (measured with 1.151.0 and a
+     * browser that never came). So a link that goes with the launch still
+     * open is a refusal, unless the client had asked for the end itself.
+     */
+    private void onParentGone() {
+        if (startUnanswered && !sessionEnded.get()) {
+            startUnanswered = false;
+            refused.accept("");
+        }
+    }
+
+    /** From the client's launch or attach to its answer; asking for the end takes it back. */
+    private volatile boolean startUnanswered;
+
+    /**
+     * Hears why the adapter did not start, or attach to, what it was asked
+     * to. Empty when it hung up without an answer: what it printed is then
+     * all there is ({@link JsDebugServer#lastError}).
+     */
     public void onRefused(java.util.function.Consumer<String> refused) {
         this.refused = refused;
     }
@@ -786,8 +813,13 @@ public final class DapProxy {
     }
 
     private void pump(String name, Socket socket, FrameHandler handler) {
+        pump(name, socket, handler, () -> { });
+    }
+
+    private void pump(String name, Socket socket, FrameHandler handler, Runnable beforeTheEnd) {
         boolean[] peerClosed = new boolean[1];
         pumpFrames(name, socket, handler, () -> {
+            beforeTheEnd.run();
             // a dropped link ends the session; it must not slam the
             // client's socket shut on top of frames it hasn't read
             endSession();

@@ -10,12 +10,14 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import org.nmox.studio.core.process.ProcessSupport;
 
@@ -131,9 +133,38 @@ public final class JsDebugServer {
     private final int port;
     private volatile boolean stopped;
 
-    private JsDebugServer(Process process, int port) {
+    /** The first error the adapter printed. */
+    private final CompletableFuture<String> error;
+
+    /** How the adapter prints one: {@code q [Error]: Unable to launch browser: "…"}, then the stack. */
+    private static final Pattern PRINTED_ERROR = Pattern.compile("^(?:\\S{1,60} )?\\[?\\w{0,60}Error]?: (.+)$");
+
+    private JsDebugServer(Process process, int port, CompletableFuture<String> error) {
         this.process = process;
         this.port = port;
+        this.error = error;
+    }
+
+    /**
+     * What the adapter printed as an error, or empty. Asked when it has hung
+     * up, and its printed line may be read a moment after that, so this waits
+     * for it: at most a second, so never on the event thread.
+     */
+    public String lastError() {
+        try {
+            return error.get(1, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return "";
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ex) {
+            return "";
+        }
+    }
+
+    /** The words of an error the adapter prints, or null for any other line. */
+    static String printedError(String line) {
+        java.util.regex.Matcher m = PRINTED_ERROR.matcher(line);
+        return m.find() ? m.group(1) : null;
     }
 
     /**
@@ -172,6 +203,7 @@ public final class JsDebugServer {
         // failure it already knows about.
         AtomicBoolean sawReady = new AtomicBoolean();
         CountDownLatch settled = new CountDownLatch(1);
+        CompletableFuture<String> error = new CompletableFuture<>();
         Thread pump = Threads.daemon(() -> {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(
                     p.getInputStream(), StandardCharsets.UTF_8))) {
@@ -183,12 +215,18 @@ public final class JsDebugServer {
                     }
                     // the adapter's output is untrusted text: strip control
                     // characters so it cannot forge extra log records
-                    LOG.log(Level.FINE, "js-debug: {0}", sanitize(line));
+                    String said = sanitize(line);
+                    LOG.log(Level.FINE, "js-debug: {0}", said);
+                    String printed = printedError(said);
+                    if (printed != null) {
+                        error.complete(printed);
+                    }
                 }
             } catch (IOException ex) {
                 LOG.log(Level.FINE, "js-debug output pump ended", ex);
             } finally {
                 settled.countDown(); // EOF: the adapter is gone, stop waiting
+                error.complete("");
             }
         }, "nmox-jsdebug-pump");
         pump.start();
@@ -212,7 +250,7 @@ public final class JsDebugServer {
             throw new IOException("js-debug exited immediately (" + detail
                     + ") — is Node.js installed and the adapter intact?");
         }
-        JsDebugServer server = new JsDebugServer(p, port);
+        JsDebugServer server = new JsDebugServer(p, port, error);
         LIVE.add(server);
         return server;
     }
