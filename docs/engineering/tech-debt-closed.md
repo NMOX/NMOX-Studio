@@ -30,6 +30,56 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.12 (2026-12-30)
+
+### 161. A few names make a Go starter that cannot build
+Status: closed v3.24.12
+
+`ProjectTemplates.goModule` keeps the letters and digits of the project's
+name. `go` and `cmd` are Go's own, and `___` leaves nothing (measured by the
+review of 3.23.5; `my.app`, `2048`, `v2`, `test` and `main` build). The
+wizard could refuse the three, or put `app` in front.
+
+Go was tried, not remembered: `toolchain`, `std`, `all`, `tool`, `work` and
+every package of its library with a name of one word are refused as well,
+and `main` builds and cannot be tested. Since 3.24.12 the wizard refuses
+such a name in words, and so does the starter itself. A package that a later
+Go adds is not refused until it is in the list (`GoModule`).
+
+### 160. Run is grey in a new Python or PHP project
+Status: closed v3.24.12
+
+`WebProjectCommands` gives those two kinds a Test and no Run: a PHP page
+needs to know its public folder, and a Python program its first file.
+`RunDevice` answers both (`main.py`, `public/`), so the answer exists one
+module away. Since 3.1.0 a Node project with nothing to run keeps its Run
+and says why when it is pressed, because Run is what a newcomer presses
+first; these two never got that. The journeys `template-python-cli` and
+`template-php-web` hold what is true now: exactly Test can be pressed. Do it
+by asking the rack's own table, not with a second one.
+
+Since 3.24.12 Run starts both. `RunEntry` in the rack is the one table for
+what starts where a tool has no word for it, and IGNITION and the toolbar
+read it. With nothing to start, Run says what it looks for. The two template
+journeys press Run.
+
+### 158. SONAR counts no ports where there is no `lsof`
+Status: closed v3.24.12
+
+`PortScanner.scan` starts `lsof` and answers an empty list for every
+exception, so a tool that is missing reads as a machine with nothing on it.
+Seen on `windows-latest`, where the system itself listens on several ports.
+Two parts: say that it could not look (a refusal speaks), and look on
+Windows, where `netstat -ano` names the port and the process. The kill
+button behind VIEW needs the process's name as well, so that nobody ends
+the wrong one. The user guide's line about SONAR is true of macOS and Linux
+only until then.
+
+Since 3.24.12 a sweep carries why it did not happen, SONAR says COULD NOT
+LOOK, and Windows is asked through `netstat -ano`. A listening row is known
+by the port 0 of its far end, because the word for the state is
+translated.
+
 ## Closed by 3.24.11 (2026-12-30)
 
 ### 172. Contract Studio calls the address in a project's file before the folder is trusted
@@ -3390,7 +3440,11 @@ walk is one uninterruptible Files.walk; commented at each site). The
 debounce half closed with #16.
 
 ### 36. FileTreePanel remains a raw JTree over java.io.File — CLOSED v1.64.0
-Status: closed v1.64.0, remainder open
+Status: closed v3.24.12
+
+The tree was closed by 1.64.0. What was left were four kits that wrote
+`index.html` under an open editor; since 3.24.12 `KitFiles.rewrite` changes
+the open document, and the file only where no editor has it.
 
 The tree half is done: `FileTreePanel` is now an `ExplorerManager.Provider`
 over a `BeanTreeView` on the root's `DataFolder` node delegate. It gained

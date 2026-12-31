@@ -78,7 +78,10 @@ of every release are read back by `ProjectFileCorpusTest`.
 
 API Studio's send history and DB Studio's console history are one person's
 own and live in the IDE's user directory. The same rule holds, and they are
-in the frozen examples too.
+in the frozen examples too. Beside them, since 3.24.12, are the connections
+and deployments that a project's file could not take
+(`dbstudio-unsaved`, `web3-unsaved`): written in the form the project's own
+file has, and gone once that file holds them.
 
 ## Markers and logs
 

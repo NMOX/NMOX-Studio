@@ -553,8 +553,8 @@ for every KVASIR face (EXPLAIN, Ask, Edit, Complete, Draft Commit Message,
 the studio explainers) and also sits in Options ▸ Rack & Cloud. FAST and
 DEEP map onto each vendor's own pair: Haiku / Sonnet, GPT-6.1 Terra / GPT-6.1 Sol,
 Gemini Flash / Pro. The key is stored in your OS keychain (macOS Keychain,
-GNOME Keyring, Windows Credential Vault), one entry per provider, never on
-disk and never in any project file. Alternatively, KVASIR reads the
+GNOME Keyring; on Windows, encrypted in the app's own settings), one entry
+per provider, and never in any project file. Alternatively, KVASIR reads the
 provider's environment variable — **`ANTHROPIC_API_KEY`** (or
 **`CLAUDE_API_KEY`**), **`OPENAI_API_KEY`** (or **`CHATGPT_API_KEY`**),
 **`GEMINI_API_KEY`** (or **`GOOGLE_API_KEY`**) — a stored key winning over
@@ -2959,6 +2959,10 @@ keeps a chord in that profile too.
   Linux and `netstat` on Windows; where that program is missing or fails
   it says COULD NOT LOOK, and VIEW says why. A program Windows does not
   name is shown as `?`, and SONAR leaves it alone.
+- **A secret that was not saved.** The keychain can be locked, you can
+  answer its question with Deny, or a Linux can have none. When a key,
+  token or password you typed was not kept, a notification says so. The
+  app uses it until you quit and asks for it again after that.
 - **Never-clobber files.** Every studio workspace file
   (`.nmoxrack.json`, `.nmoxapi.json`, `.nmoxdb.json`, `.nmoxweb3.json`,
   `.nmoxinfra.json`, `.nmoxtasks.json`, `.nmoxblocks.json`) reloads when
@@ -2976,6 +2980,11 @@ keeps a chord in that profile too.
   you had open are kept outside the project, so they are not what two
   people conflict over. A clock on the Task Board belongs to the person who
   started it.
+- **What a project's file could not take is kept.** A connection you added
+  or a contract you deployed while `.nmoxdb.json` or `.nmoxweb3.json` could
+  not be written stays in the app's own folder. It is shown again when you
+  open the project and written as soon as the file can be. A password is
+  never in it.
 - **What went wrong says so.** A server that sends its headers and then
   stops sending is refused with how many bytes arrived. A body still
   arriving slowly is read to the end, not called stopped. A language

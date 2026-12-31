@@ -4,6 +4,57 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.12] - 2026-12-30
+
+**Nothing you typed is lost quietly, and the first hour has fewer dead
+ends.** A password the keychain refused, a connection and a deployment that
+could not be written, and text in an open page were lost without a word. A
+new Python or PHP project could not be run from the toolbar.
+
+### Fixed
+
+- **A key or password that the keychain does not keep is said at once.** The
+  keychain can be locked, you can answer its question with Deny, or a Linux
+  can have none. The app then said nothing, and you found an empty field
+  after the next start. Now a notification says that it was not saved, and
+  the app uses it until you quit.
+- **A database connection and a deployment outlive the app when the project's
+  file cannot be written.** DB Studio and Contract Studio keep them in the
+  app's own folder, show them again when you open the project, and write
+  them as soon as the file can be written.
+- **The four kits change an open page in its editor.** The Classic, PWA,
+  accessibility and translation kits wrote `index.html` on the disk under
+  your open editor. What you had typed and the kit's change now stand in one
+  document.
+- **A project file that is a link stays a link.** Saving a `.nmoxapi.json`
+  that links to the same file in another folder replaced the link with a
+  file of its own.
+- **Run works in a new Python or PHP project.** The toolbar's Run was grey.
+  It now runs `main.py`, `app.py` or `src/main.py`, or PHP's own server, as
+  IGNITION on the rack does, and says what it looks for when there is none.
+- **A Go project is not made with a name that Go refuses.** `go`, `cmd`,
+  `log` and other names of Go's own gave a project that could not build or
+  could not be tested. The wizard now says so before it makes anything.
+- **SONAR says when it could not look, and looks on Windows.** Without
+  `lsof` it said that no port was open. It now says COULD NOT LOOK and why,
+  and asks `netstat` on Windows.
+- **Learning spaces on Linux install a Node that is new enough.** The install
+  line took the distribution's Node, which is older than the lessons need.
+  It now takes Node 24 from NodeSource, and works from SOLDER too.
+- **Tools ▸ Language Servers names your own TypeScript 7** when that one
+  serves your files. It said that the server was missing.
+- **A project opened before `npm install` is told which TypeScript checks
+  it.** Where `package.json` asks for another major version, a notice names
+  both and offers the install command.
+- **API Studio says before you send that a GET leaves its body here.** The
+  text or form was dropped without a word.
+
+### For contributors
+
+- `SecretStore.save` waits for the keychain and reads the value back, so it
+  never runs on the event thread. The journey `no-keychain` types a key
+  where there is no keychain, and looks for it in every file afterwards.
+
 ## [3.24.11] - 2026-12-30
 
 **A file in a folder you have not trusted cannot make the app call an
@@ -28557,6 +28608,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.12]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.11...v3.24.12
 [3.24.11]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.10...v3.24.11
 [3.24.10]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.9...v3.24.10
 [3.24.9]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.8...v3.24.9

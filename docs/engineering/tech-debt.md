@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-44 items.
+41 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -47,32 +47,28 @@ code again is a decision; one you only remember making is a guess.
 | 142 | security | A connection from the Services window has none of DB Studio's URL protections, and PostgreSQL states no TLS mode. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
-| 170 | correctness | A late receipt that cannot be saved is only in its balloon, and a connection held for a file that cannot be written is lost when the app closes. |
-| 167 | correctness | A key or password typed into the app can be refused by the keychain without a word: the platform only logs it. |
-| 164 | correctness | A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more. |
-| 161 | correctness | A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
 | 149 | correctness | Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction. |
-| 143 | correctness | Pins that wait for proof (Gemini, Qwik, Prisma), an install hint that brings too old a Node, and what Dockerize does not do for Yarn. |
+| 143 | correctness | Pins that wait for proof (Gemini, Qwik, Prisma), Django on Ubuntu 22.04, and what Dockerize does not do for Yarn. |
 | 130 | correctness | A grammar pattern that joni accepts and matches differently from VS Code's engine passes every gate unless a sample shows it. |
 | 124 | correctness | The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread and a watcher that is blind when the project root is a link. |
 | 123 | correctness | The platform's status line can drop a message. The defect is upstream's and has not been filed. |
 | 120 | correctness | Three small suspicions from the 3.1.0 review, none proven. |
-| 158 | cross-platform | On Windows, and on a Linux machine without `lsof`, SONAR says "0 PORTS LISTENING" and "DEV BAND QUIET". It has not looked. |
 | 156 | cross-platform | On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there. |
 | 138 | cross-platform | On Windows a launcher that cannot open its conf runs any Java it finds and loses every option. The defect is the platform's; the cure may have to be a launcher of our own. |
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
-| 160 | missing feature | The toolbar's Run is grey in a project made from the Python or PHP starter, and nothing says why. IGNITION on the rack runs both. |
+| 170 | missing feature | What was run in a project that was left is not in that project's history. |
 | 154 | missing feature | An OAuth 2 sign-in is not renewed and does not check the answer's `iss`. Keycloak is the only real identity provider it has met. |
-| 152 | missing feature | Run Collection has no repeats, data file or folders. A yes for a file is for its path, not its contents, and a Text body with GET is dropped in silence. |
-| 151 | missing feature | A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler. |
+| 152 | missing feature | Run Collection has no repeats, data file or folders. A yes for a file is for its path, not its contents. |
+| 151 | missing feature | The portable zip and copies updated from before 3.18.0 carry no compiler, and a clone opened before its `npm install` is judged by TypeScript 7. |
 | 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
-| 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7. |
+| 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence. |
 | 177 | proof | Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather. |
 | 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
 | 168 | proof | Eighteen grammars have no recorded version, and the example device's pom has fallen behind the root's plugins. |
+| 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
 | 165 | proof | The Windows signing client would be downloaded without a checksum, and a refused update is still called a networking problem by the platform's own window. |
 | 163 | proof | Thirty-four tests of things the product does on Windows run only on macOS and Linux. |
 | 162 | proof | `ship-gate.sh` calls a release complete when its 21 files are there, also when the release run itself then failed. |
@@ -81,16 +77,16 @@ code again is a decision; one you only remember making is a guess.
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
 | 173 | structure | Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still. |
 | 171 | words | The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows. |
+| 164 | words | Two messages about a rack file could say more. |
 | 136 | words | The Output window has two names in a translated build, and the debugger tabs' hover text is English. |
 | 121 | words | Ukrainian has two words for "debug", one in the product and one in the documents. |
 
 ## Left over from something closed
 
-10 items.
+9 items.
 
 | Item | Kind | What is left | Closed by |
 |---|---|---|---|
-| 36 | correctness | Four kits (Classic, PWA, accessibility, translation) write `index.html` on disk even when it is open in an editor. | v1.64.0 |
 | 99 | cross-platform | The Linux Browser keeps estimated widths, 4 to 8 pixels off a word, and each JavaFX bump must measure the text path again. | v2.173.0 |
 | 85 | cross-platform | Whether the Windows launcher reads the language from the user's own conf was never verified. The rack's faceplates stay English by decision. | v2.153.0 |
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
@@ -225,37 +221,38 @@ preview, which already knows it.
 ## Added by 3.24.7 (2026-12-30)
 
 ### 170. What the split of the three windows left
-Status: open [correctness] A late receipt that cannot be saved is only in its balloon, and a connection held for a file that cannot be written is lost when the app closes.
+Status: open [missing feature] What was run in a project that was left is not in that project's history.
 
 From the reviews of packages D4 and D6.
 
-- A deployment that is confirmed after its address book became unreadable is
-  refused, and its address is said in a balloon. Nothing tries again.
+- ~~A deployment confirmed after its address book became unreadable was only
+  in a balloon, and a connection held for a file that cannot be written died
+  with the app.~~ Closed in 3.24.12: both are kept in the personal state
+  (`UnsavedDeployments`, `UnsavedConnections`) and taken up when the project
+  is opened.
 - ~~Two worktrees of one repository shared a database password, and removing
   the connection in one deleted it for both.~~ Closed in 3.24.8: the name
   includes the project folder.
-- A connection confirmed under a project change is written into its own
-  project's file. If that file cannot be written, the connection is held in
-  memory, and closing the app before the project is opened again loses it.
-  The status line says that it is not saved yet.
 - What was run in the project that was left is not in that project's history.
 
 ## Added by 3.24.6 (2026-12-30)
 
 ### 167. The keychain never says that it kept nothing
-Status: open [correctness] A key or password typed into the app can be refused by the keychain without a word: the platform only logs it.
+Status: open [proof] The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice.
 
 From package D2, read in the platform's bytecode (RELEASE310).
 `Keyring.save` puts the value on a private lane and returns. A keychain that
 is locked, or whose question the person answered with Deny, throws on that
 lane, and the platform writes a line to the log.
 
-- **What is safe now.** Where an older copy is given up for the new one, the
-  new one is read back first (`SecretStore.saveAndCheck`).
-- **What is not.** An ordinary save says nothing when it fails. The person
-  finds an empty field after the next start. Reading back after each save
-  would say so, and would show a second keychain question to somebody who
-  has just refused the first. Which of the two is worse is not measured.
+- **Closed in 3.24.12.** Every save is read back. What the keychain did not
+  keep is used from memory until the app ends, and a notification says that
+  it is not saved. Where the platform finds no keychain at all it takes
+  `NoKeychain`, which is last in line and tells `SecretStore` so; the
+  platform's own stand-in answered a read with the value and lost it at the
+  end. The journey `no-keychain` holds that.
+- **What is left.** Somebody who answers the keychain's question with Deny
+  may be asked a second time, by the read. Not measured on a Mac.
 - **On a Linux without a keyring service** the platform's own fallback
   (`keyring-fallback`) keeps the secrets in its settings, encrypted with a
   master password it asks for. "In the system's keychain only" is not exact
@@ -362,13 +359,14 @@ then lost is not measured. The edit-request watcher does know that somebody
 waits, and could say so.
 
 ### 164. What the project files still do not do
-Status: open [correctness] A project file that is a link is replaced by a real file on save, and two messages about a rack file could say more.
+Status: open [words] Two messages about a rack file could say more.
 
 From package D3 and its one independent review:
 
-- **A linked file stops being one.** `AtomicFiles` moves the new file over
-  the old name, so a `.nmoxapi.json` that is a link into another folder
-  becomes a file of its own, and the other folder keeps the old text.
+- ~~A linked file stops being one.~~ Closed in 3.24.12, for a link to an
+  existing file of the same name. Any other link is still replaced: a
+  repository can carry a link, and following it to a file of another kind
+  would write that file.
 - **A `package.json` that starts with a byte-order mark reads as broken.**
   The studios' own files may carry one since 3.24.1. This one may not, on
   purpose: Prettier does not accept it either and then takes the settings of
@@ -396,41 +394,9 @@ for `gh` (`ShipGateNoRunnerTest` runs the same scripts):
 
 ## Added by 3.23.5 (2026-12-27)
 
-### 160. Run is grey in a new Python or PHP project
-Status: open [missing feature] The toolbar's Run is grey in a project made from the Python or PHP starter, and nothing says why. IGNITION on the rack runs both.
-
-`WebProjectCommands` gives those two kinds a Test and no Run: a PHP page
-needs to know its public folder, and a Python program its first file.
-`RunDevice` answers both (`main.py`, `public/`), so the answer exists one
-module away. Since 3.1.0 a Node project with nothing to run keeps its Run
-and says why when it is pressed, because Run is what a newcomer presses
-first; these two never got that. The journeys `template-python-cli` and
-`template-php-web` hold what is true now: exactly Test can be pressed. Do it
-by asking the rack's own table, not with a second one.
-
-### 161. A few names make a Go starter that cannot build
-Status: open [correctness] A project named `go`, `cmd` or only of signs gets a Go module name that Go refuses.
-
-`ProjectTemplates.goModule` keeps the letters and digits of the project's
-name. `go` and `cmd` are Go's own, and `___` leaves nothing (measured by the
-review of 3.23.5; `my.app`, `2048`, `v2`, `test` and `main` build). The
-wizard could refuse the three, or put `app` in front.
-
 ## Added by 3.23.3 (2026-12-27)
 
 Both were found by the journeys, on their first day.
-
-### 158. SONAR counts no ports where there is no `lsof`
-Status: open [cross-platform] On Windows, and on a Linux machine without `lsof`, SONAR says "0 PORTS LISTENING" and "DEV BAND QUIET". It has not looked.
-
-`PortScanner.scan` starts `lsof` and answers an empty list for every
-exception, so a tool that is missing reads as a machine with nothing on it.
-Seen on `windows-latest`, where the system itself listens on several ports.
-Two parts: say that it could not look (a refusal speaks), and look on
-Windows, where `netstat -ano` names the port and the process. The kill
-button behind VIEW needs the process's name as well, so that nobody ends
-the wrong one. The user guide's line about SONAR is true of macOS and Linux
-only until then.
 
 ### 157. A screen reader hears the rack's switches and cannot press them
 Status: open [correctness] `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it.
@@ -627,7 +593,7 @@ Status: open [security] There is no public suffix list, so two sites under one s
 ## Added by 3.19.0 (2026-12-25)
 
 ### 152. What Run Collection and form uploads do not do
-Status: open [missing feature] Run Collection has no repeats, data file or folders. A yes for a file is for its path, not its contents, and a Text body with GET is dropped in silence.
+Status: open [missing feature] Run Collection has no repeats, data file or folders. A yes for a file is for its path, not its contents.
 
 - A run goes one after the other, with no repeats, no data file and no
   folders inside a collection. (Values carried from one answer to the
@@ -655,18 +621,21 @@ Status: open [missing feature] Run Collection has no repeats, data file or folde
   for the second. An imported `-d` text has the same difference.
 - Copy curl with **File** chosen and no file named gives a command without
   a body, and does not say so. Send refuses the same request.
-- A choice of **Text** with GET still leaves the text out in silence, as it
-  always has. A file with GET is refused in words.
+- A text or a form with GET stays here, and since 3.24.12 a line above the
+  request's tabs says so. Run Collection does not say it. A file with GET is
+  refused in words.
 
 ## Added by 3.18.0 (2026-12-25)
 
 ### 151. What the TypeScript the app carries does not do
-Status: open [missing feature] A clone opened before its `npm install` is judged by TypeScript 7. The portable zip and copies updated from before 3.18.0 carry no compiler.
+Status: open [missing feature] The portable zip and copies updated from before 3.18.0 carry no compiler, and a clone opened before its `npm install` is judged by TypeScript 7.
 
 - The project's version is the one INSTALLED for it, in its folder or one
   above. A clone opened before its `npm install` is taken for a project
   with none, whatever its `package.json` declares, and gets every error
-  version 7 has. When the install brings another version the server is
+  version 7 has. Since 3.24.12 a notice names both versions where
+  `package.json` asks for another major one; it reads the project's own
+  file, not a monorepo root's. When the install brings another version the server is
   started again (`StandIns.look`, every 3 seconds while a server that is
   not the project's own runs, acting when two looks agree).
 - The platform counts a server that ends within its first minute as a
@@ -677,7 +646,9 @@ Status: open [missing feature] A clone opened before its `npm install` is judged
   project is opened again.
 - The portable zip and a copy updated in the app from before 3.18.0
   have none: the compiler belongs to the installers, which are per
-  system, and never to a module, which is not. Linux on ARM and Macs with
+  system, and never to a module, which is not. The zip is one file for all
+  systems, and three compilers would add about 87 MB to it; `INSTALL.md`
+  says what to install instead. Linux on ARM and Macs with
   Intel have no installer of ours.
 - A JavaScript project gets no automatic type packages from it.
 - TypeScript's licence and notices travel in the bundle; a bump follows
@@ -1119,7 +1090,7 @@ declared on it: the one in the test is `file_fdw`.
 ## Added by 3.13.0 (the refresh, 2026-11-13)
 
 ### 143. What the refresh measured and left
-Status: open [correctness] Pins that wait for proof (Gemini, Qwik, Prisma), an install hint that brings too old a Node, and what Dockerize does not do for Yarn.
+Status: open [correctness] Pins that wait for proof (Gemini, Qwik, Prisma), Django on Ubuntu 22.04, and what Dockerize does not do for Yarn.
 
 The sprint's rule was *moved only where proven*. These are the things it
 measured, could not prove or chose not to move, each with the fact that
@@ -1152,10 +1123,10 @@ would change the answer.
 
 **Node floors a learner can fall under.** Astro 7 requires Node 22.23.4
 or newer, SvelteKit 3.2 requires 22.17, Vite 8 requires 22.12; each
-tutorial names its floor. The Linux install hint for the Node spaces is
-still `apt-get install nodejs npm`, which on many distributions installs
-less. Ubuntu 22.04's `python3` (3.10) can no longer install the Django
-pin. The install hints were not rewritten in this release.
+tutorial names its floor. Since 3.24.12 the Linux hint for the Node spaces
+takes Node 24 from NodeSource; it was run on a fresh Ubuntu 22.04, Ubuntu
+24.04 and Debian 12. Ubuntu 22.04's `python3` (3.10) can no longer install
+the Django pin.
 
 **Seen while proving the spaces, not fixed.**
 
@@ -1459,7 +1430,7 @@ open, each with its door, none built:
 ## Added by 3.10.0
 
 ### 139. What TypeScript 7's own server leaves undone
-Status: open [missing feature] TypeScript 7 leaves Angular templates and Vue without intelligence, and Tools ▸ Language Servers says missing on a machine that has only version 7.
+Status: open [missing feature] TypeScript 7 leaves Angular templates and Vue without intelligence.
 
 (3.18.0 puts that compiler in the installers: ledger 151.)
 
@@ -2985,13 +2956,6 @@ The whole record is item 85 in [tech-debt-closed.md](tech-debt-closed.md).
 Status: closed v2.37.8, remainder open [missing feature] Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file.
 
 The whole record is item 82 in [tech-debt-closed.md](tech-debt-closed.md).
-
-### 36. FileTreePanel remains a raw JTree over java.io.File
-Status: closed v1.64.0, remainder open [correctness] Four kits (Classic, PWA, accessibility, translation) write `index.html` on disk even when it is open in an editor.
-
-The whole record is item 36 in [tech-debt-closed.md](tech-debt-closed.md).
-The four places: `ClassicKit.java:280` and `:293`, `PwaKit.java:348`,
-`A11yKit.java:239`, `I18nKit.java:260`.
 
 ### 26. Vendored js-debug invisible to the SBOM
 Status: closed v3.13.0, remainder open [proof] The js-debug adapter was not measured on Node 20 or 21, no breakpoint in Chrome was walked after its bump, and the product's own licence is missing from the published SBOM.

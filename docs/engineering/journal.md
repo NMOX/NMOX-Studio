@@ -20,6 +20,33 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-30: v3.24.12
+
+Nothing typed is lost quietly (L1), and the first hour (N1), of the 3.25
+work order.
+
+1. **Reading back is not enough where a stand-in answers.** On a system with
+   no keychain the platform keeps the secret in a map in memory. The read
+   gives the right value, and the value is gone at the next start. A last
+   provider in the line, ours, is how we know that nobody better was found.
+2. **A link is somebody's choice, and not always the person's.** The plan
+   said to write to what a link points at. A repository can hold a link, so
+   that would have let a clone choose which file is written over. The same
+   name is the bound.
+3. **Kept before, let go after, in one lane.** A connection the file refused
+   is written down before the save that carries it and struck out in the
+   task of the write that landed. At any moment it is in one of the two.
+4. **A hint is a program, and it is run two ways.** A person pastes it into
+   a terminal; SOLDER runs it without a shell, where `&&` is an argument. The
+   hints that joined two commands had never worked there. A test splits
+   each hint the way each of the two does.
+5. **A tool that is missing read as an answer.** SONAR's empty list meant
+   "no ports" and "no `lsof`". The two need two shapes, not two readings of
+   one.
+6. **A new check must be seen to fail first.** The journey that types a key
+   without a keychain was run against an app with the fix taken out, and
+   stopped at "the person is told".
+
 ## 2026-12-30: v3.24.11
 
 What a server that only reads asks the network for (H2 of the 3.25 work
