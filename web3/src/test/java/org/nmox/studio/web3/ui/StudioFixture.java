@@ -83,6 +83,10 @@ final class StudioFixture implements AutoCloseable {
     StudioFixture(File dir) throws Exception {
         org.nmox.studio.core.util.PersonalState.setBaseForTest(personal);
         System.setProperty("user.home", dir.getAbsolutePath());
+        // the window probes the usual address of a local chain as it opens, and this machine may be running one
+        Web3StudioTopComponent.dial = url -> !url.equals(LOCAL) ? new JsonRpcClient(url) : new JsonRpcClient(url, (to, body) -> {
+            throw new java.net.ConnectException("no chain of this test's is there");
+        });
         Web3StudioTopComponent[] made = new Web3StudioTopComponent[1];
         SwingUtilities.invokeAndWait(() -> made[0] = new Web3StudioTopComponent());
         window = made[0];
@@ -96,6 +100,7 @@ final class StudioFixture implements AutoCloseable {
         edt(() -> window.watch.stopWatch());
         settle();
         ((SaveLane) staticField("SAVES")).flush(5, TimeUnit.SECONDS);
+        Web3StudioTopComponent.dial = JsonRpcClient::new;
         System.setProperty("user.home", home);
         org.nmox.studio.core.util.PersonalState.setBaseForTest(null);
         try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(personal)) {
