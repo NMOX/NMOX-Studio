@@ -179,12 +179,12 @@ class GrammarRegexesCompileGateTest {
      * the machine is. The engine's own limit for a line does not help: it is
      * asked between two searches, and this is one.
      */
-    private static boolean doubles(String pattern, String unit) {
-        byte[] source = pattern.getBytes(StandardCharsets.UTF_8);
+    private static boolean doubles(String pattern, String unit) throws ReflectiveOperationException {
         byte[] line = ("x = " + unit.repeat(40) + "\n").getBytes(StandardCharsets.UTF_8);
+        var compiled = OnigRegExp.class.getDeclaredField("regex"); // the engine's own, as it compiled and rewrote it
+        compiled.setAccessible(true);
         try {
-            new org.joni.Regex(source, 0, source.length, org.joni.Option.CAPTURE_GROUP,
-                    org.jcodings.specific.UTF8Encoding.INSTANCE, org.joni.Syntax.DEFAULT, org.joni.WarnCallback.NONE)
+            ((org.joni.Regex) compiled.get(new OnigRegExp(pattern)))
                     .matcher(line, 0, line.length, java.util.concurrent.TimeUnit.SECONDS.toNanos(5))
                     .searchInterruptible(0, line.length, org.joni.Option.NONE);
             return false;
