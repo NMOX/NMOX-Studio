@@ -198,17 +198,25 @@ public class BlackboxDevice extends RackDevice {
 
     /**
      * The timeline's Export, pressed in a window opened in {@code openedIn}:
-     * the file it wrote, or null when another project is open by now. The
+     * the writing, or null when another project is open by now. The
      * tape would have gone into a project the window was never opened for.
      */
-    java.io.File exportFrom(java.io.File openedIn) throws java.io.IOException {
+    org.openide.util.RequestProcessor.Task exportFrom(java.io.File openedIn,
+            java.util.function.Consumer<java.io.File> wrote, java.util.function.Consumer<Exception> failed) {
         if (AskedIn.project(openedIn).left(projectDir(), () -> org.nmox.studio.rack.service.SpokenRefusal.say(
                 getTitle() + ": nothing was exported, because this window was opened in "
                 + PlainText.visible(openedIn.getName()) + " and another project is open now. "
                 + "Press VIEW in the open one to export into it."))) {
             return null;
         }
-        return exportTape(openedIn);
+        return DISK.post(() -> {
+            try {
+                java.io.File log = exportTape(openedIn);
+                SwingUtilities.invokeLater(() -> wrote.accept(log));
+            } catch (java.io.IOException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> failed.accept(ex));
+            }
+        });
     }
 
     /**
@@ -298,18 +306,12 @@ public class BlackboxDevice extends RackDevice {
         // this window stays open beside the rack: the project it was opened in is taken here
         java.io.File openedIn = projectDir();
         export.addActionListener(e -> {
-            try {
-                java.io.File log = exportFrom(openedIn);
-                if (log == null) {
-                    return; // another project is open, and that has been said
-                }
+            exportFrom(openedIn, log -> {
                 south.add(new JLabel("wrote " + log.getName()));
                 south.revalidate();
-            } catch (Exception ex) {
-                org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor.Message(
-                        org.nmox.studio.core.util.PlainDialogs.plain("Could not export the flight log: " + ex.getMessage(), "Message"),
-                        org.openide.NotifyDescriptor.ERROR_MESSAGE));
-            }
+            }, ex -> org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor.Message(
+                    org.nmox.studio.core.util.PlainDialogs.plain("Could not export the flight log: " + ex.getMessage(), "Message"),
+                    org.openide.NotifyDescriptor.ERROR_MESSAGE)));
         });
         south.add(export);
         JPanel stats = new JPanel(new FlowLayout(FlowLayout.LEADING));

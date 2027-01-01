@@ -94,7 +94,7 @@ class WindowsBesideTheRackTest {
         BlackboxDevice blackbox = inTheShop(product, BlackboxDevice.class);
         toTheBlog();
 
-        assertThat(blackbox.exportFrom(shop.toFile())).isNull();
+        assertThat(blackbox.exportFrom(shop.toFile(), log -> { }, ex -> { })).isNull();
 
         assertThat(blog.resolve(".nmox")).doesNotExist();
         assertThat(shop.resolve(".nmox")).doesNotExist();
@@ -134,7 +134,22 @@ class WindowsBesideTheRackTest {
         BlackboxDevice blackbox = inTheShop(false, BlackboxDevice.class);
         TestDevice veritas = (TestDevice) rack.getDevices().get(1);
 
-        assertThat(blackbox.exportFrom(shop.toFile())).isFile();
+        java.util.concurrent.CountDownLatch thinks = new java.util.concurrent.CountDownLatch(1);
+        BlackboxDevice.DISK.post(() -> {
+            try {
+                thinks.await(20, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        List<Object> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var writing = blackbox.exportFrom(shop.toFile(), heard::add, heard::add);
+        assertThat(shop.resolve(".nmox/flight-log.txt")).as("the press came back before the disk").doesNotExist();
+        thinks.countDown();
+        writing.waitFinished();
+        SwingUtilities.invokeAndWait(() -> { });
+        assertThat(heard).containsExactly(shop.resolve(".nmox/flight-log.txt").toFile());
+        assertThat(shop.resolve(".nmox/flight-log.txt")).isNotEmptyFile();
         boolean[] started = {false};
         SwingUtilities.invokeAndWait(() -> started[0] = veritas.rerunFailed(shop.toFile(), List.of("adds_up")));
 

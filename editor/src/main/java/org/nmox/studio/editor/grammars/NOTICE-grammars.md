@@ -321,6 +321,13 @@ naming it and one character behind it, so `if name ="a b"` lost its opening
 quote; it stops before the operator now. And a Ruby heredoc in SQL, Haml or
 Slim is a string, because there is no grammar for those here.
 
+`csharp` and `cpp` are changed once more (3.24.22). Where a group calls itself
+for a nested bracket, upstream's patterns could take the space before that
+bracket in two ways, and each bracket that was opened and never closed doubled
+the time: a line of C# with two dozen `( ` took half a minute. Now there is
+one way. What is matched is the same, place and groups, on 1.5 million lines
+made of brackets, names and spaces.
+
 Only those patterns change. Re-run the script when one of these grammars is
 bumped; it stops if it finds neither the upstream pattern nor its rewrite.
 `GrammarRegexesCompileGateTest` compiles every pattern of every registered

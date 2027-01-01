@@ -169,6 +169,57 @@ class GrammarRegexesCompileGateTest {
         assertThat(all).filteredOn(p -> MISREAD.matcher(p.source()).find()).isEmpty();
     }
 
+    /** What a line may repeat: an opened bracket that is never closed, with and without something behind it, and what has no bracket. */
+    private static final List<String> REPEATED = List.of("(", "( ", "(a, ", "[", "[ ", "{", "{ ", "<", "< ", "<a, ", "a ", "a.", "\"", "'", " ", "a");
+
+    /**
+     * Whether the time doubles with each repetition of {@code unit}. Forty of
+     * them are then more steps than a machine makes in a day, and some
+     * thousand when it does not double, so the limit does not ask how fast
+     * the machine is. The engine's own limit for a line does not help: it is
+     * asked between two searches, and this is one.
+     */
+    private static boolean doubles(String pattern, String unit) {
+        byte[] source = pattern.getBytes(StandardCharsets.UTF_8);
+        byte[] line = ("x = " + unit.repeat(40) + "\n").getBytes(StandardCharsets.UTF_8);
+        try {
+            new org.joni.Regex(source, 0, source.length, org.joni.Option.CAPTURE_GROUP,
+                    org.jcodings.specific.UTF8Encoding.INSTANCE, org.joni.Syntax.DEFAULT, org.joni.WarnCallback.NONE)
+                    .matcher(line, 0, line.length, java.util.concurrent.TimeUnit.SECONDS.toNanos(5))
+                    .searchInterruptible(0, line.length, org.joni.Option.NONE);
+            return false;
+        } catch (InterruptedException tooLong) {
+            return true;
+        }
+    }
+
+    @Test
+    @DisplayName("no pattern takes twice as long for each bracket that a line opens and does not close (3.24.22)")
+    void nothingDoubles() throws Exception {
+        assertThat(doubles("(?<tuple>\\s*\\((?:[^\\(\\)]|\\g<tuple>)+\\))", "( ")).as("as the C# grammar had it").isTrue();
+
+        Registered set = GrammarDependenciesLoadGateTest.registered();
+        List<Pattern> all = new ArrayList<>();
+        for (var registration : set.resources().entrySet()) {
+            if (registration.getValue().startsWith("/org/nmox/")) {
+                try (InputStream in = set.open(registration.getKey())) {
+                    patterns(new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8)), registration.getValue(), "", all);
+                }
+            }
+        }
+        assertThat(all.size()).as("patterns read").isGreaterThan(10_000);
+        List<String> doubling = new ArrayList<>();
+        for (Pattern p : all) {
+            for (String unit : REPEATED) {
+                if (doubling.size() < 5 && doubles(asCompiled(p), unit)) {
+                    doubling.add(p.grammar() + " " + p.where() + "/" + p.key() + " on '" + unit + "': " + p.source());
+                }
+            }
+        }
+        assertThat(doubling).as("one such line holds the editor; two ways to take the same character are the reason "
+                + "(scripts/rewrite-grammar-lookbehinds.py, C#)").isEmpty();
+    }
+
     @Test
     @DisplayName("what these languages have learned lately is coloured (VS Code 1.151.1)")
     void newerSyntax() throws Exception {
