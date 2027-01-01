@@ -157,6 +157,7 @@ ui.tasks.TasksTopComponent.confirmRemoveCard | guarded 1 | the board the dialog 
 ui.tasks.TasksTopComponent.editCardDialog | guarded 1 | the board the dialog was opened over
 ui.tasks.TasksTopComponent.editRetroDialog | guarded 1 | the board the dialog was opened over
 ui.tasks.TasksTopComponent.editSprint | guarded 1 | the board the dialog was opened over
+ui.tasks.TasksTopComponent.left | display 1 | gives back what was typed in an answer that was refused
 ui.tasks.TasksTopComponent.newCardDialog | guarded 1 | the board the dialog was opened over
 ui.tasks.TasksTopComponent.newColumnDialog | guarded 1 | the board the dialog was opened over
 ui.tasks.TasksTopComponent.setLabelDialog | guarded 1 | the board the dialog was opened over

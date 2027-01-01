@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.json.JSONObject;
 import org.nmox.studio.core.util.AtomicFiles;
+import org.nmox.studio.core.util.Containment;
 
 /**
  * Block Studio persistence: the block tree lives in
@@ -126,8 +127,8 @@ public final class BlockIO {
      * shared package of the same repository. Null when it is where it says.
      */
     static Path behindALink(File projectDir, String tag) throws IOException {
-        Path folder = componentFile(projectDir, tag).toPath().getParent().toRealPath();
-        return folder.startsWith(projectDir.toPath().toRealPath()) ? null : folder;
+        return Containment.resolve(projectDir, "src/components") != null ? null
+                : componentFile(projectDir, tag).toPath().getParent().toRealPath();
     }
 
     /**

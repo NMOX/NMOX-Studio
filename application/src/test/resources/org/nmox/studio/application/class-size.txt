@@ -66,6 +66,8 @@ ui/src/main/java/org/nmox/studio/ui/browser/fx/DevToolsPanel.java 1543
 
 ui/src/main/java/org/nmox/studio/ui/irc/IrcTopComponent.java 2372
 
+ui/src/main/java/org/nmox/studio/ui/tasks/TaskBoard.java 1000 +8 a card without an id gets one from its place, so a file that is read again is the same board
+
 ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +165 what a dialog or a menu answers belongs to the board it was asked over, and a change made during a load is kept; the file is noted before it is read, so a pull during the load is not written over; a card the disk refused is tried again, not read away; what was typed in an answer that came too late is given back, and a board that is only read is not asked about
 
 web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +108 what a question, a scan, a gas report or a receipt answers belongs to the project that asked, and Deploy sends what was built last; a secret address is one project's
