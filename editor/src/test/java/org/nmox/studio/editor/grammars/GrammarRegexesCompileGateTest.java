@@ -183,13 +183,10 @@ class GrammarRegexesCompileGateTest {
      * the machine is. The engine's own limit for a line does not help: it is
      * asked between two searches, and this is one.
      */
-    private static boolean doubles(String pattern, String before, String unit, int seconds) throws ReflectiveOperationException {
+    private static boolean doubles(org.joni.Regex pattern, String before, String unit, int seconds) {
         byte[] line = (before + unit.repeat(40) + "\n").getBytes(StandardCharsets.UTF_8);
-        var compiled = OnigRegExp.class.getDeclaredField("regex"); // the engine's own, as it compiled and rewrote it
-        compiled.setAccessible(true);
         try {
-            ((org.joni.Regex) compiled.get(new OnigRegExp(pattern)))
-                    .matcher(line, 0, line.length, java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds))
+            pattern.matcher(line, 0, line.length, java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds))
                     .searchInterruptible(0, line.length, org.joni.Option.NONE);
             return false;
         } catch (InterruptedException tooLong) {
@@ -197,11 +194,22 @@ class GrammarRegexesCompileGateTest {
         }
     }
 
+    /** The engine's own, as it compiled and rewrote it. */
+    private static org.joni.Regex engine(String pattern) {
+        try {
+            var compiled = OnigRegExp.class.getDeclaredField("regex");
+            compiled.setAccessible(true);
+            return (org.joni.Regex) compiled.get(new OnigRegExp(pattern));
+        } catch (ReflectiveOperationException moved) {
+            throw new AssertionError(moved);
+        }
+    }
+
     @Test
     @DisplayName("no pattern takes twice as long for each piece that a line repeats: an open bracket (3.24.22), a star, a digit (3.24.23)")
     void nothingDoubles() throws Exception {
-        assertThat(doubles("(?<tuple>\\s*\\((?:[^\\(\\)]|\\g<tuple>)+\\))", "x = ", "( ", 1)).as("as the C# grammar had it").isTrue();
-        assertThat(doubles("([0-9]+(_?))+(\\.)([0-9]+)", "x = ", "1", 1)).as("as the V grammar had a number").isTrue();
+        assertThat(doubles(engine("(?<tuple>\\s*\\((?:[^\\(\\)]|\\g<tuple>)+\\))"), "x = ", "( ", 1)).as("as the C# grammar had it").isTrue();
+        assertThat(doubles(engine("([0-9]+(_?))+(\\.)([0-9]+)"), "x = ", "1", 1)).as("as the V grammar had a number").isTrue();
 
         Registered set = GrammarDependenciesLoadGateTest.registered();
         List<Pattern> all = new ArrayList<>();
@@ -215,9 +223,10 @@ class GrammarRegexesCompileGateTest {
         assertThat(all.size()).as("patterns read").isGreaterThan(10_000);
         List<String> doubling = java.util.Collections.synchronizedList(new ArrayList<>());
         all.parallelStream().forEach(p -> {
+            org.joni.Regex engine = engine(asCompiled(p));
             for (String before : BEFORE) {
                 for (String unit : REPEATED) {
-                    if (doubling.size() < 5 && doubles(asCompiled(p), before, unit, 5)) {
+                    if (doubling.size() < 5 && doubles(engine, before, unit, 5)) {
                         doubling.add(p.grammar() + " " + p.where() + "/" + p.key() + " on '" + before + "' and '" + unit + "': " + p.source());
                     }
                 }
