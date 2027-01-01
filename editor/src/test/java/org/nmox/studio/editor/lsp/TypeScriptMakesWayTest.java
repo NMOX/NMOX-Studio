@@ -204,6 +204,40 @@ class TypeScriptMakesWayTest {
     }
 
     @Test
+    @DisplayName("a folder that had no such link is looked through again for the next start, for a pull can bring one")
+    void theNextStartLooksAgain() throws Exception {
+        LinksElsewhere.Target real = LinksElsewhere.target;
+        java.util.function.BooleanSupplier system = ServerTrust.windows;
+        LinksElsewhere.target = link -> "\\\\evil.example\\share";
+        java.util.concurrent.Semaphore back = new java.util.concurrent.Semaphore(0);
+        try {
+            have(null);
+            Path project = Files.createDirectories(tmp.resolve("pulled"));
+            ServerTrust.windows = () -> true;
+            ServerHello.platformWaits = () -> true;
+            ServerHello.again = () -> {
+                back.release();
+                return true;
+            };
+            assertThat(served(project)).as("it is being looked at").isEqualTo("none");
+            assertThat(back.tryAcquire(30, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThat(ServerHello.asked("links in " + project.toFile(), () -> false)).as("the answer is kept until the server is there").isTrue();
+            ServerHello.platformWaits = () -> false;
+            assertThat(served(project)).as("no link").isEqualTo(app.getPath());
+            Files.createSymbolicLink(project.resolve("far"), Path.of("beside"));
+            ServerHello.platformWaits = () -> true;
+            assertThat(served(project)).isEqualTo("none");
+            assertThat(back.tryAcquire(30, java.util.concurrent.TimeUnit.SECONDS)).as("looked at again").isTrue();
+            assertThat(served(project)).isEqualTo("none");
+            assertThat(ServerTrust.tookRefusal()).as("the link is seen").isTrue();
+        } finally {
+            LinksElsewhere.target = real;
+            ServerTrust.windows = system;
+            ServerHello.forgetForTest();
+        }
+    }
+
+    @Test
     @DisplayName("while the window waits for the client, the look is made beside it: nothing yet, and the editors come back")
     void theLookHoldsNoWindow() throws Exception {
         LinksElsewhere.Target real = LinksElsewhere.target;

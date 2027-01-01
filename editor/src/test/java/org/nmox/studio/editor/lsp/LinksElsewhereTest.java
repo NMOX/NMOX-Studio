@@ -82,7 +82,7 @@ class LinksElsewhereTest {
     }
 
     @Test
-    @EnabledOnOs(OS.WINDOWS)
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: another machine's path is one only there")
     @DisplayName("on Windows, a link as the system stores it")
     void aRealOne(@TempDir Path tmp) throws Exception {
         Files.createSymbolicLink(tmp.resolve("far"), Path.of("\\\\nobody.invalid\\share\\o.d.ts"));

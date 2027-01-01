@@ -589,7 +589,7 @@ class PullDiagnosticsTest {
                 .isPositive().isLessThan(src.indexOf("return described(command.get(0), process, serverIn, serverOut);"));
         assertThat(src).as("TypeScript 7's server is started in one place, and that place asks")
                 .containsOnlyOnce("TsNative.command(")
-                .contains("return launch(lookup, TsNative.command(exe), asking.offline() ? TsNative.fetchNothing() : null, asking);");
+                .contains("launch(lookup, tsc, asking.offline() ? TsNative.fetchNothing() : null, asking);");
         // the same server once more, where the folder lost its trust while it was being started (3.24.11)
         String again = "return launch(lookup, command, initOptions, asking);";
         assertThat(src).containsOnlyOnce(again);

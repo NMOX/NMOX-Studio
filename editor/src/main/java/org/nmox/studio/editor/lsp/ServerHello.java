@@ -606,6 +606,13 @@ final class ServerHello {
         }
     }
 
+    /** The answer to this was for one start, and the next one asks anew. */
+    static void forget(String what) {
+        synchronized (ASKED) {
+            ASKED.remove(what);
+        }
+    }
+
     private static void ask(Asked it, BooleanSupplier probe) {
         boolean said = false;
         boolean news;

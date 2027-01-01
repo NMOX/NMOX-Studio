@@ -44,6 +44,31 @@ final class LinksElsewhere {
     private LinksElsewhere() {
     }
 
+    /**
+     * Whether this server is not to be started for {@code project} now:
+     * either it waits for trust, and that is said, or the folder is still
+     * being looked through beside the window, and the editors come back.
+     */
+    static boolean holdsBack(String command, File project) {
+        if (!ServerTrust.followsLinks(command, project)) {
+            return false;
+        }
+        Boolean stays = ServerHello.asked(question(project), () -> !mayLead(project));
+        if (Boolean.FALSE.equals(stays)) {
+            ServerTrust.waits(command, project, true);
+        }
+        return !Boolean.TRUE.equals(stays);
+    }
+
+    /** It is there. For the next start the folder is looked through again, since a pull can bring a link. */
+    static void started(File project) {
+        ServerHello.forget(question(project));
+    }
+
+    private static String question(File project) {
+        return "links in " + project;
+    }
+
     static boolean mayLead(File project) {
         Path top = top(project);
         return look(top, machine(top.toString()));
