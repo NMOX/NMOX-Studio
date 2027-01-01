@@ -31,6 +31,8 @@ public final class FilePulse {
     private long lastMtime;
     private long lastSize;
     private boolean primed;
+    /** Held while one looks and tells. Not the pulse itself, which {@link #stop} takes under its owner's lock. */
+    private final Object looking = new Object();
 
     private volatile boolean running;
     private Thread thread;
@@ -69,8 +71,14 @@ public final class FilePulse {
         }
     }
 
-    /** One synchronous poll: fire when the stamp moved since last tick. */
+    /** One synchronous poll: fire when the stamp moved since last tick. One who comes while another looks hears nothing new only after that was told. */
     public void tick() {
+        synchronized (looking) {
+            look();
+        }
+    }
+
+    private void look() {
         long mtime = file.isFile() ? file.lastModified() : -1;
         long size = file.isFile() ? file.length() : -1;
         if (!primed) {

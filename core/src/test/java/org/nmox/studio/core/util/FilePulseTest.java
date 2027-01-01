@@ -104,4 +104,40 @@ class FilePulseTest {
             pulse.stop();
         }
     }
+
+    @Test
+    @DisplayName("one who asks while another is about to tell waits for it: nothing new is only said after the news")
+    void nobodyIsToldNothingBeforeTheNews() throws Exception {
+        Path file = dir.resolve(".nmoxapi.json");
+        Files.writeString(file, "{}");
+        List<String> order = java.util.Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch noticed = new CountDownLatch(1);
+        CountDownLatch tell = new CountDownLatch(1);
+        FilePulse pulse = new FilePulse(file.toFile(), (m, s) -> {
+            noticed.countDown();
+            try {
+                tell.await();
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            }
+            order.add("told");
+        });
+        pulse.tick(); // prime
+        Files.writeString(file, "{\"collections\": []}");
+        Thread loop = new Thread(pulse::tick, "the pulse's own");
+        Thread other = new Thread(() -> {
+            pulse.tick();
+            order.add("answered");
+        }, "another");
+        loop.start();
+        assertThat(noticed.await(30, TimeUnit.SECONDS)).isTrue();
+        other.start();
+        while (other.getState() != Thread.State.BLOCKED && other.getState() != Thread.State.TERMINATED) {
+            Thread.onSpinWait();
+        }
+        tell.countDown();
+        loop.join(30_000);
+        other.join(30_000);
+        assertThat(order).containsExactly("told", "answered");
+    }
 }
