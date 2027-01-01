@@ -726,10 +726,10 @@ public final class BlockStudioTopComponent extends TopComponent {
     }
 
     /** The last save of the components on the canvas was refused by the disk, so the file does not hold them. EDT. */
-    private boolean unsaved;
+    private volatile boolean unsaved;
 
     /** The window was closed and not shown again. EDT. */
-    private boolean closed;
+    private volatile boolean closed;
 
     /** Notes how a save ended, unless the components it was of have left the canvas. EDT. */
     private void saveEnded(BlockWorkspace of, boolean refusedByTheDisk) {
