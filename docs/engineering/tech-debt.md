@@ -35,11 +35,10 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-45 items.
+44 items.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 187 | security | In a repository that came as an archive, a command of the git window that writes or compares files runs the filter programs its own settings name, unasked. |
 | 185 | security | From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included. |
 | 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
@@ -104,7 +103,7 @@ code again is a decision; one you only remember making is a guess.
 
 | Item | Kind | What stands | Reopens when |
 |---|---|---|---|
-| 135 | security | Git runs only in a repository that is trusted; the platform's own Git module asks before it runs a hook, and runs a repository's filter programs unasked (item 187). | a person finds the notice in each session a nuisance. |
+| 135 | security | Git runs only in a repository that is trusted; the platform's own Git module asks before it runs a hook or a filter in one that is not. | a person finds the notice in each session a nuisance. |
 | 42 | security | An installed plugin's `descriptor()` and `build()` run when a saved rack is restored. | a rack full of plugins measurably slows the start. |
 | 12 | security | Contract Studio never signs. Left out with it: a `forge init` wizard and a field for the WebSocket address. | there is a hardware-wallet story in which the key never enters the IDE. |
 | 133 | correctness | A server's refusal for a file in no project is logged SEVERE by the platform. | an answer that is not a refusal is still logged that way. |
@@ -134,44 +133,6 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
-
-## Added by 3.24.20 (2026-12-31)
-
-### 187. Commands of the git window run the filter programs a repository names
-Status: open [security] In a repository that came as an archive, a command of the git window that writes or compares files runs the filter programs its own settings name, unasked.
-
-Found while item 166 was closed. Git lets a repository's settings name a
-program that a file goes through on its way to the disk or back
-(`filter.<name>.smudge` and `.clean` in `.git/config`, asked for by a line in
-`.gitattributes`). JGit runs them.
-
-- **Measured on 2026-12-31** with the app's own copy and the client the git
-  window calls, on a file of the same length and another time, which is what
-  an unpacked archive holds:
-
-  | Runs a filter | Runs none |
-  |---|---|
-  | switching a branch, merge, cherry-pick, rebase, pull | status, conflicts, submodule status |
-  | reset (mixed, or of files), stash and its apply | commit, stage, remove, rename, reset (soft, hard) |
-  | annotations of the working file, a diff of index and working tree | a diff of anything else, log, fetch, push |
-  | taking back the changes to a file, a revert (`clean`, in some states of the file) | |
-
-- **Opening the folder runs none.** The status the platform asks for by itself
-  never ties its reader of the files to the walk (`setDirCacheIterator`), and
-  without that JGit looks up no filter. JGit's own `Git.status()` does run
-  one; nothing in the app calls it by itself.
-- **How far it reaches.** As with hooks: a clone brings no settings, an
-  unpacked archive with its `.git` folder does. The person has to start one of
-  these commands in it.
-- **The question before a hook does not help.** It comes when the merge is
-  about to be committed, and the files are written by then. JGit reads the
-  settings once for each walk, not before each filter.
-- **Where it can be asked.** Right before it starts a filter, and on the same
-  thread, JGit asks `FilterCommandRegistry.isRegistered` whether it has one of
-  its own by that name. The registry is a private map that is not final, so a
-  map of ours can stand there as `HookReader` stands in the settings: a yes
-  answers "no" and JGit starts the program, a No answers "yes" and hands out a
-  filter that changes nothing. Read from the 7.6.0 class file, not built yet.
 
 ## Added by 3.24.19 (2026-12-31)
 
@@ -2140,7 +2101,7 @@ Decided in 3.5.6 and written here so that each can be decided again.
   hand.
 
 ### 135. Git and trust: what 3.5.7 gated and what it left (3.5.7)
-Status: standing [security] Git runs only in a repository that is trusted; the platform's own Git module asks before it runs a hook, and runs a repository's filter programs unasked (item 187). Reopens when: a person finds the notice in each session a nuisance.
+Status: standing [security] Git runs only in a repository that is trusted; the platform's own Git module asks before it runs a hook or a filter in one that is not. Reopens when: a person finds the notice in each session a nuisance.
 
 - **Gated:** the status-line chip's nine spawns (`git status`, `gh`), line
   blame, the Standup's `git log`. Each runs only when the repository's
@@ -2155,7 +2116,7 @@ Status: standing [security] Git runs only in a repository that is trusted; the p
   status, a diff and staging a file ran nothing of the repository's. A
   commit did, and asks first since package T1, as every command that runs a
   hook does since 3.24.20 (item 166). A checkout, a merge and others run the
-  filter (item 187).
+  filter, and ask first since 3.24.21 (items 187 and 188).
 - **A user's own repository waits too** until it is trusted once: the
   count, ahead and behind, and blame are absent in a repository opened
   from disk and never run. **Since 3.5.10 it says so when it is opened**:

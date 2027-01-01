@@ -67,11 +67,10 @@ JSON file in `~/.nmox/devices.d/` is a new device on the shelf, with no
 Java and no restart.
 
 **The laws are tests, not intentions.** Private keys never touch the
-IDE. A cloned repo's code never runs without your yes; the one known gap,
-git filters in an unpacked archive, is in [SECURITY.md](SECURITY.md). Every
-read is bounded. Secrets go to the system's keychain, or encrypted into the
-app's settings on Windows and on a Linux without one, and never into a
-project file. Quitting ends every process the app started, except a
+IDE. A cloned repo's code never runs without your yes. Every read is
+bounded. Secrets go to the system's keychain, or encrypted into the app's
+settings on Windows and on a Linux without one, and never into a project
+file. Quitting ends every process the app started, except a
 background child that had already left its script. Each law was paid for by
 a shipped bug and is held by a gate that fails the build, and every refusal
 says why.

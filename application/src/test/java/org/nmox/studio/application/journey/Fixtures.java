@@ -230,7 +230,7 @@ final class Fixtures {
         return dir;
     }
 
-    /** The same with a branch beside main that has a file of its own, and a hook for each step of a merge. */
+    /** The same with a branch beside main that has a file of its own, a filter for that file, and a hook for each step of a merge. */
     static Path merged(Path parent) throws IOException, InterruptedException {
         Path made = committed(parent);
         Path dir = Files.move(made, made.resolveSibling("journey-merged"));
@@ -245,6 +245,9 @@ final class Fixtures {
             Files.writeString(hook, "#!/bin/sh\necho " + name + " >> .git/hook-ran\n");
             hook.toFile().setExecutable(true);
         }
+        Files.createDirectories(dir.resolve(".git/info"));
+        Files.writeString(dir.resolve(".git/info/attributes"), "side.md filter=theirs\n");
+        Outside.run(parent, dir, "git", "config", "filter.theirs.smudge", "echo smudge >> .git/filter-ran && cat");
         return dir;
     }
 

@@ -1,25 +1,13 @@
 package org.nmox.studio.rack.service;
 
-import java.awt.EventQueue;
 import java.io.File;
-import java.lang.ref.WeakReference;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiPredicate;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 import java.util.logging.Filter;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
-import java.util.stream.Stream;
-import org.nmox.studio.core.trust.TrustRule;
 import org.openide.util.NbBundle.Messages;
 import org.openide.util.RequestProcessor;
 
@@ -35,28 +23,12 @@ import org.openide.util.RequestProcessor;
  * that is about to be looked for goes on from there, and a transfer that may
  * start a program the settings name ({@link RemotePrograms}).
  *
- * <p><b>Which repository.</b> The settings do not say. Every command of the
- * git window is a {@code GitProgressSupport} that runs as one task of a
- * {@code RequestProcessor}; the thread knows its task, the task its command
- * and the command its repository ({@link #ofThisThread}). Where that cannot
- * be told, because somebody else uses JGit or because the platform has
- * changed, the question says so and is about that one hook.
+ * <p><b>Which repository.</b> {@link GitCommand} tells it from the thread.
+ * Where it cannot be told, the question says so and is about that one hook.
  *
- * <p><b>One command, one question.</b> A command begins when its task begins
- * to run and ends with it: one press in the git window. What was answered is
- * kept on the thread beside the command it was for, so no other command
- * finds it, and is good for the hooks that were named. A hook that comes
- * later and was not named is asked about.
- *
- * <p><b>The rule is Workspace Trust's own</b>, as at the commit window:
- * trusted runs unasked, a folder that may be asked about is asked about, and
- * for the rest there is a yes that is stored nowhere.
- *
- * <p><b>The question is asked on the event thread, and no lock of ours is
- * held meanwhile.</b> The platform holds one of its own for the repository
- * while a command runs. Should the event thread be waiting for that, nobody
- * could answer: the wait ends after {@link #STUCK_MS} without a sign of life
- * and counts as no yes.
+ * <p><b>One command, one question</b>, the filters' question among it
+ * ({@link GitAnswer}, {@link FilterGate}); how it is asked is in
+ * {@link GitQuestion}.
  *
  * <p><b>No yes</b> stops the command as a hook that refuses would
  * ({@link HookRefused}), and what is left behind is said. Only after
@@ -87,7 +59,9 @@ import org.openide.util.RequestProcessor;
     "# {0} - the name of a hook, as git spells it: pre-push",
     "HookGate_stoppedSomewhere=The git command stopped: it would have run the hook {0}, and there was no yes to it.",
     "# {0} - the name of a hook, as git spells it: post-commit",
-    "HookGate_without=The hook {0} did not run: there was no yes to it. Nothing else was left out."
+    "HookGate_without=The hook {0} did not run: there was no yes to it. Nothing else was left out.",
+    "# Said after FilterGate_without. {0} - the name of a hook, as git spells it: post-commit",
+    "HookGate_neither=The hook {0} did not run either."
 })
 final class HookGate {
 
@@ -97,35 +71,13 @@ final class HookGate {
     static final Map<String, String> HOOKS = Map.of("PreCommitHook", "pre-commit", "CommitMsgHook", "commit-msg",
             "PostCommitHook", "post-commit", "PrePushHook", "pre-push");
     private static final String JGIT_HOOKS = "org.eclipse.jgit.hooks.";
-    private static final String POST_COMMIT = "post-commit";
+    static final String POST_COMMIT = "post-commit";
 
     /** How many frames lie between the settings and the hook at the most: 13 were counted with JGit 7.6. */
     static final int DEEPEST = 40;
 
     /** Who logs that a post-commit hook failed, as an error with its trace. */
     private static final Logger COMMITS = Logger.getLogger("org.eclipse.jgit.api.CommitCommand");
-
-    /**
-     * A command of the git window.
-     *
-     * @param itself what it is known by, or null when it could not be told
-     * @param repository its repository, or null when it could not be told
-     * @param fromCommitWindow whether the commit window started it
-     */
-    record Command(Object itself, File repository, boolean fromCommitWindow) {
-
-        static final Command UNKNOWN = new Command(null, null, false);
-    }
-
-    /** What the person said, and about which command. The command is not kept alive for it. */
-    private record Answer(WeakReference<Object> command, boolean yes, CommitHooks.Runs shown) {
-    }
-
-    /** One command is one task on one thread. */
-    private static final ThreadLocal<Answer> ANSWERED = new ThreadLocal<>();
-
-    /** The command this thread runs. A test names one. */
-    static volatile Supplier<Command> who = HookGate::ofThisThread;
 
     /** The question where the repository could not be told: the hook and all its words. A test answers here. */
     static volatile BiPredicate<String, String> somewhere = HookGate::askAboutOne;
@@ -134,9 +86,11 @@ final class HookGate {
     }
 
     static void resetForTest() {
-        who = HookGate::ofThisThread;
         somewhere = HookGate::askAboutOne;
-        ANSWERED.remove();
+        GitAnswer.resetForTest();
+        GitCommand.resetForTest();
+        GitQuestion.resetForTest();
+        FilterPrograms.resetForTest();
     }
 
     /** A thread of its own: what stands in a queue behind a disk that does not answer would leave every hook unasked. */
@@ -151,14 +105,29 @@ final class HookGate {
 
     /** From here on JGit asks. Any thread but the event thread: it loads JGit. */
     static void stand() {
-        try {
+        stand("hooks", () -> {
             quiet();
             HookReader.stand();
             if (HookReader.standsOnATransfer()) {
                 LANE.post(HookGate::stand, TRANSFER_MS);
             }
-        } catch (RuntimeException | LinkageError ex) {
-            LOG.log(Level.WARNING, "the git window's commands run hooks unasked: JGit could not be reached", ex);
+        }, "filter programs", FilterRegistry::stand);
+    }
+
+    /** What puts a question in JGit's way. */
+    interface Standing {
+
+        void up() throws Exception;
+    }
+
+    /** Each by itself: when one cannot be put up the other still is. */
+    static void stand(String one, Standing first, String other, Standing second) {
+        for (Map.Entry<String, Standing> each : List.of(Map.entry(one, first), Map.entry(other, second))) {
+            try {
+                each.getValue().up();
+            } catch (Exception | LinkageError ex) {
+                LOG.log(Level.WARNING, "the git window's commands run " + each.getKey() + " unasked: JGit could not be reached", ex);
+            }
         }
     }
 
@@ -171,7 +140,7 @@ final class HookGate {
         if (type.startsWith(JGIT_HOOKS)) {
             before(hookOf(type));
         } else {
-            RemotePrograms.before(whose());
+            RemotePrograms.before(GitCommand.whose());
         }
     }
 
@@ -191,18 +160,6 @@ final class HookGate {
         };
     }
 
-    /**
-     * The command this thread runs. A submodule is another repository than
-     * the command's, with hooks and settings of its own, so there it cannot
-     * be told.
-     */
-    private static Command whose() {
-        boolean submodule = STACK.walk(frames -> frames.anyMatch(frame -> frame.getClassName().equals(SUBMODULE)));
-        return submodule ? Command.UNKNOWN : who.get();
-    }
-
-    private static final String SUBMODULE = "org.eclipse.jgit.api.SubmoduleUpdateCommand";
-
     /** A hook JGit has learnt since is a hook too, and is asked about by the name of its class. */
     private static String hookOf(String type) {
         String simple = type.substring(JGIT_HOOKS.length());
@@ -211,51 +168,35 @@ final class HookGate {
 
     /** Returns when {@code hook} may run or there is none, else throws {@link HookRefused}. */
     static void before(String hook) {
-        Command command = whose();
-        if (command.repository() == null) {
-            if (!onEventThread(() -> somewhere.test(hook, Bundle.HookGate_somewhere(hook)))) {
-                refuse(hook, command);
+        GitCommand command = GitCommand.whose();
+        File repository = command.repository();
+        if (repository == null) {
+            if (!GitQuestion.onEventThread(() -> somewhere.test(hook, Bundle.HookGate_somewhere(hook)))) {
+                if (hook.equals(POST_COMMIT)) {
+                    SpokenRefusal.say(Bundle.HookGate_without(hook)); // as below
+                }
+                stop(hook, null);
             }
             return;
         }
-        Answer answer = answerFor(command);
-        if (answer != null && !answer.yes()) {
-            stop(hook, command); // a rebase comes by once for each commit, and it has been said
-        }
-        CommitHooks.Runs shown = answer == null ? NONE_YET : answer.shown();
+        GitAnswer answer = GitAnswer.about(command);
+        CommitHooks.Runs shown = answer.hooks();
         if (shown.covers(hook)) {
             return;
         }
-        CommitHooks.Runs runs = CommitHooks.lookBriefly(command.repository(), fromHereOn(hook), LOOK_MS);
+        CommitHooks.Runs runs = CommitHooks.lookBriefly(repository, fromHereOn(hook), GitQuestion.LOOK_MS);
         List<File> others = runs.files().stream().filter(file -> !shown.covers(file.getName())).toList();
         if (runs.known() && others.isEmpty()) {
             return; // nothing would run that was not said yes to
         }
-        boolean yes = ask(command.repository(), others);
-        ANSWERED.set(new Answer(new WeakReference<>(command.itself()), yes, others.isEmpty() ? CommitHooks.Runs.UNKNOWN
-                : new CommitHooks.Runs(Stream.concat(shown.files().stream(), others.stream()).toList(), null, true)));
-        if (!yes) {
-            refuse(hook, command);
+        // a rebase comes by once for each commit, and a No to its filters is a No here
+        if (answer.isNo() || !ask(repository, others, answer)) {
+            if (hook.equals(POST_COMMIT)) {
+                answer.hookLeftOut(hook); // JGit goes on and shows nobody the exception
+            }
+            stop(hook, repository);
         }
     }
-
-    /** Said yes to so far, where nothing was: covers no hook. */
-    private static final CommitHooks.Runs NONE_YET = new CommitHooks.Runs(List.of(), null, true);
-
-    /** What was said to {@code command}, here or at the commit window that started it; null when it has not been asked about. */
-    private static Answer answerFor(Command command) {
-        Answer last = ANSWERED.get();
-        if (last != null && last.command().refersTo(command.itself())) {
-            return last;
-        }
-        CommitHooks.Runs said = command.fromCommitWindow() ? CommitHooks.yesOfTheWindow(command.repository()) : null;
-        Answer answer = said == null ? null : new Answer(new WeakReference<>(command.itself()), true, said);
-        ANSWERED.set(answer);
-        return answer;
-    }
-
-    /** How long the git thread waits for a look at the hook files. */
-    private static final long LOOK_MS = 10_000;
 
     /** The hooks that may still run once JGit has come to {@code hook}: what it has passed, it was told to leave out. */
     private static List<String> fromHereOn(String hook) {
@@ -263,97 +204,31 @@ final class HookGate {
         return at < 0 ? List.of(hook) : CommitHooks.HOOKS.subList(at, CommitHooks.HOOKS.size());
     }
 
-    private static boolean ask(File repository, List<File> hooks) {
-        String first = hooks.isEmpty() ? "" : Bundle.HookGate_runs(CommitHooks.named(hooks));
-        String words = Bundle.HookGate_once(first.isEmpty() ? Bundle.HookGate_unknown() : first,
-                WorkspaceTrust.leftToRight(repository.getAbsolutePath()));
-        return ask(repository, first, () -> CommitHooks.once.test(repository, words));
-    }
-
-    /**
-     * Workspace Trust's answer, and the person's where it leaves it to them.
-     *
-     * @param first why it is asked now, in front of the question about the folder
-     * @param once the question for this one command, where no yes to the folder can be stored or known
-     */
-    static boolean ask(File repository, String first, BooleanSupplier once) {
-        TrustRule.Start start = WorkspaceTrust.startHere(repository, true);
-        // each yes is followed by another look, as in WorkspaceTrust: the folder, then the repository it is part of
-        for (int asked = 0; asked < 5 && start.answer() == TrustRule.StartAnswer.ASK; asked++) {
-            File folder = start.folder();
-            if (!onEventThread(() -> CommitHooks.question.test(folder, first))) {
-                return false;
-            }
-            start = WorkspaceTrust.startHereAssuming(repository, true, folder);
+    /** One question, and its answer is kept for the command. What goes on to write files after a commit names its filters too. */
+    private static boolean ask(File repository, List<File> hooks, GitAnswer answer) {
+        List<String> filters = List.of("RebaseCommand", "CherryPickCommand").contains(GitCommand.committing())
+                ? FilterGate.toCome(repository, answer) : List.of();
+        String runs = hooks.isEmpty() ? "" : Bundle.HookGate_runs(CommitHooks.named(hooks));
+        boolean yes;
+        if (filters.isEmpty()) {
+            String words = Bundle.HookGate_once(runs.isEmpty() ? Bundle.HookGate_unknown() : runs,
+                    WorkspaceTrust.leftToRight(repository.getAbsolutePath()));
+            yes = GitQuestion.ask(repository, runs, () -> CommitHooks.once.test(repository, words));
+        } else {
+            yes = GitQuestion.ask(repository, (runs.isEmpty() ? Bundle.HookGate_unknown() : runs) + FilterGate.words(filters));
         }
-        return start.starts() || onEventThread(once);
+        answer.said(yes, hooks.isEmpty() ? CommitHooks.Runs.UNKNOWN : new CommitHooks.Runs(hooks, null, true), filters);
+        return yes;
     }
 
     private static boolean askAboutOne(String hook, String words) {
         return WorkspaceTrust.askWith(new File(hook), Bundle.CommitHooks_onceTitle(), words, Bundle.CommitHooks_allowOnce());
     }
 
-    // ---- the event thread --------------------------------------------
-
-    /** How long the event thread may give no sign of life before the question counts as not answered. A test shortens it. */
-    static volatile long STUCK_MS = 30_000;
-
-    /**
-     * What the person says to {@code question}, asked on the event thread.
-     * False when nobody could be asked: the event thread is stuck, it may be
-     * waiting for the very command that waits here, or the command was
-     * cancelled. A question that is open then stays, and its yes lets
-     * nothing run any more.
-     */
-    static boolean onEventThread(BooleanSupplier question) {
-        if (EventQueue.isDispatchThread()) {
-            return question.getAsBoolean();
-        }
-        AtomicBoolean taken = new AtomicBoolean();
-        AtomicBoolean yes = new AtomicBoolean();
-        CountDownLatch over = new CountDownLatch(1);
-        EventQueue.invokeLater(() -> {
-            if (taken.compareAndSet(false, true)) {
-                try {
-                    yes.set(question.getAsBoolean());
-                } finally {
-                    over.countDown();
-                }
-            }
-        });
-        try {
-            while (!over.await(Math.min(1000, STUCK_MS), TimeUnit.MILLISECONDS)) {
-                CountDownLatch alive = new CountDownLatch(1);
-                EventQueue.invokeLater(alive::countDown); // a dialog that is open lets this through
-                if (!alive.await(STUCK_MS, TimeUnit.MILLISECONDS)) {
-                    LOG.warning("the event thread did not answer, so the question about a git hook was not asked to its end");
-                    break;
-                }
-            }
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt(); // the person cancelled the command
-        }
-        taken.set(true); // whoever has not been asked by now is not asked any more
-        return over.getCount() == 0 && yes.get();
-    }
-
     // ---- no yes ------------------------------------------------------
 
-    private static void refuse(String hook, Command command) {
-        if (hook.equals(POST_COMMIT)) {
-            SpokenRefusal.say(Bundle.HookGate_without(hook)); // JGit goes on and shows nobody the exception
-        }
-        stop(hook, command);
-    }
-
-    private static void stop(String hook, Command command) {
-        HookGate.<RuntimeException>sneak(new HookRefused(sentence(hook, command.repository(), commandOnTheStack()), hook));
-    }
-
-    /** JGit declares no exception here and hands this one on: it is its own, for a hook that refuses. */
-    @SuppressWarnings("unchecked")
-    private static <T extends Throwable> void sneak(Throwable refused) throws T {
-        throw (T) refused;
+    private static void stop(String hook, File repository) {
+        HookRefused.refuse(sentence(hook, repository, GitCommand.committing()), hook);
     }
 
     /** What is left behind, in words. */
@@ -375,15 +250,6 @@ final class HookGate {
         };
     }
 
-    /** The outermost of the commands that make a commit: a rebase commits, and so does a merge. */
-    private static String commandOnTheStack() {
-        return STACK.walk(frames -> frames.map(StackWalker.StackFrame::getClassName)
-                .filter(name -> name.startsWith("org.eclipse.jgit.api.") || name.startsWith("org.netbeans.libs.git.jgit.commands."))
-                .map(name -> name.substring(name.lastIndexOf('.') + 1))
-                .filter(List.of("CommitCommand", "MergeCommand", "RevertCommand", "CherryPickCommand", "RebaseCommand")::contains)
-                .reduce((inner, outer) -> outer)).orElse("");
-    }
-
     /**
      * JGit logs a post-commit hook that failed as an error, and the platform
      * shows an error with a trace in a window. One that was not said yes to
@@ -402,52 +268,5 @@ final class HookGate {
         public boolean isLoggable(LogRecord entry) {
             return !(entry.getThrown() instanceof HookRefused) && (before == null || before.isLoggable(entry));
         }
-    }
-
-    // ---- which command, which repository -----------------------------
-
-    /** The platform's names. {@code GitHooksPlatformTest} holds each. */
-    static final String COMMAND = "org.netbeans.modules.git.client.GitProgressSupport";
-    static final String COMMIT = "org.netbeans.modules.git.ui.commit.CommitAction$CommitProgressSupport";
-
-    /** The command of the git window that this thread runs. */
-    static Command ofThisThread() {
-        try {
-            Object task = value(Thread.currentThread(), "org.openide.util.RequestProcessor$Processor", "todo").orElse(null);
-            return task == null ? Command.UNKNOWN : of(value(task, "org.openide.util.Task", "run").orElse(null));
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            LOG.log(Level.WARNING, "the git command of this thread could not be told", ex);
-            return Command.UNKNOWN;
-        }
-    }
-
-    /** What {@code running} is, when it is a command of the git window. */
-    static Command of(Object running) throws ReflectiveOperationException {
-        Class<?> type = running == null ? null : named(running.getClass(), COMMAND);
-        if (type == null) {
-            return Command.UNKNOWN;
-        }
-        Method repository = type.getDeclaredMethod("getRepositoryRoot");
-        repository.setAccessible(true);
-        return new Command(running, (File) repository.invoke(running), named(running.getClass(), COMMIT) != null);
-    }
-
-    /** The field of {@code of} that the class called {@code type} declares; empty when it is no such thing. */
-    private static Optional<Object> value(Object of, String type, String name) throws ReflectiveOperationException {
-        Class<?> declares = named(of.getClass(), type);
-        if (declares == null) {
-            return Optional.empty();
-        }
-        Field field = declares.getDeclaredField(name);
-        field.setAccessible(true);
-        return Optional.ofNullable(field.get(of));
-    }
-
-    private static Class<?> named(Class<?> type, String name) {
-        Class<?> at = type;
-        while (at != null && !at.getName().equals(name)) {
-            at = at.getSuperclass();
-        }
-        return at;
     }
 }

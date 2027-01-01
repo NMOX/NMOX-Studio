@@ -10,7 +10,7 @@
 
 apiclient 15
 
-application 19 +1 a file a hook writes and a setting of JGit have no signal: they are looked at every 20 ms, with a deadline
+application 19 +2 a file a hook writes and two things JGit keeps have no signal: they are looked at every 20 ms, with a deadline
 
 core 17 +4 the trust rule's tests came here with it, and rack's number fell by as many
 

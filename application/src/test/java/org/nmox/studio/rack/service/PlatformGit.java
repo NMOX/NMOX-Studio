@@ -86,7 +86,7 @@ final class PlatformGit {
      * own. Its class is made here, because the module exports none.
      */
     static void asACommand(ClassLoader platform, Path folder, Work work) throws Exception {
-        ClassDesc support = ClassDesc.of(HookGate.COMMAND);
+        ClassDesc support = ClassDesc.of(GitCommand.COMMAND);
         ClassDesc made = ClassDesc.of("made.Command");
         byte[] type = ClassFile.of().build(made, c -> c.withSuperclass(support)
                 .withFlags(AccessFlag.PUBLIC)
@@ -113,7 +113,7 @@ final class PlatformGit {
                 thrown.set(ex);
             }
         });
-        Field root = platform.loadClass(HookGate.COMMAND).getDeclaredField("repositoryRoot");
+        Field root = platform.loadClass(GitCommand.COMMAND).getDeclaredField("repositoryRoot");
         root.setAccessible(true);
         root.set(one, folder.toFile());
         RequestProcessor thread = new RequestProcessor("Git - " + folder, 1, true);

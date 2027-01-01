@@ -277,14 +277,8 @@ public final class CommitHooks implements Runnable {
 
     /** The disk is read by a worker. One that does not answer in time is a reason to ask, not to go on. */
     static Runs lookBriefly(File repository, List<String> hooks, long forMs) {
-        AtomicReference<Runs> answer = new AtomicReference<>(Runs.UNKNOWN);
         BiFunction<File, List<String>, Runs> now = look;
-        try {
-            TrustRule.later(() -> answer.set(now.apply(repository, hooks))).waitFinished(Math.max(1, forMs));
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-        }
-        return answer.get();
+        return GitQuestion.briefly(() -> now.apply(repository, hooks), Runs.UNKNOWN, forMs);
     }
 
     /** The command's own way of finding its hooks, asked and not run. */

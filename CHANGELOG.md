@@ -4,6 +4,49 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.21] - 2026-12-31
+
+**The git window asks before it runs a filter program.** Git can send a file
+through a program on its way to the disk and back. A checkout, a merge, a
+pull, a rebase, a cherry-pick, a reset, a stash, a diff and the annotations ran
+such a program unasked, in a folder you had not trusted too.
+
+### Changed
+
+- **One command is one question**, and it names the programs, the filters and
+  the hooks together where both are known. In your home folder and `~/NMOX`,
+  **Allow Once** is for that command and nothing is stored.
+- **Git LFS and other filters of your own are asked about too**, in a folder
+  you have not trusted. Git LFS starts programs that the repository's settings
+  name, so "it is your own" was no reason to let it run. Trust the folder once
+  and it is not asked about again.
+- **Keep Safe** runs none of them and the command goes on. The files are read
+  and written as they are stored, so git may take some of them for changed.
+  The status line says so.
+- **A stash stops after Keep Safe.** It would hold your files in the wrong
+  form, and they would come back spoiled. Nothing is stashed and your files
+  stay as they are.
+- **Deleting, renaming or making a file in the IDE** never asks. Git compares
+  other files then, in some states of a repository. In a folder you have not
+  trusted it does so without the filters.
+
+### Fixed
+
+- A long command in a question about git showed only its beginning. Both ends
+  are shown now, with how much is missing between them, and many spaces are
+  shown as one.
+- A git command that was cancelled while it asked could stop a merge half way
+  and name hooks that the repository does not have.
+
+### For contributors
+
+- `FilterRegistry` stands in front of JGit's list of its own filters, the one
+  thing JGit asks before it starts a filter program. `GitFiltersPlatformTest`
+  runs each command of the git window against it, with a yes, with a No and
+  without the gate.
+- The ledger of process starts counts what is started through JGit's `FS`.
+- The journey `merged` merges with a filter and with hooks.
+
 ## [3.24.20] - 2026-12-31
 
 **The git window asks before a merge, a push or a rebase runs a hook.** Hooks
@@ -29009,6 +29052,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.21]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.20...v3.24.21
 [3.24.20]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.19...v3.24.20
 [3.24.19]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.18...v3.24.19
 [3.24.18]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.17...v3.24.18

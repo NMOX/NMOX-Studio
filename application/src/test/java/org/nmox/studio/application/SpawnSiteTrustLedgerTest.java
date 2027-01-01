@@ -391,7 +391,7 @@ class SpawnSiteTrustLedgerTest {
                 "org.nmox.studio.rack.service.WorkspaceTrust", "startAssuming startHereAssuming", // handed on
                 "org.nmox.studio.rack.model.RackDevice", "startAssuming startHereAssuming", // the yes to its own question
                 "org.nmox.studio.rack.service.CommitHooks", "startHereAssuming", // the yes for this one commit
-                "org.nmox.studio.rack.service.HookGate", "startHereAssuming")); // the yes for this one command
+                "org.nmox.studio.rack.service.GitQuestion", "startHereAssuming")); // the yes for this one command
     }
 
     /** The rule and what is stored. */
@@ -658,6 +658,12 @@ class SpawnSiteTrustLedgerTest {
             Map.entry("org.nmox.studio.editor.debug.DapDebugAction",
                 "GATED: every debug door asks requestTrust about the trust root before an adapter "
                 + "is started (v1.37.0); debugpy and dlv start in the debugged file's folder"),
+            Map.entry("org.nmox.studio.rack.service.FilterPasses",
+                "GATED: a filter program of git's settings, which JGit would start itself and hands over where it "
+                + "alone knows the repository: a submodule, or a file changed in the IDE (3.24.21). FilterGate.mayRunIn "
+                + "asks TrustRule about that repository on the same thread, right before the start, and lets the file "
+                + "pass unchanged when it is not trusted. runs in: the repository's folder, through startIn, with GIT_DIR "
+                + "as JGit sets it; over when the file is through, so it is not kept for the end of trust"),
             Map.entry("org.nmox.studio.infra.ops.ui.TerminalDoor",
                 "BLESSED: `ssh` or `mosh` in a Terminal tab, to a host of the Ops Hub, at the "
                 + "person's own Connect, Logs or Shell (3.11.0). The argv is SshTarget's, which "
@@ -677,7 +683,8 @@ class SpawnSiteTrustLedgerTest {
      * reflection, which is the only way it reaches the platform's builder.
      */
     private static final Map<String, Integer> RAW_SITES = Map.of(
-            "org.nmox.studio.editor.lsp.LanguageServers", 1, "org.nmox.studio.editor.debug.DapDebugAction", 2, "org.nmox.studio.infra.ops.ui.TerminalDoor", 6);
+            "org.nmox.studio.editor.lsp.LanguageServers", 1, "org.nmox.studio.editor.debug.DapDebugAction", 2, "org.nmox.studio.infra.ops.ui.TerminalDoor", 6,
+            "org.nmox.studio.rack.service.FilterPasses", 2);
 
     static final String PROCESS_BUILDER = "java/lang/ProcessBuilder";
 
@@ -717,6 +724,7 @@ class SpawnSiteTrustLedgerTest {
             new Api("org/openide/execution/"),
             new Api("com/pty4j/"),
             new Api("com/sun/jna/"),
+            new Api("org/eclipse/jgit/util/FS", "runInShell", "execute", "runProcess", "runHookIfPresent", "class"),
             new Api("jdk/jshell/"));
 
     static boolean makesAProcess(ClassCensus.Site site) {
@@ -783,6 +791,8 @@ class SpawnSiteTrustLedgerTest {
                 .contains("ServerTrust.refuses(command.get(0), dir)");
         assertThat(codeOf("../editor/src/main/java/org/nmox/studio/editor/debug/DapDebugAction.java"))
                 .contains("WorkspaceTrust.requestTrustForFile(");
+        assertThat(classes().count(calls("org/nmox/studio/rack/service/FilterPasses", "through")))
+                .as("only the gate hands out a filter that runs").isEqualTo(Map.of("org.nmox.studio.rack.service.FilterGate", 1));
         // the limits on git every child carries, and the folder it starts in, are put by one method:
         // a builder made here goes through it too, once for each builder
         Map<String, Integer> made = classes().count(site -> outsideThePrimitives(site)
@@ -1001,7 +1011,7 @@ class SpawnSiteTrustLedgerTest {
                     + "constants: RAW_LEDGER's row says what it starts"),
             Map.entry("org.nmox.studio.rack.service.CommitHooks", "5: what a commit of the git window would run, asked and not run (3.25): the platform's own "
                     + "getRepositoryForWorkingDir, and JGit's getFS, findHook, getConfig and getString. Constants"),
-            Map.entry("org.nmox.studio.rack.service.HookGate", "1: which repository a command of the git window works on: the command's own "
+            Map.entry("org.nmox.studio.rack.service.GitCommand", "1: which repository a command of the git window works on: the command's own "
                     + "getRepositoryRoot. A constant"),
             Map.entry("org.nmox.studio.rack.service.GitStatusLine", "2: two doors of the platform's git module, constants: Show Annotations on an open editor "
                     + "and Search History at a repository. Both are its own windows and both read with its own "

@@ -104,7 +104,7 @@ class GitHooksPlatformTest {
             askedOnce.add(hook + "|" + words);
             return answer;
         };
-        RemotePrograms.once = (folder, words) -> {
+        GitQuestion.once = (folder, words) -> {
             askedOnce.add(folder + "|" + words);
             return answer;
         };
@@ -214,7 +214,7 @@ class GitHooksPlatformTest {
         assertThat(ran()).isEmpty();
         assertThat(asked).singleElement().asString().startsWith(work + "|");
         for (String hook : List.of("pre-commit", "commit-msg", "post-commit", "pre-push")) {
-            assertThat(asked.get(0).contains(".git/hooks/" + hook)).as("%s is named", hook).isEqualTo(RUNS.get(command).contains(hook));
+            assertThat(asked.get(0).contains(".git/hooks/" + hook)).as("%s is named in: %s", hook, asked.get(0)).isEqualTo(RUNS.get(command).contains(hook));
         }
         assertThat(askedOnce).isEmpty();
         try (Git git = Git.open(work.toFile())) {
@@ -485,14 +485,14 @@ class GitHooksPlatformTest {
         assertThat(asked).hasSize(2);
 
         Object commit = new Object();
-        HookGate.who = () -> new HookGate.Command(commit, work.toFile(), true);
+        GitCommand.who = () -> new GitCommand(commit, work.toFile(), true);
         Files.deleteIfExists(dir.resolve("ran"));
         git("commit");
         assertThat(ran()).containsExactly("pre-commit", "commit-msg", "post-commit");
         assertThat(asked).as("asked at the window and not again").hasSize(2);
 
         Object next = new Object();
-        HookGate.who = () -> new HookGate.Command(next, work.toFile(), true);
+        GitCommand.who = () -> new GitCommand(next, work.toFile(), true);
         answer = false;
         assertThat(catchException(() -> git("commit"))).as("the window's yes was for one").isNotNull();
         assertThat(asked).hasSize(3);
@@ -508,7 +508,7 @@ class GitHooksPlatformTest {
         hook("commit-msg");
         answer = false;
         Object commit = new Object();
-        HookGate.who = () -> new HookGate.Command(commit, work.toFile(), true);
+        GitCommand.who = () -> new GitCommand(commit, work.toFile(), true);
 
         Exception thrown = catchException(() -> git("commit"));
 
@@ -553,24 +553,6 @@ class GitHooksPlatformTest {
         assertThat(asked).hasSize(1);
         assertThat(said).containsExactly(Bundle.HookGate_without("post-commit"));
         assertThat(ran()).isEmpty();
-    }
-
-    /**
-     * What item 187 says is open. When a platform bump makes this run
-     * nothing, the item and SECURITY.md have a sentence too many.
-     */
-    @Test
-    @DisplayName("a checkout runs the filter program that a repository's settings name, and nobody is asked: item 187's bound, measured")
-    void aFilterIsNotAskedAbout() throws Exception {
-        Files.writeString(Files.createDirectories(work.resolve(".git/info")).resolve("attributes"), "*.txt filter=theirs\n");
-        try (Git git = Git.open(work.toFile())) {
-            var settings = git.getRepository().getConfig();
-            settings.setString("filter", "theirs", "smudge", "echo smudge >> smudged");
-            settings.save();
-        }
-        run("checkout");
-        assertThat(work.resolve("smudged")).isNotEmptyFile();
-        assertThat(asked).isEmpty();
     }
 
     // ---- the reader --------------------------------------------------
@@ -754,19 +736,19 @@ class GitHooksPlatformTest {
     @Test
     @DisplayName("a command and its repository are told by the platform's own names, the commit window's too")
     void theNames() throws Exception {
-        List<HookGate.Command> told = new ArrayList<>();
-        PlatformGit.asACommand(platform, work, () -> told.add(HookGate.ofThisThread()));
+        List<GitCommand> told = new ArrayList<>();
+        PlatformGit.asACommand(platform, work, () -> told.add(GitCommand.ofThisThread()));
         assertThat(told).singleElement().satisfies(command -> {
             assertThat(command.repository()).isEqualTo(work.toFile());
             assertThat(command.itself().getClass().getName()).isEqualTo("made.Command");
             assertThat(command.fromCommitWindow()).isFalse();
         });
-        assertThat(HookGate.ofThisThread()).isSameAs(HookGate.Command.UNKNOWN);
+        assertThat(GitCommand.ofThisThread()).isSameAs(GitCommand.UNKNOWN);
 
         Field unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
         unsafe.setAccessible(true);
-        Object commit = ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(platform.loadClass(HookGate.COMMIT));
-        assertThat(HookGate.of(commit).fromCommitWindow()).isTrue();
+        Object commit = ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(platform.loadClass(GitCommand.COMMIT));
+        assertThat(GitCommand.of(commit).fromCommitWindow()).isTrue();
     }
 
     @ParameterizedTest
@@ -775,13 +757,13 @@ class GitHooksPlatformTest {
     @DisplayName("the hook, and the transfer on this computer, are found well within the frames that are looked at")
     void howFarItLooks(String command) throws Exception {
         List<Long> away = new ArrayList<>();
-        HookGate.who = () -> {
+        GitCommand.who = () -> {
             away.add(StackWalker.getInstance().walk(frames -> frames
                     .dropWhile(frame -> !frame.getMethodName().equals("beforeSettings"))
                     .takeWhile(frame -> !(frame.getMethodName().equals("call") && frame.getClassName().startsWith("org.eclipse.jgit.hooks.")
                             || frame.getMethodName().equals("<init>") && frame.getClassName().equals(RemotePrograms.TRANSFER)))
                     .count()));
-            return HookGate.ofThisThread();
+            return GitCommand.ofThisThread();
         };
         answer = true;
         run(command);
@@ -823,7 +805,7 @@ class GitHooksPlatformTest {
      * A new one fails here, and is asked about or written down.
      */
     @Test
-    @DisplayName("JGit starts a program at the places that are known: a hook, a remote's program, a filter, and three nobody's settings reach")
+    @DisplayName("JGit starts a program at the places that are known: a hook, a remote's program, a filter, which all ask, and three nobody's settings reach")
     void whereProgramsStart() throws Exception {
         Set<String> starts = new TreeSet<>();
         for (String jar : List.of("org-eclipse-jgit.jar", "org-netbeans-libs-git.jar", "org-netbeans-modules-git.jar")) {
@@ -837,7 +819,7 @@ class GitHooksPlatformTest {
         assertThat(starts).containsExactlyInAnyOrder(
                 "org/eclipse/jgit/util/FS", // hooks, and git asked for its own version and settings
                 RemotePrograms.TRANSFER.replace('.', '/'),
-                // filters, item 187
+                // filters: GitFiltersPlatformTest
                 "org/eclipse/jgit/dircache/DirCacheCheckout", "org/eclipse/jgit/treewalk/WorkingTreeIterator",
                 "org/eclipse/jgit/patch/PatchApplier",
                 "org/eclipse/jgit/util/FS_POSIX", // umask
