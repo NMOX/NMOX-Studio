@@ -36,17 +36,23 @@ class RefusedServerKeyTest {
 
     /** What a restart does to the store: its memory is gone, the keychain and the preferences stay. */
     private static void restart() throws Exception {
+        for (KvasirProvider p : KvasirProvider.values()) {
+            store().forgetMemory(p.keyringName());
+        }
+    }
+
+    private static SecretStore store() throws Exception {
         var f = KvasirKeys.class.getDeclaredField("STORE");
         f.setAccessible(true);
-        for (KvasirProvider p : KvasirProvider.values()) {
-            ((SecretStore) f.get(null)).forgetMemory(p.keyringName());
-        }
+        return (SecretStore) f.get(null);
     }
 
     @Test
     @DisplayName("the entry of a version before 2.95, removed and refused, does not answer for a key removed later")
-    void theOlderNameToo() {
-        ProbeKeychain.HELD.put(KvasirKeys.LEGACY_KEY, "made-up-older-key");
+    void theOlderNameToo() throws Exception {
+        // saved, not only put there: the clean-up of every test removes this name, and a removal is remembered
+        store().save(KvasirKeys.LEGACY_KEY, "made-up-older-key".toCharArray(), "a test");
+        assertThat(store().readKeychain(KvasirKeys.LEGACY_KEY) != null).as("control: it would answer").isTrue();
         ProbeKeychain.refusesDeletes = true;
         KvasirKeys.save(KvasirProvider.ANTHROPIC, "made-up-key".toCharArray());
         assertThat(ProbeKeychain.HELD).as("the keychain said no").containsKey(KvasirKeys.LEGACY_KEY);
