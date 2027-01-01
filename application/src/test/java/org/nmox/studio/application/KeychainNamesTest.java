@@ -88,6 +88,11 @@ class KeychainNamesTest {
         PinnedKeychain.keepsNothing = false;
         PinnedKeychain.CALLS.clear();
         PinnedKeychain.HELD.clear();
+        try { // and what was removed: an older key is found by a user directory that has removed none
+            org.openide.util.NbPreferences.root().node("nmox/secrets/removed").clear();
+        } catch (java.util.prefs.BackingStoreException ex) {
+            throw new AssertionError(ex);
+        }
     }
 
     /** Saves and deletes are only queued; a read waits for what is queued ahead of it. */
