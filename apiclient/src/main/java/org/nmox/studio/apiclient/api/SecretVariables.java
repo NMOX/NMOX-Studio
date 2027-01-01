@@ -634,8 +634,8 @@ public final class SecretVariables {
      * under this load's id is under a name nothing will ever read again,
      * and a review measured the notice "the values set in this edit are in
      * this machine's keychain" telling a person to rely on exactly that.
-     * So the values this edit stored are taken back out, each read back to
-     * see that it is gone.
+     * So the values this edit stored are taken back out, and each is looked
+     * at once more.
      *
      * @return the names whose values are verifiably no longer kept
      */
@@ -643,8 +643,7 @@ public final class SecretVariables {
         List<String> gone = new ArrayList<>();
         for (String name : pending.stored()) {
             String slot = slot(pending.workspaceDir(), pending.environmentId(), name);
-            ApiSecrets.deleteVariable(slot);
-            if (ApiSecrets.readVariable(slot).isEmpty()) {
+            if (ApiSecrets.deleteVariable(slot)) {
                 gone.add(name);
             }
         }

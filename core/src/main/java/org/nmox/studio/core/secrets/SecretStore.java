@@ -195,12 +195,14 @@ public final class SecretStore {
      * Removes what is kept under a name, from the keychain and from memory.
      * From here on nobody is given it, also where the keychain keeps it, and
      * then the person is told.
+     *
+     * @return false when the keychain still has it
      */
-    public void delete(String name) {
+    public boolean delete(String name) {
         if (name == null) {
             deleteFromKeychain(null); // fails, and the owner hears of it
             forgetMemory(null);
-            return;
+            return false;
         }
         long mine;
         synchronized (QUEUEING) {
@@ -211,17 +213,19 @@ public final class SecretStore {
         boolean gone = mine > 0 && empty(name);
         synchronized (QUEUEING) {
             if (mine > 0 && writes.get(name) != mine) {
-                return; // written again or removed since: that call looks after the name
+                return gone; // written again or removed since: that call looks after the name
             }
             if (gone || NoKeychain.chosen) {
                 StillThere.clear(name);
-                return;
+                return true;
             }
             StillThere.keep(name);
         }
-        if (usable.getAsBoolean()) { // else the person has been told that the keychain cannot be used
-            sayStillThere();
+        if (!usable.getAsBoolean()) {
+            return true; // what was held in memory is gone, and the person was told that the keychain cannot be used
         }
+        sayStillThere();
+        return false;
     }
 
     /** Whether the keychain holds nothing under a name. It waits for what is queued ahead of it. */

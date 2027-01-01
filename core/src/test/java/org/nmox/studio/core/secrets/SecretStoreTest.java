@@ -74,7 +74,7 @@ class SecretStoreTest {
         TestKeychain.refuses = true;
         store.saveText(NAME, "new", "a test");
         int before = balloons();
-        store.delete(NAME);
+        assertThat(store.delete(NAME)).as("gone").isFalse();
         assertThat(TestKeychain.HELD).as("the keychain said no").containsEntry(NAME, "old");
         assertThat(store.read(NAME)).isNull();
         assertThat(store.readKeychain(NAME)).as("for an owner that looks there itself").isNull();

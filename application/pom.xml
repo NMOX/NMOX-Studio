@@ -16,6 +16,10 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <all.clusters>${project.build.directory}/${brandingToken}</all.clusters>
+        <!-- The gates here read Maven's own repository and start the real
+             tools, which both live in the home folder; the app they start
+             gets a home of its own (journey.App). -->
+        <test.home>${user.home}</test.home>
     </properties>
 
     <dependencies>

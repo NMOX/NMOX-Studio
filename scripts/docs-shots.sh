@@ -294,6 +294,18 @@ zsh -ilc 'exec "$@"' nmox-forge \
   -J-Dapple.awt.application.name="NMOX Studio"
 boot=$?
 [ "$boot" = 124 ] && echo "forge timed out after ${FORGE_TIMEOUT}s — the log below says where it stopped"
+# An app that was killed leaves the shop's server behind, and the next forge
+# finds its port taken. Only a program that stands in this forge's own home is
+# ended: port 8080 is the developer's as well.
+if command -v lsof >/dev/null 2>&1; then
+  OWN_HOME="$(cd "$HOME_DIR" 2>/dev/null && pwd -P)"
+  for pid in $(lsof -t -nP -iTCP:8080 -sTCP:LISTEN 2>/dev/null); do
+    at="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"
+    case "$at" in
+      "${OWN_HOME:?}"/*) kill "$pid" 2>/dev/null && echo "  ended a server this forge had left on port 8080";;
+    esac
+  done
+fi
 
 echo "== shots =="
 missing=0

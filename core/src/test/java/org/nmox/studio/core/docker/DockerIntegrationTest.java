@@ -8,8 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Against a real daemon when one is reachable (CI's ubuntu runners
- * have one); skips cleanly everywhere else. Read-only: lists and df,
+ * Against a real daemon when one is reachable (CI's ubuntu and Windows
+ * machines have one); skips cleanly everywhere else. Read-only: lists and df,
  * no mutations.
  */
 class DockerIntegrationTest {
@@ -17,6 +17,13 @@ class DockerIntegrationTest {
     @BeforeAll
     static void requireDaemon() throws Exception {
         String v = DockerClient.getDefault().engineVersion().get();
+        // GitHub's Windows machines start their daemon while the build runs
+        // already, so whether this ran was the weather (ledger 177)
+        long until = System.nanoTime() + java.time.Duration.ofSeconds(90).toNanos();
+        while (v == null && System.getenv("CI") != null && System.nanoTime() < until) {
+            Thread.sleep(1000);
+            v = DockerClient.getDefault().engineVersion().get();
+        }
         assumeTrue(v != null, "docker daemon not reachable; integration skipped");
     }
 

@@ -182,11 +182,9 @@ public final class ApiSecrets {
         return isVariable(slot) ? fetch(slot) : "";
     }
 
-    /** Removes a secret variable's value from this machine. */
-    public static void deleteVariable(String slot) {
-        if (isVariable(slot)) {
-            remove(slot);
-        }
+    /** Removes a secret variable's value from this machine; false when the keychain still has it. */
+    public static boolean deleteVariable(String slot) {
+        return !isVariable(slot) || remove(slot);
     }
 
     /** The variable doors take a variable's slot and nothing else: never a request's token. */
@@ -234,8 +232,8 @@ public final class ApiSecrets {
         }
     }
 
-    private static void remove(String requestId) {
-        STORE.delete(PREFIX + requestId);
+    private static boolean remove(String requestId) {
+        return STORE.delete(PREFIX + requestId);
     }
 
     private static void degrade(Throwable t) {
