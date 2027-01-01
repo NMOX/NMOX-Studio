@@ -25,10 +25,10 @@ had not trusted too.
 
 ### Known
 
-- Git LFS reads the repository's settings as well, and those can name a program
-  that it starts (`lfs.extension`). If your own settings turn Git LFS on, a
-  command of the git window runs it without a question, and it runs that
-  program. A clone brings no such settings; an archive unpacked with its `.git`
+- Git LFS reads the repository's settings as well, and those can name programs
+  that it starts (`lfs.extension` and `core.sshCommand` among them). If your
+  own settings turn Git LFS on, a command of the git window runs it without a
+  question, and it runs those programs. A clone brings no such settings; an archive unpacked with its `.git`
   folder can (ledger 188, SECURITY.md).
 
 ### For contributors

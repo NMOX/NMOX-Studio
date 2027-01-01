@@ -39,7 +39,7 @@ code again is a decision; one you only remember making is a guess.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 188 | security | Where the person's own settings turn on Git LFS, a git command in a repository that came as an archive runs it unasked, and it starts the program that the repository's `lfs.extension` names. |
+| 188 | security | Where the person's own settings turn on Git LFS, a git command in a repository that came as an archive runs it unasked, and it starts programs that the repository's `.git/config` names. |
 | 185 | security | From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included. |
 | 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
@@ -138,28 +138,39 @@ code again is a decision; one you only remember making is a guess.
 ## Added by 3.24.21 (2026-12-31)
 
 ### 188. A person's own Git LFS starts a program that the repository's settings name
-Status: open [security] Where the person's own settings turn on Git LFS, a git command in a repository that came as an archive runs it unasked, and it starts the program that the repository's `lfs.extension` names.
+Status: open [security] Where the person's own settings turn on Git LFS, a git command in a repository that came as an archive runs it unasked, and it starts programs that the repository's `.git/config` names.
 
 Found while item 187 was closed. A filter of the person's own git settings is
 not asked about, because it is theirs. Git LFS, though, reads the settings of
 the repository it works in.
 
-- **Measured on 2026-12-31** with git-lfs 3.8.1 and git itself, in a throwaway
-  home: with `lfs.extension.<name>.clean` in the repository's `.git/config`,
-  `git-lfs clean` from the person's own settings ran the program named there.
-- **Not measured**: `lfs.extension.<name>.smudge`, and the other settings that
-  name a program to Git LFS or to the git it calls, such as
-  `lfs.customtransfer.<name>.path`, `core.sshCommand` and `credential.helper`.
-  A program of another kind that a person names as a filter may read the
-  repository too.
+- **Measured on 2026-12-31** with git-lfs 3.8.1, a throwaway home and no
+  network. Each was named in the repository's settings, and the person's own
+  `git-lfs clean` or `smudge` was called, as JGit calls it:
+
+  | Setting | in `.git/config` | in `.lfsconfig` |
+  |---|---|---|
+  | `lfs.extension.<name>.clean` | runs | does not |
+  | `lfs.customtransfer.<name>.path` | runs | does not |
+  | `core.sshCommand` | runs | does not |
+  | `credential.helper` | runs | does not |
+  | `core.askPass` | runs | does not |
+  | `core.fsmonitor` | runs | does not |
+
+  A file `.lfsconfig` comes with a clone. `.git/config` does not.
+- **Not settled**: `lfs.extension.<name>.smudge`. It was not seen to run, and
+  the probe has no control that shows it could. Another program that a person
+  names as a filter may read the repository too.
 - **How far it reaches.** As with item 187: an archive unpacked with its `.git`
   folder, and a command that runs a filter. The person has Git LFS on, which
   `git lfs install` does for good.
 - **What would close it.** Ask before the person's own filter as well where the
-  repository is not trusted and its settings name a program to it. That needs
-  the list of such settings, measured one by one, or the question for every
-  filter in such a repository, which asks each person who uses Git LFS once for
-  each repository.
+  repository is not trusted and its settings hold anything that an ordinary
+  clone's do not. A list of the settings that name a program is never whole:
+  one line was known when this item was written, and six were an hour later.
+  The list of the harmless ones is short: what `git clone`, `git init` and
+  `git lfs install` write, remotes, branches and the person's name. With it,
+  who uses Git LFS in a plain clone is not asked.
 
 ## Added by 3.24.19 (2026-12-31)
 
