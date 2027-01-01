@@ -12,18 +12,24 @@ longer write into your home folder.
 
 ### Fixed
 
-- **A secret you removed is not used again when the keychain refuses to delete
-  it.** The keychain can be locked, or its question answered with Deny. NMOX
-  Studio said nothing then, and the secret came back with the next read. Now
-  nobody is given it, a notification says that it is still in the keychain,
-  and the next start asks the keychain once more.
+- **A secret you removed is not used again, whatever the keychain does.** It
+  can be locked, or its question answered with Deny, and it reports neither. The
+  secret stayed there then and came back with the next read. Now NMOX Studio
+  remembers that you removed it, and uses nothing under that name until you save
+  something new. Where the keychain shows that the secret is still there, a
+  notification says so.
 - **MONITOR shows an error line in red over a patched cable too,** and lights
   ERR. Both came in green until now, unless MONITOR was listening on its own.
 - **SONAR shows both programs** when two hold the same port, each on an address
-  of its own. It showed one of them, so you could end the wrong one.
+  of its own, or one on IPv4 and one on IPv6. It showed one of them, so you could end the wrong one.
 - **Run, Build and Test find a project that is one folder down** for every kind
   of project, as IGNITION does. Only Python and PHP did; the others started in
   the folder above, where there is nothing to start.
+- **Run asks about the folder it starts in.** Where the folder below is a link
+  that leads out of a project you trust, Python and PHP programs were started
+  there without a question. Every kind asks now.
+- **Run in a Node project one folder down** says that the dependencies are not
+  installed, and offers to install them there.
 - **The light on a chosen block's code in Block Studio** takes the new theme's
   colour when you change the theme, and not only at the next choice.
 

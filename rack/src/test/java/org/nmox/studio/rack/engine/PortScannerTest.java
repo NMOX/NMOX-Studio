@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** lsof -F pcn parsing on canned output - no scanning needed. */
+/** lsof -F pctn parsing on canned output - no scanning needed. */
 class PortScannerTest {
 
     @Test
@@ -40,6 +40,10 @@ class PortScannerTest {
         PortScanner.PortInfo django = new PortScanner.PortInfo(3000, 777, "Python");
         assertThat(PortScanner.parse("p501\ncnode\nn*:3000\nn[::1]:3000\np502\ncnode\nn*:3000\np777\ncPython\nn127.0.0.1:3000\n"))
                 .containsExactly(vite, django);
+        assertThat(PortScanner.parse("p501\ncnode\nf3\ntIPv4\nn*:3000\np777\ncPython\nf3\ntIPv6\nn*:3000\n"))
+                .as("lsof writes every address of IPv4 and of IPv6 the same").containsExactly(vite, django);
+        assertThat(PortScanner.parse("p501\ncnode\nf3\ntIPv6\nn*:3000\np502\ncnode\nf3\ntIPv6\nn*:3000\n"))
+                .as("a child").containsExactly(vite);
         assertThat(PortScanner.parseNetstat("""
                   TCP    0.0.0.0:3000           0.0.0.0:0              LISTENING       501
                   TCP    [::]:3000              [::]:0                 LISTENING       501

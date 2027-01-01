@@ -38,8 +38,15 @@ ours of 179 and 183.
    right, and a wait of ninety seconds was written for it. Eight machines had it
    up in eight seconds. On one of the next ten the service stood still each time
    it was asked. The test's own words, once it had any, named the cause.
-5. **What reports nothing has to be asked.** `Keyring.delete` says nothing when
-   it is refused, as `save` does. After a delete the name is read once more.
+5. **An answer that means two things proves neither.** After a delete the name was
+   read once more, and nothing there was taken for gone. A keychain that is locked
+   answers the same. The review showed the secret come back. Now the removal
+   itself is written down, before the keychain is asked, and only a value that
+   was read back ends it. The test's keychain could refuse and could not be
+   locked, so no test of ours could see it.
+6. **A start that moves takes its question along.** Run went one folder down for
+   every kind of project, and trust was still asked about the folder above. A link
+   there led to a stranger's clone. Python and PHP had done so since 3.24.12.
 
 ## 2027-01-01: v3.24.23
 

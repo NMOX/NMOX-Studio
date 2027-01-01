@@ -46,17 +46,19 @@ import org.openide.util.NbBundle.Messages;
  * plugged in, so a sweep may list such entries and removes one only when a
  * person asks for that one.
  *
- * <p><b>What was removed is not used again.</b> {@link #delete} looks
- * whether the keychain still has the secret. Where it does, the name is noted
- * ({@link StillThere}), no reader gets the secret, the person is told, and the
- * next start asks the keychain once more.
+ * <p><b>What was removed is not used again.</b> A delete can be refused as
+ * well, and a keychain that is locked or was told Deny answers a read as if
+ * nothing were there. So {@link #delete} always notes the name ({@link
+ * StillThere}), no reader gets what the keychain has under it, and only a
+ * value that was saved there and read back ends the note. Where the keychain
+ * shows that the secret is still there, the person is told.
  *
  * <p>Thread-safe. The keychain may wait for a person to unlock it, so call
  * from a worker, never from the event thread. Nothing here logs a value.
  */
 @Messages({
     "SecretStore_stillThereTitle=A secret you removed is still in the keychain",
-    "SecretStore_stillThereDetail=The system did not delete it. NMOX Studio does not use it any more, and asks again after the next start. In the system's keychain its name begins with nmox, if you want to delete it there yourself."
+    "SecretStore_stillThereDetail=The system did not delete it. NMOX Studio does not use it any more. In the system's keychain its name begins with nmox, if you want to delete it there yourself."
 })
 public final class SecretStore {
 
@@ -146,7 +148,6 @@ public final class SecretStore {
                 return true; // written again or removed since: that call looks after the name
             }
             if (kept) {
-                StillThere.clear(name);
                 forgetMemory(name);
                 return true;
             }
@@ -162,7 +163,9 @@ public final class SecretStore {
      * For an owner that reads each value back itself and tells the person in
      * its own words: the value goes to the keychain, and whether that kept it
      * is not looked at. Where there is no keychain it is held in memory, as
-     * {@link #save} does.
+     * {@link #save} does. Only after something was removed under this name
+     * is it looked at: until the new value is known to be there, a reader
+     * gets nothing, and not the removed one.
      *
      * @return false when it is held in memory only
      */
@@ -172,6 +175,9 @@ public final class SecretStore {
             lookOnce();
             if (keychainThere() && saveToKeychain(name, chars, description)) {
                 forgetMemory(name);
+                if (StillThere.contains(name)) {
+                    holds(name, chars);
+                }
                 return true;
             }
             holdInMemory(name, chars);
@@ -193,10 +199,11 @@ public final class SecretStore {
 
     /**
      * Removes what is kept under a name, from the keychain and from memory.
-     * From here on nobody is given it, also where the keychain keeps it, and
-     * then the person is told.
+     * From here on nobody is given it, also where the keychain keeps it.
+     * Where the keychain shows that it does, the person is told.
      *
-     * @return false when the keychain still has it
+     * @return false when the keychain still shows it. True is no proof: one that is locked, or that was told Deny,
+     *         shows nothing either
      */
     public boolean delete(String name) {
         if (name == null) {
@@ -206,65 +213,33 @@ public final class SecretStore {
         }
         long mine;
         synchronized (QUEUEING) {
-            StillThere.suspect(name);
+            StillThere.note(name); // first: the application may end while the keychain asks
             forgetMemory(name);
             mine = deleteFromKeychain(name) ? writes.get(name) : 0;
         }
-        boolean gone = mine > 0 && empty(name);
+        char[] kept = ask(name);
+        boolean there = kept != null && kept.length > 0;
+        wipe(kept);
         synchronized (QUEUEING) {
-            if (mine > 0 && writes.get(name) != mine) {
-                return gone; // written again or removed since: that call looks after the name
-            }
-            if (gone || NoKeychain.chosen) {
+            if (NoKeychain.chosen) {
                 StillThere.clear(name);
                 return true;
             }
-            StillThere.keep(name);
+            if (writes.getOrDefault(name, 0L) != mine) {
+                return !there; // written again or removed since: that call looks after the name
+            }
         }
-        if (!usable.getAsBoolean()) {
-            return true; // what was held in memory is gone, and the person was told that the keychain cannot be used
+        if (there) {
+            sayStillThere();
         }
-        sayStillThere();
-        return false;
-    }
-
-    /** Whether the keychain holds nothing under a name. It waits for what is queued ahead of it. */
-    private boolean empty(String name) {
-        char[] kept = ask(name);
-        boolean nothing = kept == null || kept.length == 0;
-        wipe(kept);
-        return nothing && usable.getAsBoolean();
+        return !there;
     }
 
     // ---- the keychain alone, for a secret that is moved from an older place
 
-    /** What the keychain holds under a name, or null when it holds nothing, cannot be used, or has kept what was removed. */
+    /** What the keychain holds under a name, or null when it holds nothing, cannot be used, or has what was removed. */
     public char[] readKeychain(String name) {
-        if (!StillThere.contains(name)) {
-            return ask(name);
-        }
-        long mine;
-        synchronized (QUEUEING) {
-            if (writes.containsKey(name) || !deleteFromKeychain(name)) {
-                return null; // asked in this start, or being saved at this moment: that call looks after the name
-            }
-            mine = writes.get(name);
-        }
-        boolean gone = empty(name);
-        synchronized (QUEUEING) {
-            if (gone && writes.get(name) == mine) {
-                StillThere.clear(name);
-            }
-        }
-        return null;
-    }
-
-    /** What the next start of the application knows. */
-    static void startAgainForTest() {
-        synchronized (QUEUEING) {
-            writes.clear();
-            StillThere.startAgainForTest();
-        }
+        return StillThere.contains(name) ? null : ask(name);
     }
 
     private char[] ask(String name) {
@@ -280,11 +255,7 @@ public final class SecretStore {
 
     /** Hands a value to the keychain and nowhere else. False when it cannot be used: nothing is held then. */
     public boolean saveToKeychain(String name, char[] value, String description) {
-        if (queue(name, value, description) == 0) {
-            return false;
-        }
-        StillThere.clear(name);
-        return true;
+        return queue(name, value, description) > 0;
     }
 
     /** The number of this write, or 0 when the keychain cannot be used. The platform's call only queues. */
@@ -313,12 +284,25 @@ public final class SecretStore {
         return saveToKeychain(name, value, description) && holds(name, value);
     }
 
-    /** Whether the keychain gives this value back. It waits for what is queued ahead of it. */
+    /**
+     * Whether the keychain gives this value back. It waits for what is
+     * queued ahead of it. Then the name holds what a person saved, and is
+     * read again. Nothing else ends a note of something removed.
+     */
     private boolean holds(String name, char[] value) {
+        long asked;
+        synchronized (QUEUEING) {
+            asked = writes.getOrDefault(name, 0L);
+        }
         char[] kept = ask(name);
-        boolean same = Arrays.equals(kept, value);
+        boolean same = Arrays.equals(kept, value) && keychainThere();
         wipe(kept);
-        return same && keychainThere();
+        synchronized (QUEUEING) {
+            if (same && writes.getOrDefault(name, 0L) == asked) { // else removed or written since
+                StillThere.clear(name);
+            }
+        }
+        return same;
     }
 
     /**

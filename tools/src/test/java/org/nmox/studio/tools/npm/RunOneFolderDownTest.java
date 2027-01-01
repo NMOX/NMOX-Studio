@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.netbeans.spi.project.ActionProvider;
+import org.nmox.studio.core.trust.TrustRule;
 import org.nmox.studio.rack.devices.ProjectInspector;
 import org.nmox.studio.rack.devices.ProjectInspector.ProjectKind;
 
@@ -32,12 +33,69 @@ class RunOneFolderDownTest {
         file("backend/main.py");
         ProjectKind kind = ProjectInspector.detectKind(dir.toFile());
         assertThat(kind).isEqualTo(ProjectKind.PYTHON);
-        File at = WebProjectActionProvider.folder(dir.toFile(), kind);
-        assertThat(at).isEqualTo(ProjectInspector.kindDir(dir.toFile(), kind)).hasName("backend");
-        assertThat(WebProjectCommands.commandFor(at, kind, ActionProvider.COMMAND_RUN)).containsExactly("python3", "-u", "main.py");
-        assertThat(WebProjectActionProvider.folder(dir.toFile(), ProjectKind.NODE)).as("no manifest of this kind").isEqualTo(dir.toFile());
+        WebProjectActionProvider.Start start = start(kind, ActionProvider.COMMAND_RUN);
+        assertThat(start.at()).hasName("backend");
+        assertThat(start.command()).containsExactly("python3", "-u", "main.py");
         assertThat(Files.readString(Path.of("src/main/java/org/nmox/studio/tools/npm/WebProjectActionProvider.java")))
-                .as("and it is started there").contains("label, folder(dir, ");
+                .as("and it is started there").contains("label, start.at(), Map.of(), start.command(),");
+    }
+
+    private WebProjectActionProvider.Start start(ProjectKind kind, String action) {
+        File at = new WebProjectActionProvider.KindCache(0, d -> kind).folder(dir.toFile(), 1);
+        return WebProjectActionProvider.startOf(dir.toFile(), at, kind, action);
+    }
+
+    @Test
+    @DisplayName("package.json in place with a test script, a contract one folder down: Test starts npm where it did")
+    void nothingToStartBesideTheManifest() throws Exception {
+        file("package.json");
+        Files.writeString(dir.resolve("package.json"), "{\"scripts\":{\"test\":\"vitest run\"}}");
+        file("contracts/Clarinet.toml");
+        ProjectKind kind = ProjectInspector.detectKind(dir.toFile());
+        assertThat(kind).as("the contract decides").isEqualTo(ProjectKind.CLARITY);
+        assertThat(start(kind, ActionProvider.COMMAND_TEST))
+                .isEqualTo(new WebProjectActionProvider.Start(dir.toFile(), java.util.List.of("npm", "test")));
+        assertThat(start(kind, ActionProvider.COMMAND_CLEAN)).as("and nothing where neither has it").isNull();
+    }
+
+    /** Presses Run in a project that is trusted. Without node_modules the press ends at the offer to install. */
+    private static void pressRun(Path project) {
+        new WebProjectActionProvider(new WebProject(org.openide.filesystems.FileUtil.toFileObject(project.toFile()),
+                new org.netbeans.spi.project.ProjectState() {
+                    @Override
+                    public void markModified() {
+                        // nothing here is saved
+                    }
+
+                    @Override
+                    public void notifyDeleted() {
+                        // nor deleted
+                    }
+                })).invokeAction(ActionProvider.COMMAND_RUN, org.openide.util.Lookup.EMPTY);
+    }
+
+    @Test
+    @DisplayName("a link in a trusted project that leads to a stranger's folder: nothing starts there unasked")
+    void aLinkLeadsOut() throws Exception {
+        String needsInstall = "{\"scripts\":{\"dev\":\"vite\"},\"dependencies\":{\"vite\":\"8\"}}";
+        file("clone/package.json");
+        Files.writeString(dir.resolve("clone/package.json"), needsInstall);
+        file("mine/README.md");
+        Files.createSymbolicLink(dir.resolve("mine/app"), dir.resolve("clone"));
+        file("ours/README.md");
+        file("ours/app/package.json");
+        Files.writeString(dir.resolve("ours/app/package.json"), needsInstall);
+        assertThat(TrustRule.trust(dir.resolve("mine").toFile())).isTrue();
+        assertThat(TrustRule.trust(dir.resolve("ours").toFile())).isTrue();
+        Balloons.clearForTest();
+        pressRun(dir.resolve("mine"));
+        pressRun(dir.resolve("ours"));
+        long until = System.nanoTime() + 20_000_000_000L;
+        while (Balloons.liveCount() == 0 && System.nanoTime() < until) {
+            Thread.onSpinWait();
+        }
+        assertThat(Balloons.keysForTest()).as("the folder of the project itself goes on, and is the one that needs the install")
+                .containsExactly("install:" + dir.resolve("ours/app"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
@@ -47,10 +105,13 @@ class RunOneFolderDownTest {
     void everyKind(ProjectKind kind, String manifest) throws Exception {
         file("README.md");
         file("app/" + manifest);
+        if (kind == ProjectKind.NODE) {
+            Files.writeString(dir.resolve("app/" + manifest), "{\"scripts\":{\"test\":\"vitest run\"}}");
+        }
         assertThat(ProjectInspector.detectKind(dir.toFile())).isEqualTo(kind);
-        assertThat(WebProjectActionProvider.folder(dir.toFile(), kind)).hasName("app");
-        file(manifest);
-        assertThat(WebProjectActionProvider.folder(dir.toFile(), kind)).isEqualTo(dir.toFile());
+        assertThat(start(kind, ActionProvider.COMMAND_TEST).at()).hasName("app");
+        Files.copy(dir.resolve("app/" + manifest), dir.resolve(manifest));
+        assertThat(start(kind, ActionProvider.COMMAND_TEST).at()).isEqualTo(dir.toFile());
     }
 
     @Test

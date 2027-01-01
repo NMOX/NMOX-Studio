@@ -30,6 +30,10 @@ final class Balloons {
         return LIVE.size();
     }
 
+    static synchronized java.util.Set<String> keysForTest() {
+        return java.util.Set.copyOf(LIVE.keySet());
+    }
+
     static synchronized void clearForTest() {
         LIVE.clear();
     }

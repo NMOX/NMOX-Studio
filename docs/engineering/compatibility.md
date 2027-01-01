@@ -133,8 +133,10 @@ lies in `org/nmox/studio/rack/service`, written out in `core`'s `TrustStore`
 since the class left that package; `TrustNodeTest` holds the name.
 
 `nmox/secrets/removed` holds a fingerprint of each keychain name whose secret
-was removed and which the keychain did not delete. Losing it means that such a
-secret is used again.
+was removed. What the keychain has under such a name is not used until this
+user directory has saved something there, so losing the node can bring a removed
+secret back. A version before 3.24.24, or another user directory, does not
+know of it: a secret saved there under a removed name has to be typed again here.
 
 ## Module names
 

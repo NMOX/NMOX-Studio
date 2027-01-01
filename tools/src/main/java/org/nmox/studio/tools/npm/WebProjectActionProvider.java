@@ -152,7 +152,7 @@ final class WebProjectActionProvider implements ActionProvider {
         }
         // in this order: Run's command looks for a free port in some kinds,
         // and the platform asks this at every paint of the toolbar
-        return saysWhyItDoesNotRun(command) != null || resolve(command) != null;
+        return saysWhyItDoesNotRun(command) != null || startOf(command) != null;
     }
 
     /**
@@ -210,8 +210,8 @@ final class WebProjectActionProvider implements ActionProvider {
             }
             return;
         }
-        List<String> cmd = resolve(command);
-        String why = cmd == null ? saysWhyItDoesNotRun(command) : null;
+        Start start = startOf(command);
+        String why = start == null ? saysWhyItDoesNotRun(command) : null;
         if (why != null) {
             noRunScriptStatus.accept(org.openide.util.NbBundle.getMessage(WebProjectActionProvider.class, why));
             org.openide.windows.TopComponent explorer = !NO_SCRIPT.equals(why) ? null
@@ -222,7 +222,7 @@ final class WebProjectActionProvider implements ActionProvider {
             }
             return;
         }
-        if (dir == null || cmd == null) {
+        if (dir == null || start == null) {
             return;
         }
         // Run/Build/Test/Clean execute PROJECT-controlled code — the
@@ -233,13 +233,17 @@ final class WebProjectActionProvider implements ActionProvider {
         // gate is the caller's job (as the rack devices and debug actions
         // do it). Ask before running a stranger's tasks. requestTrust
         // prompts once then caches; headless it auto-allows.
-        if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(dir)) {
+        // And about the folder it starts in, which may be one below: a link
+        // in a trusted project can lead out of it, to a stranger's clone.
+        if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(dir)
+                || !start.at().equals(dir) && !org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(start.at())) {
             return;
         }
         // a Run while the project's own install is still live (v2.72.0):
         // refuse out loud instead of failing on a half-written node_modules
-        if (InstallGuard.installing(dir)) {
-            org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(InstallGuard.message(dir)));
+        File busy = InstallGuard.installing(dir) ? dir : start.at();
+        if (InstallGuard.installing(busy)) {
+            org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(InstallGuard.message(busy)));
             return;
         }
         // The platform invokes us on the EDT; the fork (pb.start inside
@@ -248,22 +252,22 @@ final class WebProjectActionProvider implements ActionProvider {
         // paint thread then, the IDE's own ▶ never did). The trust dialog
         // above stays on the EDT by design; SpawnThreadGateTest pins the
         // order: gate, then post, then spawn.
-        RUN_RP.post(() -> launch(command, context, dir, cmd));
+        RUN_RP.post(() -> launch(command, context, dir, start));
     }
 
     /** A named lane for the IDE's own forks; four so a hung spawn can't wedge the next. */
     private static final org.openide.util.RequestProcessor RUN_RP =
             new org.openide.util.RequestProcessor("IDE Run", 4, true);
 
-    private void launch(String command, Lookup context, File dir, List<String> cmd) {
+    private void launch(String command, Lookup context, File dir, Start start) {
         // the third wall (v2.73.0): a Node Run with declared, uninstalled
         // dependencies is refused out loud and pointed at Install; Build/
         // Test/Clean pass — a Build may be the thing that installs. Here,
         // on the lane, because the check READS package.json (the batch
         // review: its first home was invokeAction, on the EDT)
-        if (ActionProvider.COMMAND_RUN.equals(command) && InstallGuard.needsInstall(dir)) {
-            org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(InstallGuard.needsInstallMessage(dir)));
-            InstallDoor.offer(dir);
+        if (ActionProvider.COMMAND_RUN.equals(command) && InstallGuard.needsInstall(start.at())) {
+            org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(InstallGuard.needsInstallMessage(start.at())));
+            InstallDoor.offer(start.at());
             return;
         }
         // the action and the rack are one mechanism: aim the rack so the
@@ -331,7 +335,7 @@ final class WebProjectActionProvider implements ActionProvider {
         // tombstone, the platform's registry does not
         org.netbeans.spi.project.ui.support.BuildExecutionSupport.registerRunningItem(item);
         CommandExecutor.Handle handle = CommandExecutor.run(
-                label, folder(dir, kindCache.get(dir, System.currentTimeMillis())), Map.of(), cmd,
+                label, start.at(), Map.of(), start.command(),
                 line -> {
                     if (!serves) {
                         return;
@@ -393,6 +397,8 @@ final class WebProjectActionProvider implements ActionProvider {
         private final java.util.function.Function<File, ProjectKind> detector;
         private volatile ProjectKind kind;
         private volatile long at;
+        private volatile File folder;
+        private volatile long folderAt;
 
         KindCache(long ttlMs, java.util.function.Function<File, ProjectKind> detector) {
             this.ttlMs = ttlMs;
@@ -408,23 +414,47 @@ final class WebProjectActionProvider implements ActionProvider {
             }
             return k;
         }
+
+        /** Where that kind's manifest lies, looked for as often as the kind: it may be one folder down. */
+        File folder(File dir, long now) {
+            ProjectKind k = get(dir, now);
+            File f = folder;
+            if (f == null || folderAt != at) {
+                folderAt = at;
+                f = ProjectInspector.kindDir(dir, k);
+                folder = f;
+            }
+            return f;
+        }
     }
 
-    private List<String> resolve(String command) {
+    /** What a command starts, and where. */
+    record Start(File at, List<String> command) {
+    }
+
+    private Start startOf(String command) {
         File dir = FileUtil.toFile(project.getProjectDirectory());
         if (dir == null) {
             return null;
         }
-        ProjectKind kind = kindCache.get(dir, System.currentTimeMillis());
-        return WebProjectCommands.commandFor(folder(dir, kind), kind, command);
+        long now = System.currentTimeMillis();
+        return startOf(dir, kindCache.folder(dir, now), kindCache.get(dir, now), command);
     }
 
     /**
-     * Where the command looks and runs: beside the manifest, which may be
-     * one folder down. IGNITION and the rack's other devices run there too.
+     * Beside the manifest, which may be one folder down, as IGNITION and the
+     * rack's other devices do. Where nothing can be started there, in the
+     * project's own folder: a contract's folder below a package.json with a
+     * test script is such a project. Null where there is nothing to start.
      */
-    static File folder(File dir, ProjectKind kind) {
-        return org.nmox.studio.rack.devices.ProjectInspector.kindDir(dir, kind);
+    static Start startOf(File dir, File besideTheManifest, ProjectKind kind, String action) {
+        for (File at : besideTheManifest.equals(dir) ? List.of(dir) : List.of(besideTheManifest, dir)) {
+            List<String> command = WebProjectCommands.commandFor(at, kind, action);
+            if (command != null) {
+                return new Start(at, command);
+            }
+        }
+        return null;
     }
 
     /** Progress/Output-window label for the four standard commands. */

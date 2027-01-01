@@ -66,6 +66,7 @@ import org.openide.util.RequestProcessor;
     "AgentPortAction_kept=Agent Port address and token kept.",
     "AgentPortAction_keptSession=Keychain unavailable — the Agent Port token is kept for this session only.",
     "AgentPortAction_forgotten=Agent Port address and token forgotten — the keychain entry is deleted.",
+    "AgentPortAction_forgottenButThere=Agent Port address forgotten. Its token is still in the system's keychain, and NMOX Studio does not use it any more.",
     "AgentPortAction_moved=The kept Agent Port address was taken, so the port now listens on 127.0.0.1:{0} with a new token — give your agent the new address and token.",
     "AgentPortAction_newToken=The kept Agent Port token was not found, so the port has a new one — give your agent the new token.",
     "AgentPortAction_changedTitle=Your agent needs the Agent Port's new details"
@@ -369,9 +370,9 @@ public final class AgentPortAction implements ActionListener {
                     EventQueue.invokeLater(() -> StatusDisplayer.getDefault().setStatusText(durable
                             ? Bundle.AgentPortAction_kept() : Bundle.AgentPortAction_keptSession()));
                 } else {
-                    keep.forget();
-                    EventQueue.invokeLater(() -> StatusDisplayer.getDefault().setStatusText(
-                            Bundle.AgentPortAction_forgotten()));
+                    boolean gone = keep.forget();
+                    EventQueue.invokeLater(() -> StatusDisplayer.getDefault().setStatusText(gone
+                            ? Bundle.AgentPortAction_forgotten() : Bundle.AgentPortAction_forgottenButThere()));
                 }
             });
         });

@@ -3039,10 +3039,10 @@ keeps a chord in that profile too.
   answer its question with Deny, or a Linux can have none. When a key,
   token or password you typed was not kept, a notification says so. The
   app uses it until you quit and asks for it again after that.
-- **A secret that was not deleted.** The keychain can refuse that as well. The
-  app does not use the secret any more, a notification says that it is still
-  there, and the next start asks the keychain again. Its name in the
-  keychain begins with `nmox`, if you want to delete it there yourself.
+- **A secret that was not deleted.** The keychain can refuse that as well, or
+  be locked. The app does not use the secret any more, until you save a new one.
+  Where the keychain shows that the old one is still there, a notification says
+  so. Its name begins with `nmox`, if you want to delete it there yourself.
 - **Never-clobber files.** Every studio workspace file
   (`.nmoxrack.json`, `.nmoxapi.json`, `.nmoxdb.json`, `.nmoxweb3.json`,
   `.nmoxinfra.json`, `.nmoxtasks.json`, `.nmoxblocks.json`) reloads when

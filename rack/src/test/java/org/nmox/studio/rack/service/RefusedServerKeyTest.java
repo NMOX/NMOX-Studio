@@ -44,6 +44,19 @@ class RefusedServerKeyTest {
     }
 
     @Test
+    @DisplayName("the entry of a version before 2.95, removed and refused, does not answer for a key removed later")
+    void theOlderNameToo() {
+        ProbeKeychain.HELD.put(KvasirKeys.LEGACY_KEY, "made-up-older-key");
+        ProbeKeychain.refusesDeletes = true;
+        KvasirKeys.save(KvasirProvider.ANTHROPIC, "made-up-key".toCharArray());
+        assertThat(ProbeKeychain.HELD).as("the keychain said no").containsKey(KvasirKeys.LEGACY_KEY);
+        ProbeKeychain.refusesDeletes = false;
+        // what a later start finds: the newer entry is gone by another hand
+        ProbeKeychain.HELD.remove(KvasirProvider.ANTHROPIC.keyringName());
+        assertThat(KvasirKeys.read(KvasirProvider.ANTHROPIC) == null).as("nobody is given the older key").isTrue();
+    }
+
+    @Test
     @DisplayName("a refused key for the new server must not leave the old server's key bound to the new server")
     void theOldServersKeyIsNotGivenToTheNewServer() throws Exception {
         KvasirKeys.saveLocalFor(OLD_SERVER, "made-up-old-key".toCharArray());

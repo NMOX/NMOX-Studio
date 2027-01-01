@@ -159,7 +159,8 @@ Status: open [correctness] A connection or deployment held for a folder is offer
 
 From the one independent review of each of packages L1 and N1. What they
 found that could lose or misdirect something was fixed before the release.
-Three more were mended in 3.24.24: a secret whose delete the keychain refused,
+Three more were mended in 3.24.24: a secret whose delete the keychain refused
+(one that the keychain does not show stays there unsaid, and is not used),
 two programs on one port in SONAR, and Run for a project one folder down.
 
 - **Held by folder.** `UnsavedConnections` and `UnsavedDeployments` go by the

@@ -52,6 +52,10 @@ class MonitorOverACableTest {
             return JavaChild.command(Both.class);
         }
 
+        private void inSteps(java.io.File dir) {
+            launchSequence(List.of(new Step(buildCommand(), dir)));
+        }
+
         @Override
         protected void onFinished(int code) {
             finished.countDown();
@@ -96,9 +100,10 @@ class MonitorOverACableTest {
         return lines;
     }
 
-    @Test
+    @org.junit.jupiter.params.ParameterizedTest(name = "in steps: {0}")
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
     @DisplayName("a cable carries which stream a line came from, from a device's run to whoever is patched in")
-    void theCableSaysWhich() throws Exception {
+    void theCableSaysWhich(boolean inSteps) throws Exception {
         Files.writeString(projectDir.resolve("package.json"), "{}");
         Rack rack = new Rack();
         rack.setProjectDir(projectDir.toFile());
@@ -108,13 +113,29 @@ class MonitorOverACableTest {
             rack.addDevice(talker);
             rack.addDevice(ear);
             assertThat(rack.connect(talker.getPort("out"), ear.getPort("in"))).isNotNull();
-            talker.primaryAction();
+            if (inSteps) {
+                talker.inSteps(projectDir.toFile());
+            } else {
+                talker.primaryAction();
+            }
             assertThat(talker.finished.await(20, TimeUnit.SECONDS)).isTrue();
             rack.awaitRouterIdle();
             assertThat(ear.heard).contains(Signal.data("all is well"), Signal.line("something broke", true));
         } finally {
             rack.shutdown();
         }
+    }
+
+    @Test
+    @DisplayName("a program that could not be started is an error line")
+    void notStarted() {
+        List<String> said = new CopyOnWriteArrayList<>();
+        CountDownLatch over = new CountDownLatch(1);
+        org.nmox.studio.rack.engine.CommandExecutor.run("none", projectDir.toFile(), java.util.Map.of(),
+                List.of("nmox-no-such-program"), (org.nmox.studio.rack.engine.CommandExecutor.Lines) (line, err) -> said.add(err + " " + line),
+                code -> over.countDown());
+        assertThat(over.getCount()).as("said before run returns").isZero();
+        assertThat(said).singleElement().asString().startsWith("true ").containsIgnoringCase("nmox-no-such-program");
     }
 
     @Test

@@ -55,7 +55,7 @@ public final class PortScanner {
     public static CompletableFuture<Sweep> scan() {
         boolean windows = org.openide.util.BaseUtilities.isWindows();
         return CompletableFuture.supplyAsync(() -> sweep(windows ? List.of("netstat", "-ano")
-                : List.of("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"), windows));
+                : List.of("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pctn"), windows));
     }
 
     /** One look with this command, whose answer is netstat's or lsof's. Off the event thread; {@link #scan} is the one door. */
@@ -122,14 +122,16 @@ public final class PortScanner {
             Pattern.compile("(?m)^\\s*TCP\\s+(\\S+):(\\d{1,5})\\s+\\S+:0\\s.*?(\\d{1,18})\\s*$");
 
     /**
-     * Parses lsof -F pcn machine output: p<pid>, c<command>, n<name>
-     * lines, where the name carries host:port. Pure; tested on canned
-     * output.
+     * Parses lsof -F pctn machine output: p<pid>, c<command>, t<type>,
+     * n<name> lines, where the name carries host:port. It writes * for every
+     * address, of IPv4 and of IPv6, and only the type says which. Pure;
+     * tested on canned output.
      */
     static List<PortInfo> parse(String out) {
         Rows rows = new Rows();
         long pid = -1;
         String command = "";
+        String type = "";
         for (String line : out.split("\n")) {
             if (line.isEmpty()) {
                 continue;
@@ -139,16 +141,18 @@ public final class PortScanner {
             switch (tag) {
                 case 'p' -> pid = Long.parseLong(value.trim());
                 case 'c' -> command = value.trim();
+                case 'f' -> type = "";
+                case 't' -> type = value.trim();
                 case 'n' -> {
                     String name = value.trim();
                     int colon = name.lastIndexOf(':');
                     if (colon >= 0 && name.substring(colon + 1).matches("\\d{1,9}")) {
                         String program = command;
-                        rows.add(name.substring(0, colon), Integer.parseInt(name.substring(colon + 1)), pid, () -> program);
+                        rows.add(type + " " + name.substring(0, colon), Integer.parseInt(name.substring(colon + 1)), pid, () -> program);
                     }
                 }
                 default -> {
-                    // f/t/other field tags are noise for our purposes
+                    // other field tags are noise for our purposes
                 }
             }
         }

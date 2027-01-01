@@ -32,7 +32,7 @@ class SpawnThreadGateTest {
         assertThat(spawn).as("the spawn lives in the posted body").isGreaterThan(post);
         assertThat(src).contains("new org.openide.util.RequestProcessor(\"IDE Run\"");
         // the third wall reads package.json: it lives on the lane, after the post (v2.73.0 review)
-        assertThat(src.indexOf("InstallGuard.needsInstall(dir)")).as("the disk-reading wall sits in launch(), off the EDT")
+        assertThat(src.indexOf("InstallGuard.needsInstall(start.at())")).as("the disk-reading wall sits in launch(), off the EDT")
                 .isGreaterThan(post);
     }
 

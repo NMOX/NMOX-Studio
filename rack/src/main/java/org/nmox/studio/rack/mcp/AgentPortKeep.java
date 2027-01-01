@@ -49,7 +49,8 @@ final class AgentPortKeep {
 
         void save(String key, char[] value, String description);
 
-        void delete(String key);
+        /** False when it is still there. */
+        boolean delete(String key);
 
         /** False once the store has fallen back to memory: a kept token then dies with the JVM. */
         default boolean durable() {
@@ -122,13 +123,18 @@ final class AgentPortKeep {
         return durable;
     }
 
-    /** Forgets both: the keychain entry is deleted, the preferences removed, autostart off. */
-    void forget() {
-        secrets.delete(TOKEN_KEY);
+    /**
+     * Forgets both: the keychain entry is deleted, the preferences removed, autostart off.
+     *
+     * @return false when the keychain still has the token
+     */
+    boolean forget() {
+        boolean gone = secrets.delete(TOKEN_KEY);
         prefs.remove(PORT);
         prefs.remove(AUTOSTART);
         prefs.remove(KEEP);
         prefs.remove(GIVEN_UP);
+        return gone;
     }
 
     /**
@@ -208,8 +214,8 @@ final class AgentPortKeep {
         }
 
         @Override
-        public void delete(String key) {
-            store.delete(key);
+        public boolean delete(String key) {
+            return store.delete(key);
         }
 
         @Override
