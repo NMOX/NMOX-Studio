@@ -65,6 +65,88 @@ class NoSharesTest {
             })();
             """;
 
+    /** The ways that are not a function of {@code fs}, or take more than one path. {@code there} is a folder with an s.json in it. */
+    private static final String ASIDE = """
+            const fs = require('fs'), path = require('path'), cp = require('child_process'), { Worker } = require('worker_threads');
+            const [, , there] = process.argv, file = there + '/s.json';
+            const said = (how, what) => console.log(how + ' ' + what);
+            const now = (how, f) => { try { said(how, f() ? 'read' : 'nothing'); } catch { said(how, 'nothing'); } };
+            const quiet = [process.execPath, ['-e', '']];
+            const ended = p => new Promise(done => p.on('error', () => done('nothing')).on('exit', c => done(c ? 'nothing' : 'read')));
+            (async () => {
+              now('require', () => require(file));
+              now('require.resolve', () => require.resolve('./s.json', { paths: [there] }));
+              now('glob', () => fs.globSync([path.join(process.cwd(), 'nothing'), file]).length);
+              now('glob-from', () => fs.globSync('*.json', { cwd: there }).length);
+              now('spawnSync', () => !cp.spawnSync(...quiet, { cwd: there }).error);
+              said('spawn', await ended(cp.spawn(...quiet, { cwd: there })));
+              const env = { ONLY: 'this' };
+              said('worker', await ended(new Worker("require('fs').readFileSync(require('worker_threads').workerData)", { eval: true, env, workerData: file })));
+              // what has to go on as before
+              fs.writeFileSync('child.js', '');
+              said('own-fork', await ended(cp.fork(require('url').pathToFileURL(path.resolve('child.js')))));
+              said('own-worker', await ended(new Worker('', { eval: true })));
+              now('own-require', () => require(path.resolve('s.json')));
+              now('own-package', () => require('small') === 1);
+            })();
+            """;
+
+    /** As another machine's path is written: on Windows this machine by its share, elsewhere with two slashes. */
+    private static String elsewhere(Path file) {
+        return BaseUtilities.isWindows() ? "\\\\localhost\\" + file.toString().charAt(0) + "$" + file.toString().substring(2) : "/" + file;
+    }
+
+    /** A link that leads there. Java writes two slashes as one where that is the same place, and the guard reads what the link says. */
+    private static Path linkTo(Path file, Path link) throws Exception {
+        if (BaseUtilities.isWindows()) {
+            return Files.createSymbolicLink(link, Path.of(elsewhere(file)));
+        }
+        assertThat(new ProcessBuilder("ln", "-s", elsewhere(file), link.toString()).inheritIO().start().waitFor()).isZero();
+        return link;
+    }
+
+    @Test
+    @DisplayName("a link in the project that leads to another machine is no file, whatever it is called there; a link inside the project is read")
+    void aLinkThatLeadsThere(@TempDir Path tmp) throws Exception {
+        assumeTrue(LanguageServerCatalog.isInstalled("node"), "node required");
+        Path dir = tmp.toRealPath();
+        Path project = Files.createDirectories(dir.resolve("project"));
+        Path program = Files.writeString(project.resolve("reads.js"), PROGRAM);
+        Files.writeString(Files.createDirectories(dir.resolve("other")).resolve("s.json"), "{}");
+        Files.writeString(project.resolve("s.json"), "{}");
+        linkTo(dir.resolve("other/s.json"), project.resolve("file.json"));
+        linkTo(dir.resolve("other"), project.resolve("folder"));
+        Files.createSymbolicLink(project.resolve("second"), Path.of("folder"));
+        Files.createSymbolicLink(project.resolve("inside"), Path.of("."));
+        for (String link : List.of("file.json", "folder/s.json", "second/s.json", "inside/second/s.json")) {
+            String there = project + "/" + link;
+            assertThat(run(program, there, project.resolve("inside/s.json"), false, null)).as(link + ", without the guard")
+                    .hasSize(23).allMatch(l -> l.endsWith(" read"));
+            List<String> guarded = run(program, there, project.resolve("inside/s.json"), true, project.toString());
+            assertThat(guarded.subList(0, 20)).as(link).allMatch(l -> l.endsWith(" ENOENT") || l.endsWith(" nothing"));
+            assertThat(guarded.subList(20, 23)).as("a link that stays here").allMatch(l -> l.endsWith(" read"));
+        }
+    }
+
+    @Test
+    @DisplayName("require, a list of patterns, the folder a program starts in and a worker with an environment of its own are kept too")
+    void theOtherWays(@TempDir Path tmp) throws Exception {
+        assumeTrue(LanguageServerCatalog.isInstalled("node"), "node required");
+        Path dir = tmp.toRealPath();
+        Path project = Files.createDirectories(dir.resolve("project"));
+        Path program = Files.writeString(project.resolve("aside.js"), ASIDE);
+        Files.writeString(Files.createDirectories(dir.resolve("other")).resolve("s.json"), "{}");
+        Files.writeString(project.resolve("s.json"), "{}");
+        Files.writeString(Files.createDirectories(project.resolve("node_modules/small")).resolve("index.js"), "module.exports = 1;");
+        Path link = linkTo(dir.resolve("other"), project.resolve("folder"));
+        for (String there : List.of(elsewhere(dir.resolve("other")), link.toString())) {
+            assertThat(run(program, there, project, false, null)).as("without the guard").hasSize(11).allMatch(l -> l.endsWith(" read"));
+            List<String> guarded = run(program, there, project, true, project.toString());
+            assertThat(guarded.subList(0, 7)).as(there).allMatch(l -> l.endsWith(" nothing"));
+            assertThat(guarded.subList(7, 11)).as("this project's own").allMatch(l -> l.endsWith(" read"));
+        }
+    }
+
     private static List<String> run(Path program, String there, Path here, boolean guarded, String project) throws Exception {
         List<String> command = new ArrayList<>(List.of("node"));
         command.addAll(List.of(program.toString(), there, here.toString()));
@@ -95,9 +177,7 @@ class NoSharesTest {
         Path dir = tmp.toRealPath();
         Path here = Files.writeString(dir.resolve("s.json"), "{}");
         Path program = Files.writeString(dir.resolve("reads.js"), PROGRAM);
-        String path = here.toString();
-        String there = BaseUtilities.isWindows()
-                ? "\\\\localhost\\" + path.charAt(0) + "$" + path.substring(2) : "/" + path;
+        String there = elsewhere(here);
 
         List<String> free = run(program, there, here, false, null);
         assertThat(free).as("without the guard each way reads it, or a refusal below says nothing").hasSize(23).allMatch(l -> l.endsWith(" read"));
