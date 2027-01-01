@@ -31,3 +31,6 @@ scratchpad/
 # checkout, never in an installed copy's userdir
 /userdir/
 /userdir-cache/
+
+# made from nmox.cs by the build of the installer
+packaging/windows/nmox.exe

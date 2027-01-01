@@ -51,6 +51,14 @@ jobs:
             Write-Host "branded $($exe.Name)"
           }
 
+      # What cmd and PowerShell run as nmox, made with the compiler that is part
+      # of Windows. Keep in sync with the same step in release.yml.
+      - name: Build the nmox command
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /warnaserror /optimize /win32icon:packaging\icons\nmox-studio.ico /out:packaging\windows\nmox.exe packaging\windows\nmox.cs
+          if ($LASTEXITCODE -ne 0) { throw "nmox.cs does not compile" }
+
       - name: Install Inno Setup
         run: choco install innosetup --version 6.7.1 --no-progress -y
 

@@ -34,8 +34,10 @@ rem items are written with the console switched to UTF-8 (chcp 65001, put
 rem back after each item): echo writes in the console's code page and the IDE
 rem reads UTF-8, so a name with an accent would otherwise not be found.
 rem
-rem cmd splits arguments on = too, so an option value holding = (-J-Dx=y)
-rem does not survive this shim; run bin\nmoxstudio64.exe for those.
+rem What a person types as nmox is nmox.exe beside this file (nmox.cs), and for
+rem Git's sh the script nmox: both hand every argument over in quotes. Called
+rem by its own name, this file is read by cmd first, which splits arguments on
+rem = too, so an option value holding = (-J-Dx=y) does not survive that.
 rem
 rem Every argument reaches NMOX_ARGS through :append, never through
 rem `call set`: CALL expands % a second time and doubles ^, so a file named
@@ -110,6 +112,7 @@ set "NMOX_VALUE="
 goto keep
 :keep
 call :append
+if errorlevel 1 goto toomany
 :skip
 shift
 goto next
@@ -200,7 +203,18 @@ if defined NMOX_CP %NMOX_SYS%\chcp.com %NMOX_CP% >nul
 exit /b 0
 :append
 setlocal EnableDelayedExpansion
+rem a \ before the closing quote would take the quote with it (C:\), so each
+rem one at the end is written twice. A line that is too long for START is
+rem refused: START started nothing and said nothing
+set "NMOX_T=!NMOX_A!"
+:appendslash
+if not "!NMOX_T:~-1!"=="\" goto appendline
+set "NMOX_A=!NMOX_A!\"
+set "NMOX_T=!NMOX_T:~0,-1!"
+if defined NMOX_T goto appendslash
+:appendline
 if defined NMOX_VERB (set "NMOX_L=!NMOX_ARGS! !NMOX_VERB! "!NMOX_A!"") else set "NMOX_L=!NMOX_ARGS! "!NMOX_A!""
+if not "!NMOX_L:~7600,1!"=="" endlocal & exit /b 1
 for /f "delims=" %%L in (""!NMOX_L!"") do endlocal & set "NMOX_ARGS=%%~L"
 exit /b 0
 :goto
@@ -271,35 +285,40 @@ goto skip
 :vscodeonly
 setlocal EnableDelayedExpansion
 >&2 echo(nmox: !NMOX_A! is VS Code's and has no counterpart here
-exit /b 2
+goto refused
 :missing
 setlocal EnableDelayedExpansion
 >&2 echo(nmox: !NMOX_A!: no such file or folder
-exit /b 2
+goto refused
 :notfolder
 setlocal EnableDelayedExpansion
 >&2 echo(nmox: !NMOX_A!: not a folder ^(--aim takes a folder^)
-exit /b 2
+goto refused
 :notafile
 setlocal EnableDelayedExpansion
 >&2 echo(nmox: !NMOX_A!: not a file ^(-d compares two files^)
-exit /b 2
+goto refused
 :needtwo
 >&2 echo(nmox: -d needs two files
-exit /b 2
+goto refused
 :diffnone
 >&2 echo(nmox: -d needs at least one file
-exit /b 2
+goto refused
 :waitfolder
 >&2 echo(nmox: -w waits for a file to be closed, not a folder
-exit /b 2
+goto refused
 :waitnofile
 >&2 echo(nmox: -w needs a file to wait for
+goto refused
+:toomany
+>&2 echo(nmox: too many names for one command
+:refused
+if defined NMOX_REQ rd /s /q "%NMOX_REQ%" 2>nul
 exit /b 2
 :launch
 if defined NMOX_VALUE (
     >&2 echo(nmox: %NMOX_VALUE% needs a value
-    exit /b 2
+    goto refused
 )
 if defined NMOX_DIFF goto needtwo
 if defined NMOX_WAIT if defined NMOX_FOLDER goto waitfolder
