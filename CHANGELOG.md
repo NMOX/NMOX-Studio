@@ -21,7 +21,8 @@ what is true about quitting and about secrets.
 - **TypeScript 7 waits for trust where a folder holds such a link.** Nothing can
   keep it from following one, so NMOX Studio looks through the folder before it
   starts it on Windows, and the notification says why it waits. A folder with
-  more than 200,000 files waits too. Everywhere else it starts as before.
+  more than 200,000 files waits too. Everywhere else it starts as before. A link
+  that arrives while it runs is still followed; that stays on our list.
 
 ### Fixed
 
