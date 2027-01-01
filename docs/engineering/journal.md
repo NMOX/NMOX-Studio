@@ -20,6 +20,21 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.25
+
+Ledger 176 (links on Windows), and the words of 164 and 171.
+
+1. **"Nobody has tried it" is a finding.** The ledger had said for a day that a
+   link could lead a server to another computer and that git rarely makes one.
+   One run on Windows showed that nearly every server followed it.
+2. **A guard is proven per kind of program.** What Node loads first keeps eight
+   servers, and the ninth is a Go program that no such file reaches.
+3. **A probe's own traces can answer for the next run.** A connection to another
+   computer stays open for a while after its program has ended, and the next run
+   used the same names.
+4. **A built-in can look like your own field.** The probe asked `text.link`, and
+   every string has a function of that name.
+
 ## 2027-01-01: v3.24.24
 
 Ledger 177 (the tests that left themselves out by the weather), and what was

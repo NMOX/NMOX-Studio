@@ -4,6 +4,41 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.25] - 2027-01-01
+
+**On Windows, a link in a folder you do not trust leads no language server to
+another computer.** Two messages about a rack file say more, and the guides say
+what is true about quitting and about secrets.
+
+### Security
+
+- **A link that leads to another computer is not followed in a folder without
+  trust.** Windows signs in to that computer as you when a file there is opened.
+  Since 3.24.11 the language servers that start without trust open no path that
+  names another computer, and a link in the folder still led them there under a
+  name that says nothing of it. An archive can hold such a link. Nearly every
+  one of them followed it when we tried it. They read no such link now.
+- **TypeScript 7 waits for trust where a folder holds such a link.** Nothing can
+  keep it from following one, so NMOX Studio looks through the folder before it
+  starts it on Windows, and the notification says why it waits. A folder with
+  more than 200,000 files waits too. Everywhere else it starts as before.
+
+### Fixed
+
+- **A rack file that a newer NMOX Studio has written is called that,** and not
+  unreadable, also where this version cannot read any of it. It is left as it is.
+- **Load Patch and Import Rack say why a file is no rack,** in your language: it
+  is empty, it is no JSON, it is something else, or it comes from a newer version.
+- **The guides no longer promise more than is true.** Quitting ends the programs
+  the app started, and a force-quit can leave some running. Secrets are kept in
+  the system's keychain on macOS, and encrypted in the app's settings on Windows
+  and on a Linux without a keyring. In all fifteen languages.
+
+### For contributors
+
+- `scripts/probes/servers-that-ask` asks through links too, on Windows, and
+  takes no connection of the run before for an answer of this one.
+
 ## [3.24.24] - 2027-01-01
 
 **A secret you removed stays removed, and MONITOR shows an error as an error.**
@@ -29163,6 +29198,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.25]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.24...v3.24.25
 [3.24.24]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.23...v3.24.24
 [3.24.23]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.22...v3.24.23
 [3.24.22]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.21...v3.24.22

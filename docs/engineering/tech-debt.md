@@ -35,11 +35,11 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-37 items.
+35 items.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
+| 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link to another computer that arrives while a server runs, or that the app itself meets, is still followed. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
@@ -72,8 +72,6 @@ code again is a decision; one you only remember making is a guess.
 | 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
-| 171 | words | The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows. |
-| 164 | words | Two messages about a rack file could say more. |
 | 136 | words | The Output window has two names in a translated build, and the debugger tabs' hover text is English. |
 | 121 | words | Ukrainian has two words for "debug", one in the product and one in the documents. |
 
@@ -172,7 +170,7 @@ two programs on one port in SONAR, and Run for a project one folder down.
 ## Added by 3.24.11 (2026-12-30)
 
 ### 176. What a server without trust can still ask
-Status: open [security] In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer.
+Status: open [security] In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link to another computer that arrives while a server runs, or that the app itself meets, is still followed.
 
 From package H2, which measured every server that starts without trust.
 
@@ -180,14 +178,20 @@ From package H2, which measured every server that starts without trust.
   the tags of an image when one is completed, and does not go by a proxy.
   The address is Docker's and no file can choose it; the image's name goes
   there. The questions page says so.
-- `no-shares.cjs` goes by what a path says. A symbolic link or a junction in
-  the project whose target is another computer's folder is a path of this one.
-  Git makes such a link on Windows only for a person who may make links, and
-  an archive can hold one. Nobody has tried it.
-- The same file does not cover `require()`, a list of patterns to `glob`, the
-  folder a child is started in, and a worker with an environment of its own.
-  The review showed each getting through in a small program; no server was
-  seen to use one with a path from a file.
+- A link in the project whose target is another computer's folder, tried on
+  Windows for 3.24.25: nearly every server followed it. `no-shares.cjs` reads
+  each link on the way now and refuses such a one, and it covers `require()`,
+  a list of patterns to `glob`, the folder a child is started in and a worker
+  with an environment of its own. It does not cover `import()` or the `main`
+  of a package; no server was seen to use one with a path from a file.
+- TypeScript 7 is no program of Node's, so nothing keeps it from a link. The
+  folder is looked through before it starts (`LinksElsewhere`), and one with
+  such a link waits for trust. A link that a pull brings while it runs is not
+  seen, and neither is one beside a lone file that belongs to no project.
+- The app's own code follows such a link too: the Explorer, the search and
+  git ask the system about the files of a folder that is open. That is so for
+  every program that shows a folder on Windows, and nobody has measured what
+  it takes to keep the platform from it.
 - Go's, Python's, TOML's, the shell's and TypeScript's servers stay kept in
   inside a trusted folder while a folder above it holds something nobody was
   asked about. Only the log says so.

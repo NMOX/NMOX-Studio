@@ -3281,7 +3281,9 @@ six are done, or when you press **Hide this list**.
     and is reported as missing; it loads once you do. (The Dockerfile
     server still asks Docker Hub for an image's tags.) On Windows the
     servers for Go and TOML wait too: a file there can name another
-    computer, and opening it would sign in to it as you.
+    computer, and opening it would sign in to it as you. So does the
+    TypeScript the app carries, where a link in the folder leads to another
+    computer.
   - Projects you created here, experiments and learning spaces are
     trusted from the start.
   - A lone file that belongs to no project gets the servers that only

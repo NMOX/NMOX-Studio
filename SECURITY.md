@@ -30,8 +30,9 @@ These are the product's own promises. Breaking one is a vulnerability.
   address that a file names is not asked. The Dockerfile server still asks
   Docker Hub, and nobody else, for an image's tags. On Windows a path can name another
   computer, and opening it signs in there as you: those servers open no such
-  path, and the ones for Go and TOML, which cannot be kept from it, wait for
-  trust. Every command of the git window asks before a repository's own hooks
+  path, whether a file names it or a link in the folder leads to it. The ones
+  for Go and TOML, which cannot be kept from it, wait for trust, and so does
+  TypeScript 7 in a folder where it finds such a link. Every command of the git window asks before a repository's own hooks
   run, before a program that its settings name for a remote does, and before
   any filter program does, one that your own git settings name included.
   Opening the folder runs none of these. A clone brings neither hooks nor

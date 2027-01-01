@@ -32,7 +32,10 @@ import org.openide.util.BaseUtilities;
  * there makes Windows sign in to it as the person. No setting of a server's
  * is about that. Eight of the ten are run by Node, which loads a file before
  * it starts them ({@code no-shares.cjs}): it refuses such paths to the
- * functions that read files. What gets past it is in the ledger (176).
+ * functions that read files, and a link that leads to one. TypeScript 7's
+ * is a program of its own: it opens no such path itself, and a folder with
+ * such a link waits for trust ({@link LinksElsewhere}). What is left is in
+ * the ledger (176).
  *
  * <p>A file in no project has no folder to trust, and its server is kept in
  * for good. In a project the server makes way when the folder is trusted
