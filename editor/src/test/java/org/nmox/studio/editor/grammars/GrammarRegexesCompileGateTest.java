@@ -179,13 +179,13 @@ class GrammarRegexesCompileGateTest {
      * the machine is. The engine's own limit for a line does not help: it is
      * asked between two searches, and this is one.
      */
-    private static boolean doubles(String pattern, String unit) throws ReflectiveOperationException {
+    private static boolean doubles(String pattern, String unit, int seconds) throws ReflectiveOperationException {
         byte[] line = ("x = " + unit.repeat(40) + "\n").getBytes(StandardCharsets.UTF_8);
         var compiled = OnigRegExp.class.getDeclaredField("regex"); // the engine's own, as it compiled and rewrote it
         compiled.setAccessible(true);
         try {
             ((org.joni.Regex) compiled.get(new OnigRegExp(pattern)))
-                    .matcher(line, 0, line.length, java.util.concurrent.TimeUnit.SECONDS.toNanos(5))
+                    .matcher(line, 0, line.length, java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds))
                     .searchInterruptible(0, line.length, org.joni.Option.NONE);
             return false;
         } catch (InterruptedException tooLong) {
@@ -196,7 +196,7 @@ class GrammarRegexesCompileGateTest {
     @Test
     @DisplayName("no pattern takes twice as long for each bracket that a line opens and does not close (3.24.22)")
     void nothingDoubles() throws Exception {
-        assertThat(doubles("(?<tuple>\\s*\\((?:[^\\(\\)]|\\g<tuple>)+\\))", "( ")).as("as the C# grammar had it").isTrue();
+        assertThat(doubles("(?<tuple>\\s*\\((?:[^\\(\\)]|\\g<tuple>)+\\))", "( ", 1)).as("as the C# grammar had it").isTrue();
 
         Registered set = GrammarDependenciesLoadGateTest.registered();
         List<Pattern> all = new ArrayList<>();
@@ -211,7 +211,7 @@ class GrammarRegexesCompileGateTest {
         List<String> doubling = new ArrayList<>();
         for (Pattern p : all) {
             for (String unit : REPEATED) {
-                if (doubling.size() < 5 && doubles(asCompiled(p), unit)) {
+                if (doubling.size() < 5 && doubles(asCompiled(p), unit, 5)) {
                     doubling.add(p.grammar() + " " + p.where() + "/" + p.key() + " on '" + unit + "': " + p.source());
                 }
             }
