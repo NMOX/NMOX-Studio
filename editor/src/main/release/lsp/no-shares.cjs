@@ -28,7 +28,7 @@ function spelt(p) {
   p = p.replace(/^[\\/]\?\?[\\/]/, '\\\\?\\'); // as the system itself writes it
   if (/^[\\/]device[\\/]/i.test(p)) return true; // a name of the system's own, which a link can hold
   if (!two(p)) return false;
-  if (/^[\\/]{2}[?.][\\/]/.test(p) && /[\\/]\.\.(?:[\\/]|$)/.test(p)) return true; // Node and the system disagree on where that leads
+  if (/^[\\/]{2}[?.][\\/]/.test(p) && /[\\/]\.\.(?:[\\/]|$)/.test(p)) return true; // newer versions of Node fold this, older ones leave it to the system
   if (/^[\\/]{2}\?[\\/](?:[a-z]:|Volume\{)/i.test(p)) return false; // a long path of this machine
   return !own.has(machine(p));
 }

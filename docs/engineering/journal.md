@@ -32,8 +32,9 @@ Ledger 176 (links on Windows), and the words of 164 and 171.
 3. **A case can answer for its neighbour.** One run said that the servers for
    JSON and SCSS got past the guard, and the guard's own log said that it had
    refused them. Folders that no server was given settled it: only beside
-   TypeScript 7 were their links opened. A finding is put to a folder where
-   nothing should happen before it is believed.
+   TypeScript 7 were their links opened. It goes last in the probe now, when
+   the others have answered, and then all of them are silent. A finding is put
+   to a folder where nothing should happen before it is believed.
 4. **A path has more spellings than a pattern.** The review reached the other
    machine through `GLOBALROOT`, through a `..` after a drive and through a name
    ending in a dot, and Windows followed the first. What is let through is
