@@ -342,7 +342,7 @@ public final class OpsHub {
     private final AtomicBoolean polling = new AtomicBoolean();
     private Runnable pollCancel;
     private SimulatedOps simulation;
-    private Boolean moshOnPath;
+    final MoshHere moshHere = new MoshHere();
 
     OpsHub(java.util.function.LongSupplier clock, Consumer<Runnable> edt, RemoteRunner sshRunner, Preferences prefs,
             Lane cloud, Lane ssh) {
@@ -473,17 +473,9 @@ public final class OpsHub {
         return ConnectPlan.choose(moshOnPath(), remote);
     }
 
-    /** Whether {@code mosh} resolves on this machine, asked once. */
-    public synchronized boolean moshOnPath() {
-        if (moshOnPath == null) {
-            moshOnPath = org.nmox.studio.core.process.ToolLocator.resolve("mosh") != null;
-        }
-        return moshOnPath;
-    }
-
-    /** Test seam. */
-    synchronized void moshOnPath(boolean present) {
-        moshOnPath = present;
+    /** Whether {@code mosh} resolves on this machine; on the event thread no, until a worker has looked. */
+    public boolean moshOnPath() {
+        return moshHere.known();
     }
 
     /** Adds a server the user already has; persists it; probes it. */

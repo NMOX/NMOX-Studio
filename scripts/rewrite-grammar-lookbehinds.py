@@ -106,6 +106,29 @@ REWRITES["ruby.tmLanguage.json"] += [
 ]
 # joni reads the letters of \u200B and of \N one by one
 REWRITES["csharp.tmLanguage.json"] = [("\\u200B", "\\x{200B}")]
+# A group that calls itself took the space before a nested bracket in two ways:
+# as a character of its own, and as the start of the call. Each open bracket
+# that was never closed doubled the time, and two dozen of them on a line held
+# the editor for half a minute. Now a run of whitespace goes to the call when a
+# bracket follows it and to the group when none does, and never both. What is
+# matched is the same.
+REWRITES["csharp.tmLanguage.json"] += [
+    ("(?<tuple>\\s*\\((?:[^" + inside + "]|\\g<tuple>)" + many + "\\))",
+     "(?<tuple>\\s*\\((?:[^" + inside + "\\s]|(?>\\s+)(?!\\()|\\g<tuple>)" + many + "\\))")
+    for inside, many in (("\\(\\)", "+"), ("()", "+"), ("()", "*"))
+] + [
+    ("(?<type_args>\\s*<(?:[^<>]|\\g<type_args>)+>\\s*)",
+     "(?<type_args>\\s*<(?:[^<>\\s]|(?>\\s+)(?!<)|\\g<type_args>(?!\\s))+>\\s*)"),
+    ("(?<type_args><(?:[^<>]|\\g<type_args>)*>\\s*)",
+     "(?<type_args><(?:[^<>]|\\g<type_args>(?!\\s))*>\\s*)"),
+    ("(?<type_params>\\s*<([^<>]|\\g<type_params>)+>\\s*)",
+     "(?<type_params>\\s*<([^<>\\s]|(?>\\s+)(?!<)|\\g<type_params>(?!\\s))+>\\s*)"),
+]
+# The same in a lambda's capture list: a round that found no nested bracket
+# was followed by an empty one, which looked for it again
+REWRITES["cpp.tmLanguage.json"] = [
+    ("(?:[^\\[\\]]*+\\g<3>?)++", "(?:[^\\[\\]]++|\\g<3>)*+"),
+]
 REWRITES["less.tmLanguage.json"] = [("(?:\\N|[[:^xdigit:]]", "(?:[^\\n]|[[:^xdigit:]]")]
 # a heredoc in a language that has no grammar here is a string
 NO_GRAMMAR = {"ruby.tmLanguage.json": [('"contentName": "%s"' % scope, '"contentName": "string.unquoted.heredoc.ruby"')

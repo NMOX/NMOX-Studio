@@ -30,6 +30,89 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.22 (2027-01-01)
+
+### 186. A line of C# with two dozen open parentheses holds the editor
+Status: closed v3.24.22
+
+Found by the review of package U3, with VS Code's grammar of 1.95.0 and of
+1.151.1 alike: `( ` repeated 20, 22 and 24 times took 2, 9 and 36 seconds.
+Without the spaces it is quick. The time is spent in one search of one
+pattern, so the engine's limit for a line is never asked. Nobody has looked
+which pattern it is, or whether VS Code's own engine does better.
+
+**2027-01-01, 3.24.22.** Thirty patterns of the C# grammar hold a group that
+calls itself for a nested bracket, `(?<tuple>\s*\((?:[^\(\)]|\g<tuple>)+\))`.
+The space before a nested bracket could be a character of the group or the
+start of the call, so a bracket that is never closed doubled the time. A run of
+whitespace goes one way now (`scripts/rewrite-grammar-lookbehinds.py`).
+
+- **What is matched is the same:** old against new, place and every group a
+  colour is taken from, on
+  1,120,000 random lines of brackets, names and spaces, and on 400,000 for C++.
+  A rewrite made wrong on purpose differed 120 times in 112,000.
+- **C++ had one too**, in a lambda's capture list, and nobody had seen it. It
+  was found by timing every pattern of every grammar on sixteen repetitions.
+- `GrammarRegexesCompileGateTest.nothingDoubles` does that in each build, with
+  the pattern as the editor's engine compiled it.
+- Whether VS Code's own engine does better was not looked at.
+
+### 184. What the reading of the threads left
+Status: closed v3.24.22
+
+Found while package S1 read SpotBugs' 79 findings about threads.
+
+- BLACKBOX walks the project (`ChangedSince.scan`, eight folders deep) on
+  the event thread at each change of the recorder while the latest run is a
+  failure.
+- The Ops Hub's worker asks the keychain before `moshOnPath`. The inspector
+  or a host's menu can be first, and then `PATH` is searched on the event
+  thread.
+- `UserDevices.all` reads the drop-in folder on whoever asks, at most once a
+  second. For a letter typed over the shelf that is the event thread.
+- `ResponsePane.saveTo` shows "Could not save" without `PlainStatus.text`.
+- Taking a REPL out of the rack, or changing the project, waits up to two
+  seconds for its program. STOP does not.
+
+**2027-01-01, 3.24.22.** All five.
+
+- BLACKBOX has a lane of its own for the disk. The line says what it says
+  without the count until the count is there, and a count for an older question
+  is dropped. The timeline and its Export use the same lane.
+- The Ops Hub's worker looks for `mosh` before it asks the keychain, and the
+  event thread never searches `PATH`: it hears no until somebody has looked.
+- The shelf keeps what it last read. A letter typed has the folder read again
+  on a worker. Opening the shelf and adding a device still read that one small
+  folder, which is the person's own.
+- `saveTo` goes through `PlainStatus.text`.
+- A REPL taken out of the rack is ended on the lane STOP uses, and is ended
+  with the app as any other (`InteractiveProcess.stopAllNow`): its input closes
+  first, so a program with an unwritten file can write it.
+
+### 173. Run Container in the Dockerize tab reads the project on the event thread
+Status: closed v3.24.22
+
+From package G1. `DockerizeTab.currentPort` asks `ProjectInspector` and
+`DockerizeGenerator.buildsStatic` when the button is pressed. The preview and
+Write Files do the same work on the tab's own lane. The port belongs with the
+preview, which already knows it.
+
+**2027-01-01, 3.24.22.** The port is read on the tab's own lane when the button
+is pressed, for the project it was pressed in. Another project by then: nothing
+runs, and the status line says so.
+
+### 157. A screen reader hears the rack's switches and cannot press them
+Status: closed v3.24.22
+
+`RackButton` and `LcdDisplay` offer one. The keyboard works:
+Space turns it. A journey could press all of the rack's buttons by role
+and name, and had to send its switches a mouse click. `Knob` can be worked: it
+offers its value with a setter (`Knob.java:432`, `AccessibleKnob`), and
+`ToggleSwitch.java:160` offers a name and a state only.
+
+**2027-01-01, 3.24.22.** `ToggleSwitch` offers the one action a button offers.
+It flips the switch as a click does, and who listens hears it.
+
 ## Closed by 3.24.21 (2026-12-31)
 
 ### 187. Commands of the git window run the filter programs a repository names

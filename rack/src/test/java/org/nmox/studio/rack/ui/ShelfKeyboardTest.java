@@ -147,4 +147,53 @@ class ShelfKeyboardTest {
         }
         return null;
     }
+
+    @Test
+    @DisplayName("a letter typed over the shelf does not wait for the drop-in folder, and a device put there meanwhile shows up")
+    void typingReadsElsewhere(@org.junit.jupiter.api.io.TempDir java.nio.file.Path home) throws Exception {
+        String before = System.getProperty("user.home");
+        System.setProperty("user.home", home.toString());
+        org.nmox.studio.rack.devices.UserDevices.invalidate();
+        java.util.concurrent.CountDownLatch disk = new java.util.concurrent.CountDownLatch(1);
+        try {
+            javax.swing.JList<?>[] list = new javax.swing.JList<?>[1];
+            javax.swing.JTextField[] search = new javax.swing.JTextField[1];
+            javax.swing.SwingUtilities.invokeAndWait(() -> {
+                PalettePanel shelf = new PalettePanel(new org.nmox.studio.rack.model.Rack());
+                list[0] = (javax.swing.JList<?>) part(shelf, javax.swing.JList.class);
+                search[0] = (javax.swing.JTextField) part(shelf, javax.swing.JTextField.class);
+            });
+            java.nio.file.Path own = java.nio.file.Files.createDirectories(home.resolve(".nmox/devices.d")).resolve("zzz.json");
+            java.nio.file.Files.writeString(own, "{\"id\":\"com.example.zzzebra\",\"title\":\"ZZZEBRA\",\"tagline\":\"t\",\"category\":\"AUTOMATE\","
+                    + "\"usage\":\"GO runs the command and lights FAIL when the exit code is not zero.\\nPatch DONE onward to chain another device after this one.\","
+                    + "\"buttons\":[{\"label\":\"GO\",\"role\":\"GO\",\"command\":[\"npm\"]}]}");
+            org.nmox.studio.rack.devices.UserDevices.invalidate();
+            PalettePanel.READ_AGAIN.post(() -> {
+                try {
+                    disk.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            javax.swing.SwingUtilities.invokeAndWait(() -> search[0].setText("zzzebra"));
+            javax.swing.SwingUtilities.invokeAndWait(() -> assertThat(list[0].getModel().getSize()).as("the disk has not answered").isZero());
+            disk.countDown();
+            PalettePanel.READ_AGAIN.post(() -> { }).waitFinished();
+            javax.swing.SwingUtilities.invokeAndWait(() -> assertThat(list[0].getModel().getSize()).as("its group and itself").isEqualTo(2));
+        } finally {
+            disk.countDown();
+            System.setProperty("user.home", before);
+            org.nmox.studio.rack.devices.UserDevices.invalidate();
+        }
+    }
+
+    private static java.awt.Component part(java.awt.Container in, Class<?> type) {
+        for (java.awt.Component c : in.getComponents()) {
+            java.awt.Component found = type.isInstance(c) ? c : c instanceof java.awt.Container inner ? part(inner, type) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
 }

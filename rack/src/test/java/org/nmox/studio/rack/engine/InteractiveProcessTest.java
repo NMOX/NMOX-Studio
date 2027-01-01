@@ -1,5 +1,7 @@
 package org.nmox.studio.rack.engine;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 import org.nmox.studio.rack.JavaChild;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -367,5 +370,87 @@ class InteractiveProcessTest {
         assertThat(exited.await(10, TimeUnit.SECONDS))
                 .as("nothing of the trapper survives stop()").isTrue();
         assertThat(repl.isAlive()).isFalse();
+    }
+
+    /** An app that starts a session, types a line into it and quits; nobody stops the session. */
+    public static final class Quits {
+
+        public static void main(String[] args) throws Exception {
+            CountDownLatch up = new CountDownLatch(1);
+            InteractiveProcess session = InteractiveProcess.start(
+                    args.length == 0 ? JavaChild.command(JavaChild.Waits.class, "up") : JavaChild.command(JavaChild.Remembers.class, args[0]),
+                    null, line -> up.countDown(), line -> {
+                    }, code -> {
+                    });
+            if (args.length > 0) {
+                session.gracesForTest(60_000, 60_000); // on a slow machine too, only the end of its input may end it
+            }
+            up.await();
+            session.send("typed and not written yet");
+            ProcessHandle.current().children().forEach(child -> System.out.println(child.pid()));
+            System.exit(0);
+        }
+    }
+
+    /** What the app said before it was gone. */
+    private static String quit(Path dir, String... args) throws Exception {
+        List<String> command = new java.util.ArrayList<>(List.of(ProcessHandle.current().info().command().orElseThrow(), "-Djava.awt.headless=true",
+                "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), Quits.class.getName()));
+        command.addAll(List.of(args));
+        Path said = dir.resolve("said.txt");
+        Process app = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(said.toFile()).start();
+        assertThat(app.waitFor(60, TimeUnit.SECONDS)).isTrue();
+        return Files.readString(said);
+    }
+
+    private static long session(String said) {
+        return said.lines().filter(line -> line.matches("\\d+")).mapToLong(Long::parseLong).findFirst().orElseThrow(() -> new AssertionError(said));
+    }
+
+    private static boolean gone(long pid, int seconds) throws Exception {
+        try {
+            ProcessHandle.of(pid).map(ProcessHandle::onExit).orElse(CompletableFuture.completedFuture(null)).get(seconds, TimeUnit.SECONDS);
+            return true;
+        } catch (java.util.concurrent.TimeoutException running) {
+            return false;
+        }
+    }
+
+    @Test
+    @DisplayName("quitting the app lets a session finish: what its program had not written yet is written")
+    void quittingLetsItFinish(@TempDir Path dir) throws Exception {
+        Path kept = dir.resolve("kept.txt");
+        String said = quit(dir, kept.toString());
+        assertThat(gone(session(said), 30)).isTrue();
+        assertThat(kept).as(said).hasContent("typed and not written yet");
+    }
+
+    @Test
+    @DisplayName("quitting the app ends a session whose program does not go by itself")
+    void quittingEndsIt(@TempDir Path dir) throws Exception {
+        assertThat(gone(session(quit(dir)), 10)).as("it would have lived for a minute").isTrue();
+    }
+
+    @Test
+    @DisplayName("the commands' reaper leaves a session alone, and its own asks before it ends one")
+    void endsWithTheApp() throws Exception {
+        InteractiveProcess session = InteractiveProcess.start(
+                org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Repeats.class),
+                org.nmox.studio.rack.TrustedTempFolders.root(), line -> {
+                }, line -> {
+                }, code -> {
+                });
+        session.gracesForTest(60_000, 60_000); // however slow the machine, it is the end of input that ends it
+        try {
+            CommandExecutor.reapLiveNow();
+            assertThat(session.isAlive()).as("the commands' reaper begins with the TERM").isTrue();
+            InteractiveProcess.stopAllNow();
+            session.stop();
+            assertThat(session.isAlive()).isFalse();
+            assertThat(session.rungsTaken()).as("it was asked, and went by itself").containsOnly(InteractiveProcess.Rung.EOF);
+        } finally {
+            session.gracesForTest(1, 1);
+            session.stop();
+        }
     }
 }

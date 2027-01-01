@@ -73,6 +73,20 @@ public final class JavaChild {
         }
     }
 
+    /** It keeps every line it reads, and writes them to the file it is given when there is nothing more to read. */
+    public static final class Remembers {
+
+        public static void main(String[] args) throws Exception {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+            System.out.println("up");
+            StringBuilder kept = new StringBuilder();
+            for (String line = in.readLine(); line != null; line = in.readLine()) {
+                kept.append(line).append('\n');
+            }
+            java.nio.file.Files.writeString(java.nio.file.Path.of(args[0]), kept);
+        }
+    }
+
     /** It says the number and the text of every line it reads, an empty one too, and ends after {@code end}. */
     public static final class Counts {
 

@@ -255,7 +255,7 @@ final class ResponsePane {
             } catch (java.io.IOException ex) {
                 java.awt.EventQueue.invokeLater(() ->
                         org.openide.awt.StatusDisplayer.getDefault().setStatusText(
-                                Bundle.ApiClientTopComponent_couldNotSave(ex.getMessage())));
+                                org.nmox.studio.core.util.PlainStatus.text(Bundle.ApiClientTopComponent_couldNotSave(ex.getMessage()))));
             }
         });
     }

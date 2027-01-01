@@ -74,7 +74,7 @@ public class BlackboxDevice extends RackDevice {
     @Override
     protected void onAttached() {
         FlightRecorder.getDefault().addChangeListener(recorderListener);
-        refreshFaceplate();
+        onEdt(this::refreshFaceplate); // a restored rack comes up on another thread
     }
 
     @Override
@@ -103,6 +103,46 @@ public class BlackboxDevice extends RackDevice {
         });
     }
 
+    /** What changed in {@code project} since {@code device} last went green at {@code since}, before its failure {@code failure}. */
+    private record Changed(java.io.File project, String device, long since, Event failure, List<java.io.File> files) {
+
+        boolean sameQuestion(Changed other) {
+            return other != null && project.equals(other.project) && since == other.since && failure.equals(other.failure);
+        }
+
+        Changed readNow() {
+            return new Changed(project, device, since, failure, org.nmox.studio.rack.engine.ChangedSince.scan(project, since));
+        }
+    }
+
+    /** The disk is walked here, eight folders deep, and never by the window. */
+    static final org.openide.util.RequestProcessor DISK = new org.openide.util.RequestProcessor("nmox-blackbox", 1);
+    /** What the line is about, with the last answer. Written on the event thread. */
+    private volatile Changed asked;
+    /** One walk for however many changes came while the last was under way. */
+    private final org.openide.util.RequestProcessor.Task read = DISK.create(() -> {
+        Changed question = asked;
+        if (question != null) {
+            Changed answer = question.readNow();
+            onEdt(() -> {
+                if (question.sameQuestion(asked) && !answer.files().equals(asked.files())) {
+                    asked = answer;
+                    refreshHealth();
+                }
+            });
+        }
+    });
+
+    /** The question, not answered yet, when {@code last} is a failure of a device that has been green. */
+    private Changed changedSinceGreen(Event last) {
+        if (last == null || last.kind() != Kind.EXIT_FAIL) {
+            return null;
+        }
+        FlightRecorder.Stats s = FlightRecorder.getDefault().statistics().get(last.device());
+        long since = s == null ? -1 : s.lastOkAt();
+        return since > 0 ? new Changed(projectDir(), last.device(), since, last, List.of()) : null;
+    }
+
     private void refreshFaceplate() {
         FlightRecorder rec = FlightRecorder.getDefault();
         Event last = rec.last();
@@ -115,22 +155,32 @@ public class BlackboxDevice extends RackDevice {
             lastLcd.setText("LAST: " + last.device() + " "
                     + (ok ? "OK" : stopped ? "STOPPED" : last.text().toUpperCase(java.util.Locale.ROOT)) + dur);
         }
+        refreshHealth();
+        if (asked != null) {
+            read.schedule(0); // after the question was written down: the worker reads it
+        }
+    }
+
+    private void refreshHealth() {
+        FlightRecorder rec = FlightRecorder.getDefault();
+        Event last = rec.last();
         int errors = rec.errorsSince(System.currentTimeMillis() - 600_000).size();
         String creep = rec.slowCreep();
-        if (last != null && last.kind() == Kind.EXIT_FAIL) {
-            // the senior-dev question, answered: what changed since green?
-            FlightRecorder.Stats s = rec.statistics().get(last.device());
-            long since = s == null ? -1 : s.lastOkAt();
-            if (since > 0) {
-                int changed = org.nmox.studio.rack.engine.ChangedSince
-                        .scan(projectDir(), since).size();
-                if (changed > 0) {
-                    healthLcd.setTextColor(RackStyle.LCD_AMBER);
-                    healthLcd.setText(changed + " FILE" + (changed == 1 ? "" : "S")
-                            + " CHANGED SINCE LAST GREEN — VIEW LISTS THEM");
-                    return;
-                }
+        // the senior-dev question, answered: what changed since green?
+        Changed wanted = changedSinceGreen(last);
+        if (wanted != null) {
+            if (!wanted.sameQuestion(asked)) {
+                asked = wanted; // until the disk has answered the line says what it says without it
             }
+            int changed = asked.files().size();
+            if (changed > 0) {
+                healthLcd.setTextColor(RackStyle.LCD_AMBER);
+                healthLcd.setText(changed + " FILE" + (changed == 1 ? "" : "S")
+                        + " CHANGED SINCE LAST GREEN — VIEW LISTS THEM");
+                return;
+            }
+        } else {
+            asked = null;
         }
         if (creep != null) {
             FlightRecorder.Stats s = rec.statistics().get(creep);
@@ -148,17 +198,25 @@ public class BlackboxDevice extends RackDevice {
 
     /**
      * The timeline's Export, pressed in a window opened in {@code openedIn}:
-     * the file it wrote, or null when another project is open by now. The
+     * the writing, or null when another project is open by now. The
      * tape would have gone into a project the window was never opened for.
      */
-    java.io.File exportFrom(java.io.File openedIn) throws java.io.IOException {
+    org.openide.util.RequestProcessor.Task exportFrom(java.io.File openedIn,
+            java.util.function.Consumer<java.io.File> wrote, java.util.function.Consumer<Exception> failed) {
         if (AskedIn.project(openedIn).left(projectDir(), () -> org.nmox.studio.rack.service.SpokenRefusal.say(
                 getTitle() + ": nothing was exported, because this window was opened in "
                 + PlainText.visible(openedIn.getName()) + " and another project is open now. "
                 + "Press VIEW in the open one to export into it."))) {
             return null;
         }
-        return exportTape(openedIn);
+        return DISK.post(() -> {
+            try {
+                java.io.File log = exportTape(openedIn);
+                SwingUtilities.invokeLater(() -> wrote.accept(log));
+            } catch (java.io.IOException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> failed.accept(ex));
+            }
+        });
     }
 
     /**
@@ -248,18 +306,12 @@ public class BlackboxDevice extends RackDevice {
         // this window stays open beside the rack: the project it was opened in is taken here
         java.io.File openedIn = projectDir();
         export.addActionListener(e -> {
-            try {
-                java.io.File log = exportFrom(openedIn);
-                if (log == null) {
-                    return; // another project is open, and that has been said
-                }
+            exportFrom(openedIn, log -> {
                 south.add(new JLabel("wrote " + log.getName()));
                 south.revalidate();
-            } catch (Exception ex) {
-                org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor.Message(
-                        org.nmox.studio.core.util.PlainDialogs.plain("Could not export the flight log: " + ex.getMessage(), "Message"),
-                        org.openide.NotifyDescriptor.ERROR_MESSAGE));
-            }
+            }, ex -> org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor.Message(
+                    org.nmox.studio.core.util.PlainDialogs.plain("Could not export the flight log: " + ex.getMessage(), "Message"),
+                    org.openide.NotifyDescriptor.ERROR_MESSAGE)));
         });
         south.add(export);
         JPanel stats = new JPanel(new FlowLayout(FlowLayout.LEADING));
@@ -274,51 +326,47 @@ public class BlackboxDevice extends RackDevice {
             stats.add(l);
         }
 
-        Event latest = FlightRecorder.getDefault().last();
-        if (latest != null && latest.kind() == Kind.EXIT_FAIL) {
-            FlightRecorder.Stats st = FlightRecorder.getDefault()
-                    .statistics().get(latest.device());
-            long since = st == null ? -1 : st.lastOkAt();
-            if (since > 0) {
-                java.util.List<java.io.File> changed = org.nmox.studio.rack.engine.ChangedSince
-                        .scan(projectDir(), since);
-                if (!changed.isEmpty()) {
-                    JPanel blame = new JPanel(new FlowLayout(FlowLayout.LEADING));
-                    JLabel head = new JLabel("Changed since " + latest.device()
-                            + " last went green: ");
-                    head.setForeground(new Color(230, 150, 40));
-                    blame.add(head);
-                    StringBuilder names = new StringBuilder();
-                    for (int i = 0; i < Math.min(6, changed.size()); i++) {
-                        if (i > 0) {
-                            names.append("  ·  ");
-                        }
-                        names.append(changed.get(i).getName());
+        JPanel north = new JPanel(new BorderLayout());
+        north.add(stats, BorderLayout.NORTH);
+        Changed wanted = changedSinceGreen(FlightRecorder.getDefault().last());
+        if (wanted != null) {
+            DISK.post(() -> {
+                Changed answer = wanted.readNow();
+                SwingUtilities.invokeLater(() -> {
+                    if (!answer.files().isEmpty()) {
+                        north.add(blame(answer), BorderLayout.SOUTH);
+                        north.revalidate();
                     }
-                    if (changed.size() > 6) {
-                        names.append("  (+").append(changed.size() - 6).append(" more)");
-                    }
-                    JLabel list = new JLabel(PlainText.plain(names.toString()));
-                    list.setToolTipText("newest first, dependency directories skipped");
-                    blame.add(list);
-                    JPanel north = new JPanel(new BorderLayout());
-                    north.add(stats, BorderLayout.NORTH);
-                    north.add(blame, BorderLayout.SOUTH);
-                    dialog.add(north, BorderLayout.NORTH);
-                    dialog.add(new JScrollPane(table), BorderLayout.CENTER);
-                    dialog.add(south, BorderLayout.SOUTH);
-                    dialog.setSize(900, 560);
-                    dialog.setLocationRelativeTo(this);
-                    dialog.setVisible(true);
-                    return;
-                }
-            }
+                });
+            });
         }
-        dialog.add(stats, BorderLayout.NORTH);
+        dialog.add(north, BorderLayout.NORTH);
         dialog.add(new JScrollPane(table), BorderLayout.CENTER);
         dialog.add(south, BorderLayout.SOUTH);
         dialog.setSize(900, 560);
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
+    }
+
+    private static JPanel blame(Changed answer) {
+        List<java.io.File> changed = answer.files();
+        JPanel blame = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        JLabel head = new JLabel(PlainText.plain("Changed since " + answer.device() + " last went green: "));
+        head.setForeground(new Color(230, 150, 40));
+        blame.add(head);
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < Math.min(6, changed.size()); i++) {
+            if (i > 0) {
+                names.append("  ·  ");
+            }
+            names.append(changed.get(i).getName());
+        }
+        if (changed.size() > 6) {
+            names.append("  (+").append(changed.size() - 6).append(" more)");
+        }
+        JLabel list = new JLabel(PlainText.plain(names.toString()));
+        list.setToolTipText("newest first, dependency directories skipped");
+        blame.add(list);
+        return blame;
     }
 }

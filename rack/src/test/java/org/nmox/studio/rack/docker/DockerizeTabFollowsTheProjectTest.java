@@ -420,4 +420,46 @@ class DockerizeTabFollowsTheProjectTest {
         assertThat(DockerizeTab.reason("Dockerfile", new java.io.IOException("Refusing")))
                 .isEqualTo("Dockerfile: Refusing");
     }
+
+    @Test
+    @DisplayName("Run Container reads the project on the lane, and runs nothing when another project is open by then")
+    void runContainer() throws Exception {
+        List<String> ran = new java.util.concurrent.CopyOnWriteArrayList<>();
+        tab.container = words -> ran.add(String.join(" ", words));
+        java.util.concurrent.CountDownLatch disk = new java.util.concurrent.CountDownLatch(1);
+        DockerizeTab.DOCKERIZE_RP.post(() -> await(disk));
+        SwingUtilities.invokeAndWait(() -> pressRun(window));
+        assertThat(ran).as("the press came back before the disk answered").isEmpty();
+        disk.countDown();
+        await("the container", () -> !ran.isEmpty());
+        assertThat(ran).singleElement().asString().startsWith("run -d --name shop-node-dev -p ").endsWith(" shop-node");
+
+        java.util.concurrent.CountDownLatch again = new java.util.concurrent.CountDownLatch(1);
+        DockerizeTab.DOCKERIZE_RP.post(() -> await(again));
+        SwingUtilities.invokeAndWait(() -> pressRun(window));
+        open(go);
+        again.countDown();
+        lane();
+        SwingUtilities.invokeAndWait(() -> { });
+        assertThat(ran).hasSize(1);
+        assertThat(text(window)).contains(Bundle.DockerPanelTopComponent_noContainer());
+    }
+
+    private static void await(java.util.concurrent.CountDownLatch latch) {
+        try {
+            assertThat(latch.await(20, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException ex) {
+            throw new AssertionError(ex);
+        }
+    }
+
+    private static void pressRun(java.awt.Container in) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JButton b && Bundle.DockerPanelTopComponent_runContainer().equals(b.getText())) {
+                b.doClick(0);
+            } else if (c instanceof java.awt.Container inner) {
+                pressRun(inner);
+            }
+        }
+    }
 }

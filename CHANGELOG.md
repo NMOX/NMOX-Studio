@@ -4,6 +4,36 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.22] - 2027-01-01
+
+**The window no longer waits for your disk, and a line full of open brackets no
+longer holds the editor.** Some buttons and lines of the rack looked through the
+project folder, or waited for a program to end, before the window could go on.
+
+### Fixed
+
+- **A line of C# with many open parentheses** could hold the editor for half a
+  minute: `( ` two dozen times, as a line looks while you type it or after a
+  bad merge. Each bracket doubled the time. C++ had the same with `[ `. Both
+  are quick now, and the colours are as they were.
+- **BLACKBOX** counts what changed since your last green run while the window
+  goes on. After a failure it used to walk the whole project first, at each
+  line it recorded. Its timeline opens at once too, and Export writes without
+  holding the window.
+- **Run Container** in the Docker window reads the project for its port without
+  holding the window. If you open another project in that moment, nothing is
+  started, and the status line says so.
+- **Taking a REPL out of the rack, or opening another project,** no longer
+  waits up to two seconds for its program to end. The program is still ended,
+  also when you quit right after.
+- **Typing in the device shelf's search** no longer waits for your folder of
+  own devices. A device you put there meanwhile appears by itself.
+- **Ops Hub** looks for `mosh` in the background only. It could be looked for
+  while a server's menu opened.
+- **A screen reader can turn the rack's switches.** It heard their names and
+  their positions, and only the keyboard and the mouse could turn them.
+- **Save in API Studio** shows a reason that looks like markup as it is written.
+
 ## [3.24.21] - 2026-12-31
 
 **The git window asks before it runs a filter program.** Git can send a file
@@ -29052,6 +29082,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.22]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.21...v3.24.22
 [3.24.21]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.20...v3.24.21
 [3.24.20]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.19...v3.24.20
 [3.24.19]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.18...v3.24.19

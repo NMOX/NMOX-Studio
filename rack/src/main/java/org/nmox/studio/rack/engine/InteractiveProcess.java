@@ -51,6 +51,37 @@ public final class InteractiveProcess {
     /** How long it then gets to honour the TERM before the KILL. */
     static final long TERM_GRACE_MS = 1_500;
 
+    /**
+     * Every session that runs. A REPL taken out of the rack is still ending
+     * when nobody in the rack knows it, and must not outlive the app. These
+     * are not {@link CommandExecutor}'s to end: it begins with the TERM, and
+     * a program with something unwritten in an open file loses it then.
+     */
+    private static final java.util.Set<InteractiveProcess> LIVE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static {
+        try {
+            Runtime.getRuntime().addShutdownHook(new Thread(InteractiveProcess::stopAllNow, "nmox-repl-reaper"));
+        } catch (IllegalStateException ignored) {
+            // already shutting down; nothing to protect
+        }
+    }
+
+    /** The shutdown hook's body: every session takes its own {@link #stop()}, side by side, so that all of them take as long as one. */
+    static void stopAllNow() {
+        List<Thread> ending = new java.util.ArrayList<>();
+        for (InteractiveProcess session : LIVE) {
+            ending.add(Threads.startDaemon(session::stop, "nmox-repl-end"));
+        }
+        try {
+            for (Thread one : ending) {
+                one.join(EOF_GRACE_MS + TERM_GRACE_MS + 500);
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private final Process process;
     private final Writer stdin;
     private volatile boolean finished;
@@ -96,6 +127,8 @@ public final class InteractiveProcess {
         }
         Process process = org.nmox.studio.core.process.StartedIn.start(dir, pb);
         InteractiveProcess session = new InteractiveProcess(process);
+        LIVE.add(session);
+        process.onExit().thenRun(() -> LIVE.remove(session));
         session.pump(process.getInputStream(), onOut);
         session.pump(process.getErrorStream(), onErr);
         Thread waiter = Threads.daemon(() -> {

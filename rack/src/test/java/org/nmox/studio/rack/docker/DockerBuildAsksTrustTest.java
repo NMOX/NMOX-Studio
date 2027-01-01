@@ -95,6 +95,8 @@ class DockerBuildAsksTrustTest {
                 .isGreaterThan(gate);
         assertThat(body.substring(0, gate)).as("nothing is started before the gate").doesNotContain("CommandExecutor");
         assertThat(tab).doesNotContain("CommandExecutor").contains("dockerizeCommand(\"build\", \"-t\", imageName(), \".\")")
-                .contains("dockerizeCommand(\"run\", \"-d\", \"--name\"");
+                .contains("container.accept(new String[]{\"run\", \"-d\", \"--name\"");
+        assertThat(tab.split("container = ", -1)).as("Run Container's door is set once, to the same one").hasSize(2);
+        assertThat(tab).contains("this.container = window::dockerizeCommand;");
     }
 }

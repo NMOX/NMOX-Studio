@@ -61,6 +61,7 @@ final class DockerizeTab {
 
     DockerizeTab(DockerPanelTopComponent window) {
         this.window = window;
+        this.container = window::dockerizeCommand;
     }
 
     Component build() {
@@ -93,11 +94,7 @@ final class DockerizeTab {
         actions.add(window.btn(Bundle.DockerPanelTopComponent_regenerate(), this::regenerateDockerize));
         actions.add(window.btn(Bundle.DockerPanelTopComponent_writeFiles(), this::writeDockerizeFiles));
         actions.add(window.btn(Bundle.DockerPanelTopComponent_buildImage(), () -> window.dockerizeCommand("build", "-t", imageName(), ".")));
-        actions.add(window.btn(Bundle.DockerPanelTopComponent_runContainer(), () -> {
-            int port = currentPort();
-            window.dockerizeCommand("run", "-d", "--name", imageName() + "-dev",
-                    "-p", port + ":" + port, imageName());
-        }));
+        actions.add(window.btn(Bundle.DockerPanelTopComponent_runContainer(), this::runContainer));
         p.add(actions, BorderLayout.SOUTH);
         // No regenerate here: this panel opens at startup, so construction
         // happens behind the selected tab and the detect walk would run for
@@ -133,14 +130,26 @@ final class DockerizeTab {
         return projectDir().getName().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_-]", "-");
     }
 
-    private ProjectInspector.ProjectKind currentKind() {
-        return ProjectInspector.detectKind(projectDir());
+    /**
+     * The port depends on what the project holds, which is read on the lane.
+     * The container is for the project the button was pressed in: when
+     * another is open by then, nothing runs, and the status line says so.
+     */
+    private void runContainer() {
+        File dir = projectDir();
+        String image = imageName();
+        DOCKERIZE_RP.post(() -> {
+            int port = DockerizeGenerator.defaultPort(ProjectInspector.detectKind(dir), DockerizeGenerator.buildsStatic(dir));
+            SwingUtilities.invokeLater(() -> {
+                if (!AskedIn.project(dir).left(projectDir(), () -> window.status(Bundle.DockerPanelTopComponent_noContainer()))) {
+                    container.accept(new String[]{"run", "-d", "--name", image + "-dev", "-p", port + ":" + port, image});
+                }
+            });
+        });
     }
 
-    private int currentPort() {
-        return DockerizeGenerator.defaultPort(currentKind(),
-                DockerizeGenerator.buildsStatic(projectDir()));
-    }
+    /** Takes {@code docker run}'s words. A test listens here. */
+    java.util.function.Consumer<String[]> container;
 
     /** Detection walks the project directory; keep it off the EDT. */
     static final org.openide.util.RequestProcessor DOCKERIZE_RP =

@@ -12,6 +12,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import javax.accessibility.AccessibleAction;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.accessibility.AccessibleState;
@@ -167,7 +168,7 @@ public class ToggleSwitch extends JComponent implements javax.accessibility.Acce
         return accessibleContext;
     }
 
-    private final class AccessibleToggleSwitch extends AccessibleJComponent {
+    private final class AccessibleToggleSwitch extends AccessibleJComponent implements AccessibleAction {
 
         @Override
         public AccessibleRole getAccessibleRole() {
@@ -194,6 +195,31 @@ public class ToggleSwitch extends JComponent implements javax.accessibility.Acce
                 states.add(AccessibleState.CHECKED);
             }
             return states;
+        }
+
+        @Override
+        public AccessibleAction getAccessibleAction() {
+            return this;
+        }
+
+        @Override
+        public int getAccessibleActionCount() {
+            return 1;
+        }
+
+        @Override
+        public String getAccessibleActionDescription(int i) {
+            return i == 0 ? AccessibleAction.CLICK : null;
+        }
+
+        /** As a click or Space: the switch flips, and whoever listens hears it. */
+        @Override
+        public boolean doAccessibleAction(int i) {
+            if (i != 0) {
+                return false;
+            }
+            setOn(!on);
+            return true;
         }
     }
 }
