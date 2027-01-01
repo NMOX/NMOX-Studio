@@ -109,6 +109,22 @@ class BlockRangeLightTest {
     }
 
     @Test
+    @DisplayName("a change of theme under a lit piece gives the light the new ground")
+    void theThemeChanges() throws Exception {
+        JEditorPane pane = pane();
+        pane.setBackground(new Color(43, 43, 43));
+        BlockRangeLight.prepare(pane);
+        OffsetsBag bag = BlockRangeLight.bagFor(pane, pane.getDocument());
+        BlockRangeLight.light(pane, 0, 5);
+        pane.setBackground(Color.WHITE);
+        HighlightsSequence all = bag.getHighlights(0, 10);
+        assertThat(all.moveNext()).isTrue();
+        assertThat(((Color) all.getAttributes().getAttribute(StyleConstants.Background)).getRed())
+                .as("a light on white is light").isGreaterThan(150);
+        assertThat(lit(bag)).isEqualTo("0-5");
+    }
+
+    @Test
     @DisplayName("the piece selected on the canvas lights exactly the lines it wrote")
     void theSelectedPieceIsLit(@TempDir Path tmp) throws Exception {
         java.io.File before = RackService.getDefault().getRack().getProjectDir();

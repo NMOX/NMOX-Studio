@@ -96,6 +96,12 @@ jobs:
           mkdir "$CLUSTER/nmoxstudio"
           ./packaging/tools/bundle-typescript.sh "$CLUSTER"
           ./scripts/bundled-typescript-check.sh "$CLUSTER"
+      - name: Start Docker on Windows
+        # on some of GitHub's Windows machines its service stands still, and
+        # DockerIntegrationTest then leaves itself out (ledger 177)
+        if: runner.os == 'Windows' && steps.paths.outputs.docs_only != 'true'
+        shell: pwsh
+        run: Start-Service docker -ErrorAction Continue
       - name: Build with Maven
         if: steps.paths.outputs.docs_only != 'true'
         run: mvn -B verify

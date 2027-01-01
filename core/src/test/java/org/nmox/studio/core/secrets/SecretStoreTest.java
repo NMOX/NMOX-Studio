@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -35,6 +36,10 @@ class SecretStoreTest {
         Keyring.read(NAME); // what an earlier test queued
         TestKeychain.HELD.clear();
         TestKeychain.refuses = false;
+        TestKeychain.locked = false;
+        TestKeychain.whileReading = null;
+        TestKeychain.whileSaving = null;
+        TestKeychain.whileDeleting = null;
         NoKeychain.chosen = false;
     }
 
@@ -43,6 +48,7 @@ class SecretStoreTest {
         TestKeychain.refuses = false;
         NoKeychain.chosen = false;
         store.forgetMemory(NAME); // one memory for every store
+        StillThere.clear(NAME);
     }
 
     @Test
@@ -64,6 +70,157 @@ class SecretStoreTest {
         assertThat(TestKeychain.HELD).containsEntry(NAME, "new");
         assertThat(store.readMemory(NAME)).isNull();
         assertThat(store.durable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a removed secret the keychain did not delete is given to nobody, and the person is told, once for several")
+    void removedAndStillThere() {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        store.saveText(NAME, "new", "a test");
+        long[] now = {0};
+        store.clock = () -> now[0];
+        int before = balloons();
+        assertThat(store.delete(NAME)).as("gone").isFalse();
+        assertThat(TestKeychain.HELD).as("the keychain said no").containsEntry(NAME, "old");
+        assertThat(store.read(NAME)).isNull();
+        assertThat(store.readKeychain(NAME)).as("for an owner that looks there itself").isNull();
+        assertThat(balloons()).as("balloons").isEqualTo(before + 1);
+        now[0] += SecretStore.TOGETHER;
+        store.delete(NAME);
+        assertThat(balloons()).as("several at once are one").isEqualTo(before + 1);
+        now[0]++;
+        store.delete(NAME);
+        assertThat(balloons()).as("and a later one is said").isEqualTo(before + 2);
+    }
+
+    @Test
+    @DisplayName("a secret removed while the keychain is locked is not given when it is opened")
+    void removedWhileLocked() {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.locked = true;
+        assertThat(store.delete(NAME)).as("nothing is seen there").isTrue();
+        assertThat(store.read(NAME)).isNull();
+        TestKeychain.locked = false;
+        assertThat(TestKeychain.HELD).containsEntry(NAME, "old");
+        assertThat(store.read(NAME)).isNull();
+    }
+
+    @Test
+    @DisplayName("what is saved after a removal is read again once the keychain has shown it, by every way to save")
+    void savedAfterwards() {
+        Map<String, java.util.function.BooleanSupplier> ways = Map.of(
+                "save", () -> store.saveText(NAME, "new", "a test"),
+                "handed over", () -> store.handOver(NAME, "new", "a test"),
+                "moved", () -> store.saveAndCheck(NAME, "new".toCharArray(), "a test"));
+        ways.forEach((way, save) -> {
+            TestKeychain.refuses = false;
+            store.saveText(NAME, "old", "a test");
+            TestKeychain.refuses = true;
+            store.delete(NAME);
+            save.getAsBoolean();
+            store.forgetMemory(NAME);
+            assertThat(store.read(NAME)).as(way + ": refused, so there is neither").isNull();
+            TestKeychain.refuses = false;
+            assertThat(save.getAsBoolean()).isTrue();
+            assertThat(store.readText(NAME)).as(way).isEqualTo("new");
+        });
+    }
+
+    @Test
+    @DisplayName("a secret removed while the keychain is still being asked about its save stays removed")
+    void removedWhileItIsSaved() throws Exception {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        store.delete(NAME);
+        TestKeychain.refuses = false;
+        Thread[] remover = new Thread[1];
+        TestKeychain.whileReading = () -> {
+            TestKeychain.whileReading = null;
+            TestKeychain.refuses = true;
+            StillThere.clear(NAME); // so that the one below is seen
+            remover[0] = new Thread(() -> store.delete(NAME));
+            remover[0].start();
+            long until = System.nanoTime() + 10_000_000_000L;
+            while (!StillThere.contains(NAME) && System.nanoTime() < until) {
+                Thread.onSpinWait();
+            }
+        };
+        store.saveText(NAME, "new", "a test");
+        remover[0].join();
+        assertThat(TestKeychain.HELD).containsEntry(NAME, "new");
+        assertThat(store.read(NAME)).isNull();
+    }
+
+    @Test
+    @DisplayName("a reader that comes while the secret is being removed is not given it any more")
+    void readWhileItIsRemoved() throws Exception {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        java.util.concurrent.CountDownLatch goOn = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch removing = new java.util.concurrent.CountDownLatch(1);
+        TestKeychain.whileDeleting = () -> {
+            removing.countDown();
+            try {
+                goOn.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException over) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        Thread remover = new Thread(() -> store.delete(NAME));
+        remover.start();
+        try {
+            assertThat(removing.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            TestKeychain.whileDeleting = null;
+            java.util.concurrent.FutureTask<String> reader = new java.util.concurrent.FutureTask<>(() -> store.readText(NAME));
+            new Thread(reader).start();
+            goOn.countDown();
+            assertThat(reader.get(10, java.util.concurrent.TimeUnit.SECONDS)).isEmpty();
+        } finally {
+            goOn.countDown();
+            remover.join();
+        }
+    }
+
+    @Test
+    @DisplayName("a secret saved while the one before it is being removed is the one that counts")
+    void savedWhileItIsRemoved() throws Exception {
+        Thread saver = new Thread(() -> store.saveText(NAME, "new", "a test"));
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        TestKeychain.whileDeleting = () -> {
+            TestKeychain.whileDeleting = null;
+            TestKeychain.whileSaving = () -> TestKeychain.refuses = false; // the person opened the keychain
+            saver.start();
+        };
+        store.delete(NAME);
+        saver.join();
+        assertThat(store.readText(NAME)).isEqualTo("new");
+    }
+
+    @Test
+    @DisplayName("a system without a keychain has nothing to remember")
+    void removedWhereThereIsNone() {
+        store.saveText(NAME, "held", "a test");
+        NoKeychain.chosen = true;
+        usable.set(false);
+        assertThat(store.delete(NAME)).isTrue();
+        assertThat(StillThere.contains(NAME)).isFalse();
+    }
+
+    @Test
+    @DisplayName("a delete while the keychain cannot be used holds for the next start")
+    void removedWithoutAKeychain() {
+        store.saveText(NAME, "old", "a test");
+        aCallFails();
+        store.delete(NAME);
+        usable.set(true);
+        assertThat(TestKeychain.HELD).containsEntry(NAME, "old");
+        assertThat(store.read(NAME)).isNull();
+    }
+
+    private static int balloons() {
+        return Balloons.SHOWN.size();
     }
 
     @Test

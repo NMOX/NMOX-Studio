@@ -20,6 +20,34 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.24
+
+Ledger 177 (the tests that left themselves out by the weather), and what was
+ours of 179 and 183.
+
+1. **A skipped test is a question, and its reason is in the report.** The ledger
+   said that nobody knew which test it was. The soak's logs name each class with
+   a skip, and comparing its builds named both.
+2. **A measurement that cannot fail proves nothing.** The first run with a
+   throwaway home was green and left nothing behind, because the property had
+   reached Maven and never the tests. The report of one test named the real
+   home. Look there before believing an empty folder.
+3. **The home folder is the machine's, so the tests get their own.** Mending the
+   one test that wrote into it would have left the next one free to do the same.
+4. **A guess about a machine is cheap to measure.** "Docker is not up yet" sounded
+   right, and a wait of ninety seconds was written for it. Eight machines had it
+   up in eight seconds. On one of the next ten the service stood still each time
+   it was asked. The test's own words, once it had any, named the cause.
+5. **An answer that means two things proves neither.** After a delete the name was
+   read once more, and nothing there was taken for gone. A keychain that is locked
+   answers the same. The review showed the secret come back. Now the removal
+   itself is written down, before the keychain is asked, and only a value that
+   was read back ends it. The test's keychain could refuse and could not be
+   locked, so no test of ours could see it.
+6. **A start that moves takes its question along.** Run went one folder down for
+   every kind of project, and trust was still asked about the folder above. A link
+   there led to a stranger's clone. Python and PHP had done so since 3.24.12.
+
 ## 2027-01-01: v3.24.23
 
 Ledger 185 (`nmox` in PowerShell), 181 (what the questions left) and 189 (the

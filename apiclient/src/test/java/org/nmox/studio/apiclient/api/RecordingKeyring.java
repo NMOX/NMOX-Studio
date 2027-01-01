@@ -87,6 +87,11 @@ public final class RecordingKeyring implements KeyringProvider {
         beforeRead = null;
         denies = null;
         STORE.clear();
+        try { // what another test removed under the same name: a save would read it back
+            org.openide.util.NbPreferences.root().node("nmox/secrets/removed").clear();
+        } catch (java.util.prefs.BackingStoreException ex) {
+            throw new AssertionError(ex);
+        }
         synchronized (CALLS) {
             CALLS.clear();
         }

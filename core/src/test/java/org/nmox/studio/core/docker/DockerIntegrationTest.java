@@ -8,16 +8,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Against a real daemon when one is reachable (CI's ubuntu runners
- * have one); skips cleanly everywhere else. Read-only: lists and df,
+ * Against a real daemon when one is reachable (CI's ubuntu and Windows
+ * machines have one); skips cleanly everywhere else. Read-only: lists and df,
  * no mutations.
  */
 class DockerIntegrationTest {
 
     @BeforeAll
     static void requireDaemon() throws Exception {
-        String v = DockerClient.getDefault().engineVersion().get();
-        assumeTrue(v != null, "docker daemon not reachable; integration skipped");
+        // the first answer on a busy Windows machine took longer than eight seconds; where there is no daemon it is refused at once
+        DockerClient.Result asked = DockerClient.getDefault().run(30, "version", "--format", "{{.Server.Version}}");
+        assumeTrue(asked.ok() && !asked.stdout().isBlank(),
+                () -> "no docker daemon answers: exit " + asked.exit() + ", " + asked.stderr().strip());
     }
 
     @Test

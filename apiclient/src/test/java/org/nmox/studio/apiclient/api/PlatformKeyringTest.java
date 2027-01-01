@@ -176,7 +176,7 @@ class PlatformKeyringTest {
         ApiSecrets.saveVariable(slot, "sk-live-0001");
         ApiSecrets.saveVariable(slot, "");
         assertThat(RecordingKeyring.stored("nmox.api." + slot)).isNull();
-        assertThat(RecordingKeyring.calls()).extracting(Call::kind).containsExactly("save", "delete");
+        assertThat(RecordingKeyring.calls()).extracting(Call::kind).as("the last one looks whether it is gone").containsExactly("save", "delete", "read");
         assertThat(ApiSecrets.readVariable(slot)).isEmpty();
     }
 }

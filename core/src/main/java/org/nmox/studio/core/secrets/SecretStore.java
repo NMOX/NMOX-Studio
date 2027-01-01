@@ -10,6 +10,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.netbeans.api.keyring.Keyring;
+import org.openide.util.NbBundle.Messages;
 
 /**
  * The one way this product keeps a secret: in the keychain of the system,
@@ -45,9 +46,20 @@ import org.netbeans.api.keyring.Keyring;
  * plugged in, so a sweep may list such entries and removes one only when a
  * person asks for that one.
  *
+ * <p><b>What was removed is not used again.</b> A delete can be refused as
+ * well, and a keychain that is locked or was told Deny answers a read as if
+ * nothing were there. So {@link #delete} always notes the name ({@link
+ * StillThere}), no reader gets what the keychain has under it, and only a
+ * value that was saved there and read back ends the note. Where the keychain
+ * shows that the secret is still there, the person is told.
+ *
  * <p>Thread-safe. The keychain may wait for a person to unlock it, so call
  * from a worker, never from the event thread. Nothing here logs a value.
  */
+@Messages({
+    "SecretStore_stillThereTitle=A secret you removed is still in the keychain",
+    "SecretStore_stillThereDetail=The system did not delete it. NMOX Studio does not use it any more. In the system's keychain its name begins with nmox, if you want to delete it there yourself."
+})
 public final class SecretStore {
 
     /** The balloon a person sees once when their secrets are held in memory only. */
@@ -63,6 +75,8 @@ public final class SecretStore {
     java.util.function.LongSupplier clock = System::nanoTime;
     /** When a refusal was said last, or null. Guarded by {@link #memory}. */
     private Long refusedAt;
+    /** The same for a secret that was not deleted. */
+    private Long stillThereAt;
     /**
      * What the keychain did not take, for the whole application: a name two
      * windows write has one value, wherever it was typed. Guarded by itself:
@@ -149,7 +163,9 @@ public final class SecretStore {
      * For an owner that reads each value back itself and tells the person in
      * its own words: the value goes to the keychain, and whether that kept it
      * is not looked at. Where there is no keychain it is held in memory, as
-     * {@link #save} does.
+     * {@link #save} does. Only after something was removed under this name
+     * is it looked at: until the new value is known to be there, a reader
+     * gets nothing, and not the removed one.
      *
      * @return false when it is held in memory only
      */
@@ -159,6 +175,9 @@ public final class SecretStore {
             lookOnce();
             if (keychainThere() && saveToKeychain(name, chars, description)) {
                 forgetMemory(name);
+                if (StillThere.contains(name)) {
+                    holds(name, chars);
+                }
                 return true;
             }
             holdInMemory(name, chars);
@@ -178,18 +197,52 @@ public final class SecretStore {
         }
     }
 
-    /** Removes what is kept under a name, from the keychain and from memory. */
-    public void delete(String name) {
-        synchronized (QUEUEING) {
-            deleteFromKeychain(name);
-            forgetMemory(name);
+    /**
+     * Removes what is kept under a name, from the keychain and from memory.
+     * From here on nobody is given it, also where the keychain keeps it.
+     * Where the keychain shows that it does, the person is told.
+     *
+     * @return false when the keychain still shows it. True is no proof: one that is locked, or that was told Deny,
+     *         shows nothing either
+     */
+    public boolean delete(String name) {
+        if (name == null) {
+            deleteFromKeychain(null); // fails, and the owner hears of it
+            forgetMemory(null);
+            return false;
         }
+        long mine;
+        synchronized (QUEUEING) {
+            StillThere.note(name); // first: the application may end while the keychain asks
+            forgetMemory(name);
+            mine = deleteFromKeychain(name) ? writes.get(name) : 0;
+        }
+        char[] kept = ask(name);
+        boolean there = kept != null && kept.length > 0;
+        wipe(kept);
+        synchronized (QUEUEING) {
+            if (NoKeychain.chosen) {
+                StillThere.clear(name);
+                return true;
+            }
+            if (writes.getOrDefault(name, 0L) != mine) {
+                return !there; // written again or removed since: that call looks after the name
+            }
+        }
+        if (there) {
+            sayStillThere();
+        }
+        return !there;
     }
 
     // ---- the keychain alone, for a secret that is moved from an older place
 
-    /** What the keychain holds under a name, or null when it holds nothing or cannot be used. */
+    /** What the keychain holds under a name, or null when it holds nothing, cannot be used, or has what was removed. */
     public char[] readKeychain(String name) {
+        return StillThere.contains(name) ? null : ask(name);
+    }
+
+    private char[] ask(String name) {
         if (usable.getAsBoolean()) {
             try {
                 return Keyring.read(name);
@@ -231,12 +284,25 @@ public final class SecretStore {
         return saveToKeychain(name, value, description) && holds(name, value);
     }
 
-    /** Whether the keychain gives this value back. It waits for what is queued ahead of it. */
+    /**
+     * Whether the keychain gives this value back. It waits for what is
+     * queued ahead of it. Then the name holds what a person saved, and is
+     * read again. Nothing else ends a note of something removed.
+     */
     private boolean holds(String name, char[] value) {
-        char[] kept = readKeychain(name);
-        boolean same = Arrays.equals(kept, value);
+        long asked;
+        synchronized (QUEUEING) {
+            asked = writes.getOrDefault(name, 0L);
+        }
+        char[] kept = ask(name);
+        boolean same = Arrays.equals(kept, value) && keychainThere();
         wipe(kept);
-        return same && keychainThere();
+        synchronized (QUEUEING) {
+            if (same && writes.getOrDefault(name, 0L) == asked) { // else removed or written since
+                StillThere.clear(name);
+            }
+        }
+        return same;
     }
 
     /**
@@ -254,7 +320,7 @@ public final class SecretStore {
     /** Has the platform look for a keychain, once. */
     private void lookOnce() {
         if (!looked) {
-            readKeychain(NOTHING);
+            ask(NOTHING);
             looked = true;
         }
     }
@@ -348,15 +414,27 @@ public final class SecretStore {
         say();
     }
 
-    private void say() {
-        if (warning == null) {
-            return;
+    private void sayStillThere() {
+        long now = clock.getAsLong();
+        synchronized (memory) {
+            if (stillThereAt != null && now - stillThereAt <= TOGETHER) {
+                return;
+            }
+            stillThereAt = now;
         }
+        balloon(Bundle.SecretStore_stillThereTitle(), Bundle.SecretStore_stillThereDetail());
+    }
+
+    private void say() {
+        if (warning != null) {
+            balloon(warning.title().get(), warning.detail().get());
+        }
+    }
+
+    private static void balloon(String title, String detail) {
         try {
-            org.openide.awt.NotificationDisplayer.getDefault().notify(
-                    warning.title().get(),
-                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"),
-                    warning.detail().get(), null);
+            org.openide.awt.NotificationDisplayer.getDefault().notify(title,
+                    javax.swing.UIManager.getIcon("OptionPane.warningIcon"), detail, null);
         } catch (RuntimeException | LinkageError ignored) {
             // no notifications here (tests, a stripped platform): the log has it
         }

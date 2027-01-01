@@ -35,11 +35,17 @@ final class BlockRangeLight {
     /** Makes {@code pane} one whose range can be lit; before its first document is shown. */
     static void prepare(JTextComponent pane) {
         pane.putClientProperty(Range.class, new Range(0, 0));
+        // the light is mixed into the theme's ground, and the theme can change under it
+        pane.addPropertyChangeListener("background", e -> relight(pane));
     }
 
     /** Lights {@code from} to {@code to} and nothing else; an empty range lights nothing. */
     static void light(JTextComponent pane, int from, int to) {
         pane.putClientProperty(Range.class, new Range(from, to));
+        relight(pane);
+    }
+
+    private static void relight(JTextComponent pane) {
         if (pane.getClientProperty(OffsetsBag.class) instanceof OffsetsBag bag) {
             fill(pane, bag);
         }

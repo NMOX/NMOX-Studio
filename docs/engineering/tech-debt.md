@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-38 items.
+37 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -45,8 +45,8 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
-| 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
-| 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
+| 183 | correctness | The editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored and its code pane is small. |
+| 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and the message about a held connection is wrong where the app's own folder cannot be written. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
 | 149 | correctness | Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction. |
 | 143 | correctness | Pins that wait for proof (Gemini, Qwik, Prisma), Django on Ubuntu 22.04, and what Dockerize does not do for Yarn. |
@@ -65,7 +65,6 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | The portable zip and copies updated from before 3.18.0 carry no compiler, and a clone opened before its `npm install` is judged by TypeScript 7. |
 | 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence. |
-| 177 | proof | Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather. |
 | 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
 | 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
@@ -135,22 +134,18 @@ code again is a decision; one you only remember making is a guess.
 ## Added by 3.24.16 (2026-12-31)
 
 ### 183. What the new pictures showed and did not mend
-Status: open [correctness] MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored.
+Status: open [correctness] The editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored and its code pane is small.
 
-Found while the pictures of package H3 were staged.
+Found while the pictures of package H3 were staged. Three more were mended in
+3.24.24: MONITOR's error lines over a cable, the light of a chosen block after a
+change of theme, and the shop's server that the picture script left on port 8080.
 
-- MONITOR prints a line of stderr in the colour of stdout when it comes
-  over a patched OUT cable, and the ERR lamp stays dark.
 - The code editor draws an Arabic word with a vowel mark in pieces, and
   swaps the halves of a Hebrew or Arabic sentence with a comma inside code.
 - Block Studio gives its code pane little room, and its canvas is not
   mirrored in Hebrew and Arabic.
 - The guide's picture `story-06-devtools-pick` was not made again and keeps
   an older Arabic spelling.
-- The light on a chosen block's code takes its colour from the theme when the
-  block is chosen, and keeps it after a change of theme until the next choice.
-- When the script has to kill the app, the shop's `node server.js` may stay on
-  port 8080. The script does not look for it.
 - Before 3.24.16 the script that makes the pictures stored a yes for its two
   folders under `/tmp/nmox/.nmox` in the preferences of the person who ran
   it. It stores nothing now, and does not look for the old ones.
@@ -160,23 +155,19 @@ Found while the pictures of package H3 were staged.
 ## Added by 3.24.12 (2026-12-30)
 
 ### 179. What the two reviews of 3.24.12 left
-Status: open [correctness] A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back.
+Status: open [correctness] A connection or deployment held for a folder is offered to another repository cloned there later, and the message about a held connection is wrong where the app's own folder cannot be written.
 
 From the one independent review of each of packages L1 and N1. What they
 found that could lose or misdirect something was fixed before the release.
+Three more were mended in 3.24.24: a secret whose delete the keychain refused
+(one that the keychain does not show stays there unsaid, and is not used),
+two programs on one port in SONAR, and Run for a project one folder down.
 
 - **Held by folder.** `UnsavedConnections` and `UnsavedDeployments` go by the
   project's folder. Another repository cloned at the same path gets the first
   one's held connection. It holds no password.
-- **A refused delete.** A key is replaced, the keychain refuses, and then the
-  person removes it. If the delete is refused as well, the key from before is
-  in the keychain and is used again, unsaid. `Keyring.delete` reports nothing.
 - **When the app's own folder cannot be written either,** the held connection
   lasts until the app ends, and the message says that it is kept.
-- **Two programs on one port,** one on each address, show as one in SONAR.
-- **A project whose manifest is one folder down** runs there from the toolbar
-  for Python and PHP only. The other kinds start in the project's own folder,
-  and IGNITION starts them in the one below.
 
 ## Added by 3.24.11 (2026-12-30)
 
@@ -200,17 +191,6 @@ From package H2, which measured every server that starts without trust.
 - Go's, Python's, TOML's, the shell's and TypeScript's servers stay kept in
   inside a trusted folder while a folder above it holds something nobody was
   asked about. Only the log says so.
-
-### 177. Two builds of one commit do not skip the same number of tests
-Status: open [proof] Between identical builds the count of skipped tests differs by one or two, on Windows (330 to 332) and on Linux (154 and 155), and nobody knows which test decides by the weather.
-
-On Linux it goes by the order of the classes: 155 in the order of the folder
-and 154 in the reverse one, in ten builds of ten (3.24.11). So a class leaves
-something behind that another one looks for.
-
-Seen in the twenty builds of 3.24.10. A test that leaves itself out when it
-finds a machine slow or a port taken proves nothing that day and says so
-nowhere.
 
 ### 178. A setting changed while the platform writes the last one can be lost
 Status: open [correctness] The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one.

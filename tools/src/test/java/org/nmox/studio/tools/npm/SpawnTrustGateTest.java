@@ -42,6 +42,7 @@ class SpawnTrustGateTest {
         int post = body.indexOf("RUN_RP.post(() -> launch(");
         assertThat(gate).as("the trust gate is present").isGreaterThan(0);
         assertThat(post).as("the launch is posted from invokeAction").isGreaterThan(0);
+        assertThat(body.indexOf("WorkspaceTrust.requestTrust(start.at())")).as("about the folder it starts in, too").isBetween(gate, post);
         assertThat(gate).as("trust is checked BEFORE the launch is posted").isLessThan(post);
         int l = src.indexOf("private void launch(");
         String launch = src.substring(l, src.indexOf("\n    }\n", l));

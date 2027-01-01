@@ -81,26 +81,24 @@ class DefaultWorkspaceTest {
     }
 
     @Test
-    @DisplayName("constructing a RackService in a plain unit JVM never creates the real ~/NMOX")
-    void realHomeUntouched() {
+    @DisplayName("constructing a RackService in a plain unit JVM never creates ~/NMOX")
+    void realHomeUntouched(@org.junit.jupiter.api.io.TempDir File home) {
         // The create-if-missing side effect (ensureWorkspace) is gated on the
-        // platform being present (netbeans.user set). A plain unit JVM has it
-        // unset, so a fresh ~/NMOX must never be conjured here. If the developer
-        // genuinely already has ~/NMOX, skip rather than fail their real setup.
-        org.junit.jupiter.api.Assumptions.assumeTrue(
-                System.getProperty("netbeans.user") == null,
-                "inside the platform the create-if-missing side effect is expected");
-        File realWorkspace = RackService.defaultWorkspaceDir(System.getProperty("user.home"));
-        org.junit.jupiter.api.Assumptions.assumeFalse(realWorkspace.exists(),
-                "developer already has a real ~/NMOX; cannot prove non-creation");
-
-        // exercise the full startup seam
-        RackService service = new RackService();
-        service.getRack();
-
-        assertThat(realWorkspace)
-                .as("a plain unit test must not create ~/NMOX in the real home")
-                .doesNotExist();
-        service.getRack().shutdown();
+        // platform being present (netbeans.user set), and here it is not. In a
+        // home of its own: where ~/NMOX is there already, nothing is shown, and
+        // until 3.24.24 this test left itself out on the developer's machine
+        // and after the tests that had made the folder.
+        assertThat(System.getProperty("netbeans.user")).as("no platform here").isNull();
+        String before = System.getProperty("user.home");
+        assertThat(new File(before)).as("the tests' home, never the one of who runs them").isDirectory().hasName("test-home");
+        System.setProperty("user.home", home.getPath());
+        try {
+            RackService service = new RackService();
+            service.getRack(); // the full startup seam
+            assertThat(RackService.defaultWorkspaceDir(home.getPath())).doesNotExist();
+            service.getRack().shutdown();
+        } finally {
+            System.setProperty("user.home", before);
+        }
     }
 }

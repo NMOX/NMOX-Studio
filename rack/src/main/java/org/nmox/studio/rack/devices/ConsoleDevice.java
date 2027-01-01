@@ -18,7 +18,8 @@ import org.nmox.studio.rack.ui.controls.VuMeter;
  * displays; the TAP knob additionally taps the rack's monitor bus the
  * way a studio monitor section taps the mix - STDERR hears every error
  * any device prints (the factory position), ALL hears everything.
- * Bus errors glow red on the phosphor and flash the ERR LED.
+ * Error lines glow red on the phosphor and flash the ERR LED, whichever
+ * way they came.
  */
 public class ConsoleDevice extends RackDevice {
 
@@ -94,7 +95,7 @@ public class ConsoleDevice extends RackDevice {
     @Override
     public void receive(Port in, Signal signal) {
         if (signal.type() == SignalType.DATA) {
-            show(signal.payload(), false);
+            show(signal.payload(), signal.errorLine());
         }
     }
 }

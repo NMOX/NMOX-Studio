@@ -27,6 +27,16 @@
     </repositories>
 
     <build>
+        <testResources>
+            <testResource>
+                <directory>${project.basedir}/src/test/resources</directory>
+            </testResource>
+            <!-- the tests' home folder: see surefire's user.home below -->
+            <testResource>
+                <directory>${maven.multiModuleProjectDirectory}/config/test-home</directory>
+                <targetPath>${project.build.directory}/test-home</targetPath>
+            </testResource>
+        </testResources>
         <pluginManagement>
             <plugins>
                 <plugin>
@@ -208,6 +218,11 @@
                          onto the developer's screen mid-build. -->
                     <systemPropertyVariables>
                         <java.awt.headless>true</java.awt.headless>
+                        <!-- No test writes into the home folder of the
+                             person who runs it: two made ~/NMOX and
+                             ~/.nmox/learn there, and a third left itself
+                             out because of them (ledger 177). -->
+                        <user.home>${test.home}</user.home>
                         <!-- A temporary folder that cannot be deleted
                              fails its test, by the file's name, after a
                              short wait: config/test-support. -->
@@ -563,6 +578,7 @@
     </modules>
 
     <properties>
+        <test.home>${project.build.directory}/test-home</test.home>
         <netbeans.version>RELEASE310</netbeans.version>
         <brandingToken>nmoxstudio</brandingToken>
         <!-- Empty default so surefire's @{argLine} resolves even when JaCoCo's

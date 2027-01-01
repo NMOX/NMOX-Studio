@@ -440,7 +440,8 @@ class DockerizeTabFollowsTheProjectTest {
         open(go);
         again.countDown();
         lane();
-        SwingUtilities.invokeAndWait(() -> { });
+        SwingUtilities.invokeAndWait(() -> { }); // the verdict,
+        SwingUtilities.invokeAndWait(() -> { }); // and the window's line, which is written one event later
         assertThat(ran).hasSize(1);
         assertThat(text(window)).contains(Bundle.DockerPanelTopComponent_noContainer());
     }

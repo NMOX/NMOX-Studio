@@ -133,7 +133,10 @@ class AgentPortKeepTest {
         assertThat(keep.setAutostart(true)).isTrue();
         assertThat(keep.autostart()).isTrue();
 
-        keep.forget();
+        assertThat(keep.forget()).as("it is gone").isTrue();
+        secrets.stays = true;
+        assertThat(keep.forget()).as("the keychain still has it").isFalse();
+        secrets.stays = false;
         assertThat(secrets.map).as("the keychain entry is gone").doesNotContainKey(AgentPortKeep.TOKEN_KEY);
         assertThat(secrets.deleted).contains(AgentPortKeep.TOKEN_KEY);
         assertThat(prefs.keys()).as("no port, no switches left behind").isEmpty();
@@ -291,6 +294,7 @@ class AgentPortKeepTest {
 
     /** The keychain as a map; records deletes so forget can be proven. */
     static class MapSecrets implements AgentPortKeep.Secrets {
+        private boolean stays;
 
         final Map<String, char[]> map = new HashMap<>();
         final List<String> deleted = new java.util.ArrayList<>();
@@ -308,9 +312,10 @@ class AgentPortKeepTest {
         }
 
         @Override
-        public void delete(String key) {
+        public boolean delete(String key) {
             deleted.add(key);
             map.remove(key);
+            return !stays;
         }
 
         @Override

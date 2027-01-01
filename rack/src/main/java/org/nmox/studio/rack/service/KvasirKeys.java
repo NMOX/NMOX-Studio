@@ -174,7 +174,7 @@ public final class KvasirKeys {
         if (kept && provider == KvasirProvider.ANTHROPIC) {
             // an entry from before 2.95 that is still there would be written
             // over this key at a refused read, which looks like "nothing there"
-            STORE.deleteFromKeychain(LEGACY_KEY);
+            STORE.delete(LEGACY_KEY);
         }
         return kept;
     }
@@ -240,7 +240,7 @@ public final class KvasirKeys {
                 // keychain really has it there. Until then the old entry is
                 // the only copy
                 if (STORE.saveAndCheck(KEY, legacy, description(provider))) {
-                    STORE.deleteFromKeychain(LEGACY_KEY);
+                    STORE.delete(LEGACY_KEY);
                 }
                 return legacy;
             }
