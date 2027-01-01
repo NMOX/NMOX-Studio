@@ -1,0 +1,121 @@
+package org.nmox.studio.editor.lsp;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Locale;
+import java.util.logging.Logger;
+import org.nmox.studio.core.util.GitFacts;
+
+/**
+ * Whether a link among a project's files leads to another computer, on
+ * Windows, where opening it signs in there as the person.
+ *
+ * <p>For TypeScript 7's server. It opens no path that NAMES another machine,
+ * and it follows a link that leads to one, in a source file's place as in a
+ * tsconfig's. Measured on Windows with {@code scripts/probes/servers-that-ask}
+ * (3.24.25). It is no program of Node's, so {@code no-shares.cjs} cannot keep
+ * it from that, and it has no setting for it. Such a link is rare: git makes
+ * one only for a person who may make links. So the folder is looked through
+ * before the server starts there without trust, and only one with such a
+ * link, or one too large to look through, waits.
+ *
+ * <p>The links are read and never followed. One that is made later, by a pull
+ * say, is not seen (ledger 176). Reads the disk: not on the event thread.
+ */
+final class LinksElsewhere {
+
+    private static final Logger LOG = Logger.getLogger(LinksElsewhere.class.getName());
+
+    /** How many files and folders are looked at. Swapped by tests. */
+    static int most = 200_000;
+
+    /** What a link says. Swapped by tests: Java writes the two slashes as one where that is the same place. */
+    interface Target {
+        String of(Path link) throws IOException;
+    }
+
+    static Target target = link -> Files.readSymbolicLink(link).toString();
+
+    private LinksElsewhere() {
+    }
+
+    static boolean mayLead(File project) {
+        return look(top(project));
+    }
+
+    /** The whole repository where the project is a folder in one: a file may import from beside it. A home kept in git is not one project. */
+    private static Path top(File project) {
+        File repository = GitFacts.repositoryAround(project.getAbsoluteFile());
+        boolean whole = repository != null && !repository.equals(new File(System.getProperty("user.home", "")).getAbsoluteFile());
+        return (whole ? repository : project.getAbsoluteFile()).toPath();
+    }
+
+    private static boolean look(Path top) {
+        String own = machine(top.toString());
+        int[] visited = {0};
+        String[] why = {null};
+        try {
+            Files.walkFileTree(top, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                    return count();
+                }
+
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                    if (attrs.isSymbolicLink() && leadsElsewhere(file, own)) {
+                        why[0] = "the link " + file + " leads to another computer";
+                        return FileVisitResult.TERMINATE;
+                    }
+                    return count();
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException unreadable) {
+                    return count(); // what we may not read the server may not either: it runs as the same person
+                }
+
+                private FileVisitResult count() {
+                    if (++visited[0] <= most) {
+                        return FileVisitResult.CONTINUE;
+                    }
+                    why[0] = top + " holds more than " + most + " files, too many to look through";
+                    return FileVisitResult.TERMINATE;
+                }
+            });
+        } catch (IOException | RuntimeException unfinished) {
+            why[0] = top + " could not be looked through: " + unfinished;
+        }
+        if (why[0] != null) {
+            LOG.info(why[0]);
+        }
+        return why[0] != null;
+    }
+
+    private static boolean leadsElsewhere(Path link, String own) {
+        try {
+            String machine = machine(target.of(link));
+            return machine != null && !machine.equals(own);
+        } catch (IOException | RuntimeException unread) {
+            return true; // what it says is not known
+        }
+    }
+
+    /** The machine a path names, in lower case; null when it names none. */
+    static String machine(String path) {
+        String p = path.replace('/', '\\');
+        if (p.regionMatches(true, 0, "\\\\?\\UNC\\", 0, 8) || p.regionMatches(true, 0, "\\??\\UNC\\", 0, 8)) {
+            p = "\\\\" + p.substring(8);
+        }
+        if (!p.startsWith("\\\\") || p.startsWith("\\\\?\\")) {
+            return null;
+        }
+        int end = p.indexOf('\\', 2);
+        return p.substring(2, end < 0 ? p.length() : end).toLowerCase(Locale.ROOT);
+    }
+}

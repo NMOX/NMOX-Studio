@@ -78,6 +78,18 @@ public final class LanguageServers {
 
     /** Starts a TypeScript 7 ({@link TsNative}): every launch of one goes through here. */
     private static LanguageServerProvider.LanguageServerDescription launchTypeScript7(Lookup lookup, File exe, Asking asking) {
+        File dir = projectDir(lookup);
+        String command = TsNative.command(exe).get(0);
+        if (ServerTrust.followsLinks(command, dir)) {
+            Boolean stays = ServerHello.asked("links in " + dir, () -> !LinksElsewhere.mayLead(dir));
+            if (stays == null) {
+                return null; // it is being looked at, and the editors come back
+            }
+            if (!stays) {
+                ServerTrust.waits(command, dir, true);
+                return null;
+            }
+        }
         return launch(lookup, TsNative.command(exe), asking.offline() ? TsNative.fetchNothing() : null, asking);
     }
 

@@ -99,6 +99,8 @@ final class ServerTrust {
         KEPT_IN,
         /** An address, from which it is kept, and on Windows another machine's file, from which nothing keeps it: there it waits. */
         WAITS_ON_WINDOWS,
+        /** Nothing, and on Windows another machine's file where a link in the project leads to it: a folder with such a link waits ({@link LinksElsewhere}). */
+        LINKS_ON_WINDOWS,
         /** It never starts without trust, and what it asks for is not looked into. */
         NOT_LOOKED_INTO
     }
@@ -193,7 +195,8 @@ final class ServerTrust {
                 "loads the TypeScript in the workspace's node_modules when there is one; see runsHere", Asks.KEPT_IN);
         runs(m, TsNative.BINARY, "scripts/probes/tsc-lsp-trust on macOS", "TypeScript 7's own server: the compiler binary is the project's when it comes from"
                 + " the project's node_modules, and the user's own, or the one the app carries, reads only: it loads no plugin a tsconfig names,"
-                + " where the tsserver of TypeScript 5 does; see runsHere. It opens no path on another machine, by its own rule", Asks.NOTHING);
+                + " where the tsserver of TypeScript 5 does; see runsHere. It opens no path that names another machine, by its own rule,"
+                + " and follows a link that leads to one (scripts/probes/servers-that-ask on Windows)", Asks.LINKS_ON_WINDOWS);
         runs(m, "clangd", PROBE + " and macOS", "runs the program a compiler's flag names, and a .clangd, a compile_flags.txt and a"
                 + " compile_commands.json hold flags (--amdgpu-arch-tool, --offload-arch-tool)");
         runs(m, "ols", PROBE, "runs the program called odin that lies in the project, to ask it where Odin is");
@@ -300,6 +303,13 @@ final class ServerTrust {
         return entry != null && entry.asks() == Asks.WAITS_ON_WINDOWS && windows.getAsBoolean();
     }
 
+    /** Whether it would start here without trust and could be led to another machine by a link: the folder is looked through first ({@link LinksElsewhere}). */
+    static boolean followsLinks(String command, File projectDir) {
+        Entry entry = SERVERS.get(binaryOf(command));
+        return entry != null && entry.asks() == Asks.LINKS_ON_WINDOWS && projectDir != null && windows.getAsBoolean()
+                && !runsHere(command, projectDir) && !trusted.test(projectDir);
+    }
+
     /** The decision, with no side effect: whether the server for this command may start for this project. */
     static Verdict decide(String command, File projectDir) {
         String binary = binaryOf(command);
@@ -340,9 +350,14 @@ final class ServerTrust {
      * the caller knows how it came by the file.
      */
     static void waits(String command, File projectDir) {
+        waits(command, projectDir, false);
+    }
+
+    /** @param forALink a link in the project leads to another machine, or nobody could tell */
+    static void waits(String command, File projectDir, boolean forALink) {
         REFUSED.set(Boolean.TRUE);
         WAITING.putIfAbsent(projectDir, binaryOf(command));
-        speak(binaryOf(command), projectDir, Verdict.UNTRUSTED);
+        speak(binaryOf(command), projectDir, Verdict.UNTRUSTED, forALink || opensOtherMachines(binaryOf(command)));
     }
 
     /** A file in no project, and a server that would run what lies around it: refused, and said as {@link #refuses} says it. */
@@ -427,6 +442,10 @@ final class ServerTrust {
     }
 
     private static void speak(String binary, File projectDir, Verdict verdict) {
+        speak(binary, projectDir, verdict, opensOtherMachines(binary));
+    }
+
+    private static void speak(String binary, File projectDir, Verdict verdict, boolean signsIn) {
         if (verdict == Verdict.UNTRUSTED && speakOfAbove(binary, projectDir)) {
             return;
         }
@@ -435,7 +454,7 @@ final class ServerTrust {
         if (!SPOKEN.add(key)) {
             return;
         }
-        String does = opensOtherMachines(binary) ? "a file can make it sign in to another computer" : "it runs code from the project it reads";
+        String does = signsIn ? "a file can make it sign in to another computer" : "it runs code from the project it reads";
         LOG.info(binary + " was not started: " + does + (verdict == Verdict.UNTRUSTED
                 ? ", and " + projectDir + " is not trusted" : ", and this file belongs to no project"));
         if (LanguageServerHealth.forgeRun()) {
@@ -445,7 +464,7 @@ final class ServerTrust {
         if (verdict == Verdict.NO_PROJECT) {
             NotificationDisplayer.getDefault().notify(
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", language), icon(),
-                    NbBundle.getMessage(ServerTrust.class, opensOtherMachines(binary) ? "ServerTrust_noProjectShare" : "ServerTrust_noProject", binary), null);
+                    NbBundle.getMessage(ServerTrust.class, signsIn ? "ServerTrust_noProjectShare" : "ServerTrust_noProject", binary), null);
             return;
         }
         if (!noticeFirst.test(projectDir)) {
@@ -458,7 +477,7 @@ final class ServerTrust {
             NotificationDisplayer.getDefault().notify(
                     NbBundle.getMessage(ServerTrust.class, "ServerTrust_title", waitingHere(language, projectDir)),
                     icon(),
-                    NbBundle.getMessage(ServerTrust.class, opensOtherMachines(binary) ? "ServerTrust_detailShare" : "ServerTrust_detail", binary,
+                    NbBundle.getMessage(ServerTrust.class, signsIn ? "ServerTrust_detailShare" : "ServerTrust_detail", binary,
                             org.nmox.studio.core.util.PlainText.oneLine(
                                     org.nmox.studio.core.util.PlainText.visible(projectDir.getName()), 80)),
                     e -> ask(projectDir));
