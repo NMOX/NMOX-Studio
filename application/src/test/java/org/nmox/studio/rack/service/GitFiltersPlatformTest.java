@@ -569,6 +569,8 @@ class GitFiltersPlatformTest {
         answer = true;
         try (Git git = Git.open(work.toFile())) {
             registry().set(null, theirs);
+            // the commit that main has already would bring a file through the filter first
+            git.reset().setMode(org.eclipse.jgit.api.ResetCommand.ResetType.HARD).setRef("main~1").call();
             Files.writeString(work.resolve(".gitattributes"), "later.txt filter=theirs\n");
             commit(git, "no filter here", "z.md");
             commit(git, "a filter here", "later.txt");
@@ -583,12 +585,14 @@ class GitFiltersPlatformTest {
         answer = false;
         hooks("post-commit");
         // the switch to side reads later.txt, and a clean filter would come before the hook
-        org.eclipse.jgit.storage.file.FileBasedConfig config = new org.eclipse.jgit.storage.file.FileBasedConfig(work.resolve(".git/config").toFile(), org.eclipse.jgit.util.FS.DETECTED);
+        var config = new org.eclipse.jgit.storage.file.FileBasedConfig(
+                work.resolve(".git/config").toFile(), org.eclipse.jgit.util.FS.DETECTED);
         config.load();
         config.unset("filter", "theirs", "clean");
         config.save();
         run("rebase");
-        assertThat(asked).singleElement().asString().contains("echo smudge").startsWith(work + "|" + Bundle.HookGate_runs("").substring(0, 20));
+        assertThat(asked).singleElement().asString().contains("echo smudge")
+                .startsWith(work + "|The git command you started runs these programs, the git hooks");
         assertThat(ran()).isEmpty();
         assertThat(dir.resolve("hooks-ran")).doesNotExist();
     }
