@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -107,6 +108,44 @@ class NoSharesTest {
             now('a link in its place', () => fs.readFileSync(path.join(here, 'later', 'in', 's.json')));
             """;
 
+    /** What only goes through a link by the way. {@code here/folder} is a link to another machine, and so are two files that are looked for under more names. */
+    private static final String BY_THE_WAY = """
+            const fs = require('fs'), path = require('path'), cp = require('child_process'), windows = process.platform === 'win32';
+            const [, , there, here] = process.argv, file = there + '/s.json';
+            const now = (how, f) => { try { console.log(how + (f() ? ' read' : ' nothing')); } catch { console.log(how + ' nothing'); } };
+            const meets = list => list.some(f => /folder.s.json/.test(f));
+            const child = env => cp.spawnSync(process.execPath, ['-e', "require('fs').readFileSync(process.argv[1])", file], { env }).status === 0;
+            now('to the bottom', () => meets(fs.readdirSync(here, { recursive: true })));
+            now('copied whole', () => { fs.cpSync(here, here + '-copy', { recursive: true, dereference: true }); return fs.existsSync(here + '-copy/folder/s.json'); });
+            now('require tries .json', () => require(path.join(here, 'lib')));
+            now('require tries index', () => require(path.join(here, 'pack')) === 1);
+            now('a child without options', () => child({ ...process.env, NODE_OPTIONS: undefined }));
+            now('a child with its own', () => child({ NODE_OPTIONS: '--no-warnings' }));
+            if (!windows) now('a program', () => cp.spawnSync(there + '/runs').status === 0);
+            if (windows) now('started in it, with a dot', () => !cp.spawnSync(process.execPath, ['-e', ''], { cwd: there + '.' }).error);
+            if (fs.existsSync(path.join(here, 's.json')) && meets([...fs.readdirSync(here), 'folder/s.json'])) console.log('goes on');
+            // a file to watch may come, so this one waits and is not told of an error
+            fs.watchFile(file, { interval: 20 }, (now, before) => { console.log('watched ' + (now.size === 0 && before.size === 0 ? 'nothing' : 'read')); fs.unwatchFile(file); });
+            setTimeout(() => fs.unwatchFile(file), 2000);
+            try { fs.watch(there, () => {}).close(); console.log('watch read'); } catch { console.log('watch nothing'); }
+            """;
+
+    /** Runs the guard's own text with Windows' rules for paths and a pretended disk, and says what each path comes to. */
+    private static final String AS_WINDOWS = """
+            const real = require('fs'), vm = require('vm'), path = require('path').win32;
+            const text = real.readFileSync(process.argv[2], 'utf8');
+            const open = (home, links, server) => {
+              const fs = { promises: {}, lstatSync: p => ({ isSymbolicLink: () => p.toLowerCase() in links }), readdirSync: () => [], statSync: () => 'opened',
+                readlinkSync: p => { const to = links[p.toLowerCase()]; if (to === null) throw new Error('UNKNOWN'); return to; } };
+              const mods = { fs, path, url: { fileURLToPath: u => require('url').fileURLToPath(u, { windows: true }) }, util: require('util'), worker_threads: { Worker: class {} },
+                child_process: Object.fromEntries(['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'].map(n => [n, () => 0])), module: { _extensions: {}, _findPath() {}, syncBuiltinESMExports() {} } };
+              const process_ = { env: { NMOX_PROJECT_FOLDER: home }, cwd: () => home, argv: ['node', server], execArgv: [], execPath: 'C:\\\\node\\\\node.exe', nextTick: process.nextTick };
+              vm.runInThisContext('(function (require, process) {' + text + '\\n})')(n => mods[n], process_);
+              return p => { try { return fs.statSync(p); } catch (e) { return e.code === 'ENOENT' ? 'refused' : e.message; } };
+            };
+            for (const [home, server, links, p] of JSON.parse(process.argv[3])) console.log(open(home, links, server)(p));
+            """;
+
     /** As another machine's path is written: on Windows this machine by its share, elsewhere with two slashes. */
     private static String elsewhere(Path file) {
         return BaseUtilities.isWindows() ? "\\\\localhost\\" + file.toString().charAt(0) + "$" + file.toString().substring(2) : "/" + file;
@@ -196,6 +235,90 @@ class NoSharesTest {
         }
     }
 
+    @Test
+    @DisplayName("a folder read or copied to its bottom, a name require() tries, a program there, a child with options of its own; and a file that is watched does not end the server")
+    void byTheWay(@TempDir Path tmp) throws Exception {
+        assumeTrue(LanguageServerCatalog.isInstalled("node"), "node required");
+        Path dir = tmp.toRealPath();
+        Path other = Files.createDirectories(dir.resolve("other"));
+        Files.writeString(other.resolve("s.json"), "{}");
+        Files.writeString(other.resolve("index.js"), "module.exports = 1;");
+        assertThat(Files.writeString(other.resolve("runs"), "#!/bin/sh\n").toFile().setExecutable(true)).isTrue();
+        Path project = Files.createDirectories(dir.resolve("project"));
+        Path program = Files.writeString(dir.resolve("way.js"), BY_THE_WAY);
+        Files.writeString(project.resolve("s.json"), "{}");
+        Path link = linkTo(other, project.resolve("folder"));
+        linkTo(other.resolve("s.json"), project.resolve("lib.json"));
+        linkTo(other.resolve("index.js"), Files.createDirectories(project.resolve("pack")).resolve("index.js"));
+        List<String> free = run(program, link.toString(), project, false, null);
+        assertThat(free).as("without the guard").hasSize(9).contains("goes on").allMatch(l -> l.endsWith(" read") || l.equals("goes on"));
+        try (java.util.stream.Stream<Path> copy = Files.walk(dir.resolve("project-copy"))) {
+            for (Path each : copy.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.delete(each);
+            }
+        }
+        List<String> guarded = run(program, link.toString(), project, true, project.toString());
+        assertThat(guarded).contains("goes on", "watch nothing", "watched nothing").allMatch(l -> l.endsWith(" nothing") || l.equals("goes on")).hasSize(10);
+    }
+
+    @Test
+    @DisplayName("a project under the person's own link to a share is read, and so is the server installed there; a third machine is not")
+    void thePersonsOwnLink(@TempDir Path tmp) throws Exception {
+        assumeTrue(LanguageServerCatalog.isInstalled("node"), "node required");
+        Path dir = tmp.toRealPath();
+        Path project = Files.createDirectories(dir.resolve("share/project"));
+        Files.writeString(project.resolve("s.json"), "{}");
+        Path work = linkTo(dir.resolve("share"), dir.resolve("work"));
+        Path program = Files.writeString(Files.createDirectories(dir.resolve("share/npm")).resolve("reads.js"), PROGRAM);
+        String mine = work.resolve("project/s.json").toString();
+        assertThat(run(work.resolve("npm/reads.js"), mine, project.resolve("s.json"), true, work.resolve("project").toString()))
+                .hasSize(23).allMatch(l -> l.endsWith(" read"));
+        assertThat(asWindows("C:\\work\\p", "C:\\npm\\cli.js", Map.of("c:\\work", "\\\\nas\\w", "c:\\npm", "\\\\tools\\npm", "\\\\nas\\w\\p\\far", "\\\\evil\\s"),
+                "C:\\work\\p\\a", "C:\\npm\\lib\\a.js", "C:\\work\\p\\far\\a", "\\\\evil\\s\\a")).containsExactly("opened", "opened", "refused", "refused");
+        assertThat(program).exists();
+    }
+
+    @Test
+    @DisplayName("every way in which Windows writes another machine's path, in a file and in a link; this machine's are opened")
+    void asWindowsWritesThem() throws Exception {
+        assumeTrue(LanguageServerCatalog.isInstalled("node"), "node required");
+        String[] abroad = {"//evil/s/f", "\\\\evil\\s\\f", "/\\evil/s/f", "\\\\?\\UNC\\evil\\s\\f", "//?/unc/evil/s/f", "\\\\.\\UNC\\evil\\s", "\\\\?\\GLOBALROOT\\Device\\Mup\\evil\\s",
+            "\\??\\UNC\\evil\\s", "\\??\\GLOBALROOT\\Device\\Mup\\evil\\s", "\\\\;LanmanRedirector\\evil\\s", "//?/C:/../UNC/evil/s", "//?/C:/a/../../UNC/evil/s"};
+        assertThat(asWindows("C:\\p", "C:\\s.js", Map.of(), abroad)).hasSize(abroad.length).containsOnly("refused");
+        for (String to : abroad) {
+            assertThat(asWindows("C:\\p", "C:\\s.js", Map.of("c:\\p\\far", to), "C:\\P\\FAR\\f", "C:\\p\\f")).as("a link to " + to).containsExactly("refused", "opened");
+        }
+        assertThat(asWindows("C:\\p", "C:\\s.js", Map.of("c:\\p\\far", "\\Device\\Mup\\evil\\s"), "C:\\p\\far\\f")).containsExactly("refused");
+        Map<String, String> unread = new java.util.HashMap<>();
+        unread.put("c:\\p\\far", null);
+        assertThat(asWindows("C:\\p", "C:\\s.js", unread, "C:\\p\\far\\f")).as("a link nobody can read").containsExactly("refused");
+        String[] here = {"C:\\p\\a", "\\\\?\\C:\\p\\a", "..\\a", "D:/x/../y", "\\a", "\\\\?\\Volume{1}\\a"};
+        assertThat(asWindows("C:\\p", "C:\\s.js", Map.of("c:\\p", "\\??\\D:\\real"), here)).containsOnly("opened");
+        assertThat(asWindows("\\\\nas\\w", "C:\\s.js", Map.of(), "\\\\NAS\\w\\a", "\\\\evil\\s", "//?/UNC/nas/../evil/s")).as("a project on a share").containsExactly("opened", "refused", "refused");
+    }
+
+    private static List<String> asWindows(String home, String server, Map<String, String> links, String... paths) throws Exception {
+        org.json.JSONArray cases = new org.json.JSONArray();
+        for (String path : paths) {
+            org.json.JSONObject disk = new org.json.JSONObject();
+            links.forEach((at, to) -> disk.put(at, to == null ? org.json.JSONObject.NULL : to));
+            cases.put(new org.json.JSONArray().put(home).put(server).put(disk).put(path));
+        }
+        Path dir = Files.createTempDirectory("as-windows");
+        try {
+            Path program = Files.writeString(dir.resolve("as-windows.js"), AS_WINDOWS.replace("process.argv[3]", "real.readFileSync(process.argv[3], 'utf8')"));
+            Path given = Files.writeString(dir.resolve("cases.json"), cases.toString());
+            return run(program, GUARD.getPath(), given, false, null);
+        } finally {
+            try (java.util.stream.Stream<Path> all = Files.list(dir)) {
+                for (Path each : all.toList()) {
+                    Files.delete(each);
+                }
+            }
+            Files.delete(dir);
+        }
+    }
+
     private static List<String> run(Path program, String there, Path here, boolean guarded, String project) throws Exception {
         List<String> command = new ArrayList<>(List.of("node"));
         command.addAll(List.of(program.toString(), there, here.toString()));
@@ -238,7 +361,7 @@ class NoSharesTest {
                 .contains("existsSync nothing", "statSync-quiet nothing", "readFile ENOENT", "stream ENOENT", "esm ENOENT", "execFileSync ENOENT");
 
         // npm's shell starts the server somewhere else, so the folder is told and not looked up
-        assertThat(run(program, there, here, true, there).subList(0, 15)).as("a project on that machine reads its own files")
+        assertThat(run(program, there, here, true, there)).as("a project on that machine reads its own files")
                 .allMatch(l -> l.endsWith(" read"));
     }
 }
