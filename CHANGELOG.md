@@ -4,6 +4,43 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.23] - 2027-01-01
+
+**What you typed is not lost when your answer comes too late, and `nmox` in
+PowerShell takes a file's name as a name.** A project can change under an open
+question. The answer was refused then, rightly, and your words were gone.
+
+### Fixed
+
+- **On Windows, a file's name could run a program.** PowerShell hands `nmox` a
+  name like `a&ran&b.txt` without quotes, and what follows the `&` was run as a
+  command, a program of the current folder included. `nmox` is a small program
+  now, `nmox.exe`, and takes each name as it was typed. **It comes with the
+  installer.** The update from inside the IDE does not bring it, so run the
+  new installer once if you use `nmox` in PowerShell.
+- `nmox` on Windows says so when it gets more names than it can hand on. It
+  opened the first ones and said nothing. An empty name is refused too, and
+  `nmox C:\` opens the drive.
+- **The Task Board gives back what you typed** in a card, a retro or a sprint
+  when another board came on screen under the dialog. You can copy it from
+  there.
+- **A Task Board that can only be read** says so at once. It opened dialogs
+  whose answers went nowhere. A card and the retro still open, to be read.
+- **Save Patch, pressed just before another project opens,** saves the rack in
+  the project it is of. It was refused. If you press it while the other project
+  is being opened, it says that nothing was saved.
+- **The rack asks before it replaces something only when something would be
+  lost.** After a change of project it could ask about a rack you had not
+  touched.
+- **A Block Studio edit that the disk refused** is still there after you close
+  the window and open it again, and it is written when the disk takes it.
+- **Save Component** names the folder when `src/components` is a link that
+  leads out of the project.
+- **More lines that held the editor:** a C# type with many `[] ` or `*` behind
+  it, a long chain of names with spaces before the points, a C++ class with
+  many `*`, and a V number of some forty digits. Each more doubled the time.
+  Lines nobody writes in CSS, Less, SCSS and PureScript had the same.
+
 ## [3.24.22] - 2027-01-01
 
 **The window no longer waits for your disk, and a line full of open brackets no
@@ -29082,6 +29119,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.23]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.22...v3.24.23
 [3.24.22]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.21...v3.24.22
 [3.24.21]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.20...v3.24.21
 [3.24.20]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.19...v3.24.20

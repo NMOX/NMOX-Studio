@@ -30,6 +30,108 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.23 (2027-01-01)
+
+### 189. Lines without an open bracket that still double the time
+Status: closed v3.24.23
+
+Found by the review of item 186, and older than it. Nobody writes such a line,
+and a generated file could hold one. `GrammarRegexesCompileGateTest.nothingDoubles`
+begins each line with `x = `, so it does not reach these rules; 22 other
+beginnings were tried on C# and C++ only. The cure is the same: one way for
+each character.
+
+**2027-01-01, 3.24.23.** The same cure as 186, in seven grammars: C#, C++, V,
+CSS, SCSS, Less and PureScript. The item named the first two.
+
+- Every pattern of every grammar was timed on 24 beginnings of a line with 42
+  repeated pieces, on 1,922 pairs of characters, and on sixty longer
+  pieces. None doubles now. V's number was the worst: forty digits held the
+  editor for good.
+- Old against new on 3.2 million random lines: each match in the same place. In
+  four lines a group of C# ends one space earlier, which has no colour.
+- `nothingDoubles` tries four beginnings and 27 pieces in each build.
+
+### 185. `nmox` on Windows, typed in PowerShell
+Status: closed v3.24.23
+
+PowerShell puts an argument for a command file in quotes only when it has a
+space in it, and `cmd.exe` then reads the rest as a line of its own
+(measured in 5.1 and 7: `nmox 'a&ran&b.txt'` ran the folder's `ran.cmd`;
+`%CD%.txt` is expanded, `a^b.txt` loses its `^`). Every `.cmd` has this, and
+`nmox.cmd` sees the line too late to mend it. The way out is a small program
+in its place, or `nmox.ps1` beside it, which PowerShell prefers and which a
+strict execution policy refuses. Git and Git Bash are closed since 3.24.16.
+
+Also open, all older and small: `nmox.cmd` opens about 144 of 400 names and
+says nothing; `nmox C:\` hands the IDE a stray quote, and so does the value
+of an option that ends in a backslash; an empty argument ends the list.
+
+**2027-01-01, 3.24.23.** `packaging/windows/nmox.cs`, compiled by the C#
+compiler that is a part of Windows when the installer is built, and installed
+beside `nmox.cmd`. Both PowerShells and `cmd.exe` find `nmox.exe` first. It
+reads its own command line, hands it to `nmox.cmd` in a variable, and the shell
+that runs the command file never sees a name as a part of its line.
+
+- `NmoxFromWindowsShellsTest` runs it on Windows from `cmd.exe` and both
+  PowerShells against a launcher that writes down what it was given, with the
+  ledger's own example and the folder's `ran.cmd` beside it. Without
+  `nmox.exe` the same test sees `ran.cmd` run.
+- The installer check runs the installed command in both PowerShells.
+- The small points: more names than fit are refused with the reason, a value
+  that ends in a backslash arrives whole, an empty argument is refused.
+- **Left:** an install that is only updated from inside the IDE keeps the old
+  command, because an update changes the modules and not the launchers.
+
+### 181. What the look at the questions left
+Status: closed v3.24.23
+
+Found while packages G4 to G6 were built. No answer reaches another project
+through any of them.
+
+- When the board changed under a dialog, the change is refused and said. What
+  was typed in the dialog is gone.
+- On a board that is read only, some dialogs still open and then give a
+  reason of their own over the sentence that says why the board is read only.
+- Block Studio's **Open Component...** reads the picked file without a limit
+  on its size, and **Save Component** does not look whether `src/components`
+  is a link out of the project.
+- The rack window remembers what was last saved, and keeps that memory when
+  another project is opened. So it can ask "replace the rack?" when nothing
+  is unsaved.
+- **Save Patch** pressed in the moment before another project is opened is
+  refused with an error. Nothing is written wrong, but the rack is not saved.
+  It also reads the folder and the rack one after the other, while the
+  platform may open a project on a thread of its own: a new project without a
+  patch could get the rack of the one before. Found by reading only.
+- A Task Board with a card that has no id, or with two spaces in a title,
+  does not equal itself after it is read again. If the file is only touched
+  under a dialog, the answer is refused, and that is said.
+- A Block Studio edit that the disk refused is said and stays on screen, and
+  it is gone after the window was closed and opened.
+
+**2027-01-01, 3.24.23.** All of it.
+
+- What was typed is shown in a dialog of its own with a button to copy it
+  (`WhatWasTyped`). It goes nowhere by itself.
+- A board that is only read says why before anything opens. A card and the
+  retro open with fields that cannot be written in.
+- Open Component reads with a limit. Save Component names the folder a link
+  leads to; it still writes there, because a shared package is a good reason
+  for such a link.
+- The rack asks when the rack on screen is not the one that was read for this
+  project.
+- `RackService.toSave()` takes the rack and its project in one look, and says
+  no while another is being opened. A save on its way when the project changes
+  is written over the bytes known when it was left. The case found by reading
+  was real: pressed in that moment, Save Patch wrote one project's rack into
+  the other's file, over the rack that was there.
+- A card without an id gets one from its place, and a title is kept with single
+  spaces from the start.
+- A refused edit stays until it is written or another project is opened, and
+  that one is tried once more at the change. Lost under a closed window, it is
+  said on the window's status line.
+
 ## Closed by 3.24.22 (2027-01-01)
 
 ### 186. A line of C# with two dozen open parentheses holds the editor

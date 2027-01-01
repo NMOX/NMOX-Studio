@@ -35,20 +35,17 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-41 items.
+38 items.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 185 | security | From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included. |
 | 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
-| 189 | correctness | A line of C# with `List` and `[] ` fourteen times behind it, or of C++ with `class A` and fourteen `*`, takes more than a second to colour, and twice as long for each one more. |
 | 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
-| 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio and the rack window. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
 | 149 | correctness | Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction. |
@@ -133,15 +130,6 @@ code again is a decision; one you only remember making is a guess.
 
 ## Added by 3.24.22 (2027-01-01)
 
-### 189. Lines without an open bracket that still double the time
-Status: open [correctness] A line of C# with `List` and `[] ` fourteen times behind it, or of C++ with `class A` and fourteen `*`, takes more than a second to colour, and twice as long for each one more.
-
-Found by the review of item 186, and older than it. Nobody writes such a line,
-and a generated file could hold one. `GrammarRegexesCompileGateTest.nothingDoubles`
-begins each line with `x = `, so it does not reach these rules; 22 other
-beginnings were tried on C# and C++ only. The cure is the same: one way for
-each character.
-
 ## Added by 3.24.19 (2026-12-31)
 
 ## Added by 3.24.16 (2026-12-31)
@@ -167,49 +155,7 @@ Found while the pictures of package H3 were staged.
   folders under `/tmp/nmox/.nmox` in the preferences of the person who ran
   it. It stores nothing now, and does not look for the old ones.
 
-### 185. `nmox` on Windows, typed in PowerShell
-Status: open [security] From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included.
-
-PowerShell puts an argument for a command file in quotes only when it has a
-space in it, and `cmd.exe` then reads the rest as a line of its own
-(measured in 5.1 and 7: `nmox 'a&ran&b.txt'` ran the folder's `ran.cmd`;
-`%CD%.txt` is expanded, `a^b.txt` loses its `^`). Every `.cmd` has this, and
-`nmox.cmd` sees the line too late to mend it. The way out is a small program
-in its place, or `nmox.ps1` beside it, which PowerShell prefers and which a
-strict execution policy refuses. Git and Git Bash are closed since 3.24.16.
-
-Also open, all older and small: `nmox.cmd` opens about 144 of 400 names and
-says nothing; `nmox C:\` hands the IDE a stray quote, and so does the value
-of an option that ends in a backslash; an empty argument ends the list.
-
 ## Added by 3.24.13 (2026-12-31)
-
-### 181. What the look at the questions left
-Status: open [correctness] A Task Board answer that was refused loses what was typed, and smaller points in Block Studio and the rack window.
-
-Found while packages G4 to G6 were built. No answer reaches another project
-through any of them.
-
-- When the board changed under a dialog, the change is refused and said. What
-  was typed in the dialog is gone.
-- On a board that is read only, some dialogs still open and then give a
-  reason of their own over the sentence that says why the board is read only.
-- Block Studio's **Open Component...** reads the picked file without a limit
-  on its size, and **Save Component** does not look whether `src/components`
-  is a link out of the project.
-- The rack window remembers what was last saved, and keeps that memory when
-  another project is opened. So it can ask "replace the rack?" when nothing
-  is unsaved.
-- **Save Patch** pressed in the moment before another project is opened is
-  refused with an error. Nothing is written wrong, but the rack is not saved.
-  It also reads the folder and the rack one after the other, while the
-  platform may open a project on a thread of its own: a new project without a
-  patch could get the rack of the one before. Found by reading only.
-- A Task Board with a card that has no id, or with two spaces in a title,
-  does not equal itself after it is read again. If the file is only touched
-  under a dialog, the answer is refused, and that is said.
-- A Block Studio edit that the disk refused is said and stays on screen, and
-  it is gone after the window was closed and opened.
 
 ## Added by 3.24.12 (2026-12-30)
 
