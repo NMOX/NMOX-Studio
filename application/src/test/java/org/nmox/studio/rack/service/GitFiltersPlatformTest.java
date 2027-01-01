@@ -67,6 +67,11 @@ class GitFiltersPlatformTest {
     static void thePackagedModules() throws Exception {
         platform = PlatformGit.modules();
         theirs = registry().get(null);
+        if (theirs instanceof FilterRegistry ours) { // a class that ran before this one in the same JVM has put it there
+            Field former = FilterRegistry.class.getDeclaredField("former");
+            former.setAccessible(true);
+            theirs = former.get(ours);
+        }
     }
 
     @AfterAll
