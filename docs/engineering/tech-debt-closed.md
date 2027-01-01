@@ -41,16 +41,25 @@ begins each line with `x = `, so it does not reach these rules; 22 other
 beginnings were tried on C# and C++ only. The cure is the same: one way for
 each character.
 
-**2027-01-01, 3.24.23.** The same cure as 186, in seven grammars: C#, C++, V,
-CSS, SCSS, Less and PureScript. The item named the first two.
+**2027-01-01, 3.24.23.** The same cure as 186, in eight grammars: C#, C++, V,
+CSS, SCSS, Less, PureScript and PHP. The item named the first two.
 
 - Every pattern of every grammar was timed on 24 beginnings of a line with 42
   repeated pieces, on 1,922 pairs of characters, and on sixty longer
-  pieces. None doubles now. V's number was the worst: forty digits held the
-  editor for good.
-- Old against new on 3.2 million random lines: each match in the same place. In
-  four lines a group of C# ends one space earlier, which has no colour.
-- `nothingDoubles` tries four beginnings and 27 pieces in each build.
+  pieces. None of these doubles now. V's number was the worst: forty digits
+  held the editor for good.
+- The review found PHP, with the letter `f`. Where a pattern does not look at the
+  case, the engine also reads `ff` as the one character of the ligature, so a
+  class with every character above DEL could take each pair in two ways. The
+  default value of a parameter, 28 `f` in quotes, took seven seconds. The
+  classes are compared exactly now, with both cases written out. Julia has such
+  a class too, and doubles on a dotted i with a combining mark only.
+- Old against new on 6.8 million random lines: each match in the same place. In
+  four lines a group of C# ends one space earlier, and a group inside V's
+  number lies elsewhere; neither has a colour.
+- `nothingDoubles` tries six beginnings and 28 pieces in each build, on every
+  core. Without `.` and `#` among the beginnings it had stayed green with the
+  old SCSS rules.
 
 ### 185. `nmox` on Windows, typed in PowerShell
 Status: closed v3.24.23
@@ -79,7 +88,9 @@ that runs the command file never sees a name as a part of its line.
   `nmox.exe` the same test sees `ran.cmd` run.
 - The installer check runs the installed command in both PowerShells.
 - The small points: more names than fit are refused with the reason, a value
-  that ends in a backslash arrives whole, an empty argument is refused.
+  that ends in a backslash arrives whole, an empty argument is refused. So is
+  an argument with a quote inside, which would come apart, and a short name in
+  a folder of another computer, where `cmd.exe` cannot stand.
 - **Left:** an install that is only updated from inside the IDE keeps the old
   command, because an update changes the modules and not the launchers.
 
@@ -113,11 +124,12 @@ through any of them.
 **2027-01-01, 3.24.23.** All of it.
 
 - What was typed is shown in a dialog of its own with a button to copy it
-  (`WhatWasTyped`). It goes nowhere by itself.
+  (`WhatWasTyped`). It goes nowhere by itself. The same where the answer was
+  taken and the file turned out to have changed on disk when it was written.
 - A board that is only read says why before anything opens. A card and the
   retro open with fields that cannot be written in.
-- Open Component reads with a limit. Save Component names the folder a link
-  leads to; it still writes there, because a shared package is a good reason
+- Open Component reads with a limit. Save Component and Save All name the folder
+  a link leads to; it still writes there, because a shared package is a good reason
   for such a link.
 - The rack asks when the rack on screen is not the one that was read for this
   project.
@@ -125,12 +137,13 @@ through any of them.
   no while another is being opened. A save on its way when the project changes
   is written over the bytes known when it was left. The case found by reading
   was real: pressed in that moment, Save Patch wrote one project's rack into
-  the other's file, over the rack that was there.
+  the other's file, over the rack that was there. Two projects opened at the
+  same moment are read once more by whoever ends last.
 - A card without an id gets one from its place, and a title is kept with single
   spaces from the start.
 - A refused edit stays until it is written or another project is opened, and
   that one is tried once more at the change. Lost under a closed window, it is
-  said on the window's status line.
+  said in the main window.
 
 ## Closed by 3.24.22 (2027-01-01)
 

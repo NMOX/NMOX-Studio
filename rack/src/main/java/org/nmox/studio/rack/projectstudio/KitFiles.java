@@ -112,7 +112,7 @@ final class KitFiles {
                 throw new IllegalStateException(outsideTheText);
             }
         };
-        onEventThread(() -> {
+        onceItTakesChanges(() -> {
             try {
                 org.openide.text.NbDocument.runAtomicAsUser(open, edit);
             } catch (javax.swing.text.BadLocationException protectedText) {
@@ -153,12 +153,7 @@ final class KitFiles {
             if (editor.isModified() || javax.swing.SwingUtilities.isEventDispatchThread()) {
                 return false; // the person types, or it is read again on this thread
             }
-            try {
-                Thread.sleep(20);
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new java.io.InterruptedIOException("interrupted before the open page was changed");
-            }
+            pause();
         }
         return false;
     }
@@ -191,6 +186,35 @@ final class KitFiles {
                     : org.openide.loaders.DataObject.find(file).getLookup().lookup(org.openide.cookies.EditorCookie.class);
         } catch (org.openide.loaders.DataObjectNotFoundException noEditorHasIt) {
             return null;
+        }
+    }
+
+    /**
+     * The platform shows a page it reads again before it has ended reading
+     * it, and takes no change until it has: a kit that came in between was
+     * refused (3.24.23). Nothing was changed then, so it is tried again.
+     */
+    private static void onceItTakesChanges(Runnable edit) throws IOException {
+        for (int i = 0;; i++) { // two seconds
+            try {
+                onEventThread(edit);
+                return;
+            } catch (IOException refused) {
+                if (i == 100 || refused.getCause() == null
+                        || !(refused.getCause().getCause() instanceof javax.swing.text.BadLocationException)) {
+                    throw refused;
+                }
+            }
+            pause();
+        }
+    }
+
+    private static void pause() throws java.io.InterruptedIOException {
+        try {
+            Thread.sleep(20);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new java.io.InterruptedIOException("interrupted before the open page was changed");
         }
     }
 

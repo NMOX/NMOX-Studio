@@ -54,6 +54,31 @@ class OpenPageRacesTest {
     }
 
     @Test
+    @DisplayName("the platform has not ended reading the page again and takes no change yet: the kit waits for it")
+    void theReadingHasNotEnded() throws Exception {
+        Path page = Files.writeString(tmp.toRealPath().resolve("index.html"), PAGE);
+        StyledDocument d = open(page);
+        java.lang.reflect.Field takesNone = org.openide.text.CloneableEditorSupport.class.getDeclaredField("preventModification");
+        takesNone.setAccessible(true);
+        takesNone.set(editor, true); // as it stands while the page is read again
+        Thread kit = Thread.currentThread();
+        java.util.concurrent.CompletableFuture<Void> ended = java.util.concurrent.CompletableFuture.runAsync(() -> {
+            while (kit.getState() != Thread.State.TIMED_WAITING) {
+                Thread.onSpinWait(); // until the kit was refused and waits
+            }
+            try {
+                takesNone.set(editor, false);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        KitFiles.Rewrite r = KitFiles.rewrite(page.toFile(), t -> t.replace("</head>", "<k>\n</head>"));
+        ended.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        assertThat(r.unsaved()).isFalse();
+        assertThat(Files.readString(page)).contains("<k>").isEqualTo(text(d));
+    }
+
+    @Test
     @DisplayName("text typed between the look and the edit is not saved for the person")
     void typedWhileTheKitWasOnItsWay() throws Exception {
         Path page = Files.writeString(tmp.toRealPath().resolve("index.html"), PAGE);

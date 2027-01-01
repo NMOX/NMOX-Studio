@@ -35,7 +35,14 @@ lines that still doubled).
 3. **A list of cases finds cases of that list.** `nothingDoubles` began each line
    with `x = ` and stayed green over six more doublings. Pairs of characters,
    made by a loop, found what nobody had thought of.
-4. **The check can be the thing that fails.** The installed command was right and
+   The review then found two more, one of them in PHP with plain letters: a
+   list of beginnings and pieces is never whole, and a grammar put back to its
+   old form shows at once which rule the gate does not reach.
+4. **The second press is another case.** Save Patch, pressed once before the
+   project changed, was mended and tested. Pressed twice, the second save took
+   the first one's bytes for somebody else's. After each write, whoever keeps
+   the stamp has to hear of it, the project that was left included.
+5. **The check can be the thing that fails.** The installed command was right and
    its check was red: Windows PowerShell wraps each line a program writes to its
    error stream in a record. Read what it printed before mending the program.
 

@@ -297,6 +297,24 @@ final class SecretWindowFixture implements AutoCloseable {
         return (Workspace) field(window, "workspace");
     }
 
+    /** The window looks a request's token up on a lane with two places: both are taken at once, so neither is at work. */
+    private static void lookUpsEnded() {
+        if (org.nmox.studio.apiclient.api.RecordingKeyring.beforeRead != null) {
+            return; // the test itself holds the keychain, and with it a look-up
+        }
+        java.util.concurrent.CyclicBarrier both = new java.util.concurrent.CyclicBarrier(2);
+        Runnable place = () -> {
+            try {
+                both.await(30, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        RequestProcessor.Task one = ApiClientTopComponent.RP.post(place);
+        ApiClientTopComponent.RP.post(place).waitFinished();
+        one.waitFinished();
+    }
+
     private static void flushSaveLane() throws Exception {
         ((SaveLane) field(null, "SAVES")).flush(10, TimeUnit.SECONDS);
     }
@@ -384,6 +402,7 @@ final class SecretWindowFixture implements AutoCloseable {
     void settle(ApiClientTopComponent window) throws Exception {
         for (int round = 0; round < 3; round++) {
             window.awaitSecrets();
+            lookUpsEnded();
             SwingUtilities.invokeAndWait(() -> { });
             flushSaveLane();
             SwingUtilities.invokeAndWait(() -> { });

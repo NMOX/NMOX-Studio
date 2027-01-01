@@ -19,26 +19,33 @@ question. The answer was refused then, rightly, and your words were gone.
   installer.** The update from inside the IDE does not bring it, so run the
   new installer once if you use `nmox` in PowerShell.
 - `nmox` on Windows says so when it gets more names than it can hand on. It
-  opened the first ones and said nothing. An empty name is refused too, and
-  `nmox C:\` opens the drive.
+  opened the first ones and said nothing. An empty name is refused too, and so
+  are a name with a quote in it and a short name in a network folder, where it
+  looked in `C:\Windows`. `nmox C:\` opens the drive.
 - **The Task Board gives back what you typed** in a card, a retro or a sprint
-  when another board came on screen under the dialog. You can copy it from
-  there.
+  when another board came on screen under the dialog, or the board's file
+  changed on disk. You can copy it from there.
 - **A Task Board that can only be read** says so at once. It opened dialogs
   whose answers went nowhere. A card and the retro still open, to be read.
 - **Save Patch, pressed just before another project opens,** saves the rack in
-  the project it is of. It was refused. If you press it while the other project
-  is being opened, it says that nothing was saved.
+  the project it is of, the second press too. It was refused. If you press it
+  while the other project is being opened, it says that nothing was saved.
+- **Two projects opened at the same moment** end with the rack of the one that
+  is open. The other one's rack could stay, and then it could not be saved.
 - **The rack asks before it replaces something only when something would be
   lost.** After a change of project it could ask about a rack you had not
-  touched.
+  touched. It did not ask when the rack's file had been deleted and the rack on
+  screen was the only copy. It does now.
 - **A Block Studio edit that the disk refused** is still there after you close
   the window and open it again, and it is written when the disk takes it.
-- **Save Component** names the folder when `src/components` is a link that
-  leads out of the project.
+- **Save Component and Save All** name the folder when `src/components` is a
+  link that leads out of the project.
+- **A kit added to a page that you have open** waits until the editor has read
+  a pulled page again. It could say that the page could not be changed.
 - **More lines that held the editor:** a C# type with many `[] ` or `*` behind
   it, a long chain of names with spaces before the points, a C++ class with
-  many `*`, and a V number of some forty digits. Each more doubled the time.
+  many `*`, a V number of some forty digits, and in PHP a parameter whose
+  value has some thirty `f`, as a color mask can. Each more doubled the time.
   Lines nobody writes in CSS, Less, SCSS and PureScript had the same.
 
 ## [3.24.22] - 2027-01-01
