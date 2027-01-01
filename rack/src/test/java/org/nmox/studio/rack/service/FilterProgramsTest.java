@@ -40,6 +40,9 @@ class FilterProgramsTest {
         assertThat(FilterPrograms.makes("tr a-z A-Z", "tr a-z A-Z")).isTrue();
         assertThat(FilterPrograms.makes("tr a-z A-Z", "tr a-z A-Z ")).isFalse();
         assertThat(FilterPrograms.makes("tr .-z", "tr a-z")).as("no pattern").isFalse();
+        assertThat(FilterPrograms.makes("git.lfs (%f", "git.lfs ('x'")).isTrue();
+        assertThat(FilterPrograms.makes("git.lfs %f", "git-lfs 'x'")).as("no pattern either").isFalse();
+        assertThat(FilterPrograms.makes("%f a.b", "'x' a-b")).isFalse();
         assertThat(FilterPrograms.makes("x %f %f", "x 'a' 'b'")).isFalse();
         assertThat(FilterPrograms.make(List.of("a", LFS), "git-lfs smudge -- 'x'")).isTrue();
         assertThat(FilterPrograms.make(List.of(), "x")).isFalse();

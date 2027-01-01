@@ -190,6 +190,19 @@ class FilterGateTest {
     }
 
     @Test
+    @DisplayName("a yes to a repository is no yes to another one that the same command comes to, a submodule")
+    void anotherRepositoryOfTheSameCommand() {
+        answer = true;
+        assertThat(FilterGate.mayRun("smudge 'a.txt'")).isTrue();
+        GitCommand.who = () -> new GitCommand(command, null, false);
+        answer = false;
+        assertThat(FilterGate.mayRun("smudge 'a.txt'")).isFalse();
+        assertThat(FilterGate.mayRun("smudge 'b.txt'")).isFalse();
+        assertThat(asked).hasSize(1);
+        assertThat(askedOnce).hasSize(1);
+    }
+
+    @Test
     @DisplayName("a question names ten at the most, the one that is about to run among them, and a yes is for those")
     void tooMany() {
         names(IntStream.range(0, 30).mapToObj(n -> "program-" + n + ".").toArray(String[]::new));

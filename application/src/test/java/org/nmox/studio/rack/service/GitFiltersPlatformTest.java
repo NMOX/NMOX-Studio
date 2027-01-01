@@ -582,8 +582,13 @@ class GitFiltersPlatformTest {
         askedOnce.clear();
         answer = false;
         hooks("post-commit");
+        // the switch to side reads later.txt, and a clean filter would come before the hook
+        org.eclipse.jgit.storage.file.FileBasedConfig config = new org.eclipse.jgit.storage.file.FileBasedConfig(work.resolve(".git/config").toFile(), org.eclipse.jgit.util.FS.DETECTED);
+        config.load();
+        config.unset("filter", "theirs", "clean");
+        config.save();
         run("rebase");
-        assertThat(asked).singleElement().asString().contains("post-commit").contains("echo smudge");
+        assertThat(asked).singleElement().asString().contains("echo smudge").startsWith(work + "|" + Bundle.HookGate_runs("").substring(0, 20));
         assertThat(ran()).isEmpty();
         assertThat(dir.resolve("hooks-ran")).doesNotExist();
     }
