@@ -588,6 +588,11 @@ final class ServerHello {
      * @return the answer, or null when it is on its way ({@link #isLater})
      */
     static Boolean asked(String what, BooleanSupplier probe) {
+        return asked(what, probe, noMillis);
+    }
+
+    /** @param noMillis how long a "no" is believed */
+    static Boolean asked(String what, BooleanSupplier probe, long noMillis) {
         begins();
         if (!platformWaits.getAsBoolean()) {
             return probe.getAsBoolean();

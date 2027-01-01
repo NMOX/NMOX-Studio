@@ -42,7 +42,8 @@ class LinksElsewhereTest {
 
     @Test
     @DisplayName("a link deep in the project that leads to another machine is found; links that stay on this one are not")
-    void found(@TempDir Path tmp) throws Exception {
+    void found(@TempDir Path above) throws Exception {
+        Path tmp = Files.createDirectories(above.resolve("project"));
         Path deep = Files.createDirectories(tmp.resolve("src/a/b"));
         Files.writeString(deep.resolve("a.ts"), "");
         assertThat(LinksElsewhere.mayLead(tmp.toFile())).as("no link").isFalse();
@@ -59,32 +60,58 @@ class LinksElsewhereTest {
     }
 
     @Test
-    @DisplayName("the whole repository is looked through, for a file may import from beside the project; a folder in no repository only itself")
+    @DisplayName("the whole repository is looked through, for a file may import from beside the project; where there is none, the folder above, which an archive may have brought")
     void besideTheProject(@TempDir Path tmp) throws Exception {
-        Path project = Files.createDirectories(tmp.resolve("repo/app"));
+        Path project = Files.createDirectories(tmp.resolve("repo/packages/app"));
         link(Files.createDirectories(tmp.resolve("repo/shared")).resolve("l"));
         LinksElsewhere.target = l -> THERE;
-        assertThat(LinksElsewhere.mayLead(project.toFile())).as("no repository").isFalse();
+        assertThat(LinksElsewhere.mayLead(project.toFile())).as("two folders up, in no repository").isFalse();
         Files.createDirectories(tmp.resolve("repo/.git"));
         assertThat(LinksElsewhere.mayLead(project.toFile())).as("in one").isTrue();
+        Path unpacked = Files.createDirectories(tmp.resolve("archive/app"));
+        assertThat(LinksElsewhere.mayLead(unpacked.toFile())).as("nothing beside it").isFalse();
+        link(tmp.resolve("archive/far"));
+        assertThat(LinksElsewhere.mayLead(unpacked.toFile())).as("a link beside it").isTrue();
+        String home = System.getProperty("user.home");
+        System.setProperty("user.home", Files.createDirectories(tmp.resolve("archive/me")).toString());
+        try {
+            assertThat(LinksElsewhere.mayLead(unpacked.toFile())).as("the folder that holds the person's home is theirs").isFalse();
+        } finally {
+            System.setProperty("user.home", home);
+        }
+    }
+
+    @Test
+    @DisplayName("a project that is opened by a link of the person's own is looked through where it lies; one that is gone waits")
+    void openedByALink(@TempDir Path tmp) throws Exception {
+        Path real = Files.createDirectories(tmp.resolve("disk/app"));
+        link(real.resolve("far"));
+        Path mine = Files.createSymbolicLink(Files.createDirectories(tmp.resolve("desk")).resolve("work"), real);
+        LinksElsewhere.target = l -> l.endsWith("far") ? THERE : Files.readSymbolicLink(l).toString();
+        assertThat(LinksElsewhere.mayLead(mine.toFile())).isTrue();
+        Files.delete(real.resolve("far"));
+        assertThat(LinksElsewhere.mayLead(mine.toFile())).isFalse();
+        assertThat(LinksElsewhere.mayLead(tmp.resolve("gone").toFile())).isTrue();
     }
 
     @Test
     @DisplayName("a folder with too many files to look through waits, and says why in the log")
-    void tooMany(@TempDir Path tmp) throws Exception {
+    void tooMany(@TempDir Path above) throws Exception {
+        Path tmp = Files.createDirectories(above.resolve("project"));
         for (int i = 0; i < 6; i++) {
             Files.writeString(tmp.resolve("f" + i), "");
         }
+        LinksElsewhere.most = 8;
+        assertThat(LinksElsewhere.mayLead(tmp.toFile())).as("six files and two folders").isFalse();
         LinksElsewhere.most = 7;
-        assertThat(LinksElsewhere.mayLead(tmp.toFile())).as("six files and the folder").isFalse();
-        LinksElsewhere.most = 6;
         assertThat(LinksElsewhere.mayLead(tmp.toFile())).isTrue();
     }
 
     @Test
     @EnabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: another machine's path is one only there")
     @DisplayName("on Windows, a link as the system stores it")
-    void aRealOne(@TempDir Path tmp) throws Exception {
+    void aRealOne(@TempDir Path above) throws Exception {
+        Path tmp = Files.createDirectories(above.resolve("project"));
         Files.createSymbolicLink(tmp.resolve("far"), Path.of("\\\\nobody.invalid\\share\\o.d.ts"));
         assertThat(LinksElsewhere.mayLead(tmp.toFile())).isTrue();
     }

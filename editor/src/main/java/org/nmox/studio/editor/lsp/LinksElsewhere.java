@@ -34,6 +34,9 @@ final class LinksElsewhere {
     /** How many files and folders are looked at. Swapped by tests. */
     static int most = 200_000;
 
+    /** How long a "no" stands while the editors go on asking: a folder with a link keeps it, and trust is heard of at once. */
+    private static final long NO_MILLIS = 60_000;
+
     /** What a link says. Swapped by tests: Java writes the two slashes as one where that is the same place. */
     interface Target {
         String of(Path link) throws IOException;
@@ -53,7 +56,7 @@ final class LinksElsewhere {
         if (!ServerTrust.followsLinks(command, project)) {
             return false;
         }
-        Boolean stays = ServerHello.asked(question(project), () -> !mayLead(project));
+        Boolean stays = ServerHello.asked(question(project), () -> !mayLead(project), NO_MILLIS);
         if (Boolean.FALSE.equals(stays)) {
             ServerTrust.waits(command, project, true);
         }
@@ -70,15 +73,30 @@ final class LinksElsewhere {
     }
 
     static boolean mayLead(File project) {
-        Path top = top(project);
-        return look(top, machine(top.toString()));
+        try {
+            Path top = top(project);
+            return look(top, machine(top.toString()));
+        } catch (IOException | RuntimeException gone) {
+            LOG.info(project + " could not be looked through: " + gone);
+            return true;
+        }
     }
 
-    /** The whole repository where the project is a folder in one: a file may import from beside it. A home kept in git is not one project. */
-    private static Path top(File project) {
-        File repository = GitFacts.repositoryAround(project.getAbsoluteFile());
-        boolean whole = repository != null && !repository.equals(new File(System.getProperty("user.home", "")).getAbsoluteFile());
-        return (whole ? repository : project.getAbsoluteFile()).toPath();
+    /**
+     * Where the look begins. The whole repository, where the project is a
+     * folder in one: a file may import from beside it. An unpacked archive is
+     * no repository and may hold more than the project, so there it is the
+     * folder above, unless that is one of the person's own: their home, or
+     * one that holds it. By its real name, for the walk enters no link, and
+     * the person may have opened the project by one of their own.
+     */
+    private static Path top(File project) throws IOException {
+        Path real = project.toPath().toRealPath();
+        Path home = Path.of(System.getProperty("user.home", "")).toAbsolutePath();
+        home = Files.exists(home) ? home.toRealPath() : home;
+        File repository = GitFacts.repositoryAround(real.toFile());
+        Path whole = repository != null ? repository.toPath() : real.getParent();
+        return whole == null || home.startsWith(whole) ? real : whole;
     }
 
     /** @param own the machine the project itself lies on, when it lies on a share: its files are read there anyway */

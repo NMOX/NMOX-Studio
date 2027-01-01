@@ -1034,6 +1034,11 @@ public final class RackTopComponent extends TopComponent {
 
     /** EDT: the manifest, the two confirmations, the mount — into {@code aimedAt}'s rack and no other. */
     private void mountShared(org.json.JSONObject doc, File aimedAt) {
+        int format = org.nmox.studio.rack.model.RackIO.formatOf(doc);
+        if (format > org.nmox.studio.rack.model.RackCompat.FORMAT) {
+            error(Bundle.RackTopComponent_importTooNew(format, org.nmox.studio.rack.model.RackCompat.FORMAT));
+            return;
+        }
         org.nmox.studio.rack.model.RackShare.Manifest manifest;
         try {
             manifest = org.nmox.studio.rack.model.RackShare.inspect(
@@ -1055,10 +1060,6 @@ public final class RackTopComponent extends TopComponent {
             compat = org.nmox.studio.rack.model.RackCompat.check(doc, stampedVersion());
         } catch (RuntimeException ex) {
             error(Bundle.RackTopComponent_importFailed(org.nmox.studio.rack.service.WhyNoRack.notARack(ex)));
-            return;
-        }
-        if (compat.formatTooNew()) {
-            error(Bundle.RackTopComponent_importTooNew(compat.format(), org.nmox.studio.rack.model.RackCompat.FORMAT));
             return;
         }
         String manifestBody = manifestText(manifest, org.nmox.studio.rack.model.RackCard.of(doc), compat);

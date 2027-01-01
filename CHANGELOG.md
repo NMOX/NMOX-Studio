@@ -29,7 +29,8 @@ what is true about quitting and about secrets.
 - **A rack file that a newer NMOX Studio has written is called that,** and not
   unreadable, also where this version cannot read any of it. It is left as it is.
 - **Load Patch and Import Rack say why a file is no rack,** in your language: it
-  is empty, it is no JSON, it is something else, or it comes from a newer version.
+  has merge conflicts, it is too large, it is no JSON, it is something else, or a
+  newer version has written it.
 - **The guides no longer promise more than is true.** Quitting ends the programs
   the app started, and a force-quit can leave some running. Secrets are kept in
   the system's keychain on macOS, and encrypted in the app's settings on Windows

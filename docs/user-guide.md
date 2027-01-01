@@ -3310,9 +3310,11 @@ six are done, or when you press **Hide this list**.
 
 ### Where your secrets are kept
 
-Passwords, tokens, keys and secret addresses are never written into a
-project file, and never in plain text anywhere. Where they are depends on
-your system:
+Passwords, tokens, keys and secret addresses that you enter in the fields
+made for them are never written into a project file, and never in plain text
+anywhere. A secret typed somewhere else, such as a header you add to a
+request by hand, is saved as part of that file. Where the others are depends
+on your system:
 
 - **macOS:** the Keychain.
 - **Linux with a keyring service** (GNOME Keyring, KDE Wallet): that service.

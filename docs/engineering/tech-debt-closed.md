@@ -50,8 +50,9 @@ It was in more places than these: in all fifteen guides, in the
 tutorials on databases and contracts in every language, in four sentences of
 the app's own windows ("never to disk"), and in the day at Meridian. Each says now
 what is true everywhere: never in a project file, never in plain text. The
-guide has one part, **Where your secrets are kept**, that names the place for
-each system, and the others lead there.
+English guide has one part, **Where your secrets are kept**, that names the
+place for each system. The fourteen translated guides say it in a sentence, for
+macOS and Windows, and do not speak of a Linux without a keyring service.
 
 ### 164. What the project files still do not do
 Status: closed v3.24.25
