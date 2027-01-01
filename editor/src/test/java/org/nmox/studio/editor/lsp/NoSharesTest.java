@@ -91,11 +91,11 @@ class NoSharesTest {
             })();
             """;
 
-    /** What only the guard says is its own number for "no such file"; the system has another. */
+    /** A refusal of the guard's names the function that was called; an error of the system's names the system's. */
     private static final String EDGES = """
             const fs = require('fs'), path = require('path');
             const [, , there, here] = process.argv;
-            const now = (how, f) => { try { f(); console.log(how + ' read'); } catch (e) { console.log(how + ' ' + (e.errno === -4058 ? 'refused' : e.code)); } };
+            const now = (how, f) => { try { f(); console.log(how + ' read'); } catch (e) { console.log(how + ' ' + (e.syscall?.endsWith('Sync') ? 'refused' : e.code)); } };
             now('circle', () => fs.readFileSync(path.join(here, 'round', 's.json')));
             now('as-the-system-writes-it', () => fs.readFileSync('\\\\??\\\\UNC\\\\nobody.invalid\\\\share\\\\s.json'));
             now('copied-there', () => fs.copyFileSync(path.join(here, 's.json'), path.join(there, 'copied.json')));
