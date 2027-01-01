@@ -117,6 +117,27 @@ class SecretReplacedOrRefusedTest {
     }
 
     @Test
+    @DisplayName("where there is no keychain, a token typed in Options does not take the plain copy of an old release away")
+    void noKeychainKeepsNothing() throws Exception {
+        Field chosen = org.nmox.studio.core.secrets.NoKeychain.class.getDeclaredField("chosen");
+        chosen.setAccessible(true);
+        java.util.prefs.Preferences old = org.openide.util.NbPreferences.root().node("nmox/cloud");
+        old.put(prefKey, "legacy");
+        provider.set(null, new org.nmox.studio.core.secrets.NoKeychain());
+        chosen.set(null, true);
+        try {
+            options("typed-now");
+            assertThat(token()).as("until the end of this start").isEqualTo("typed-now");
+            assertThat(old.get(prefKey, null)).isEqualTo("legacy");
+        } finally {
+            chosen.set(null, false);
+            old.remove(prefKey);
+            provider.set(null, new Chain());
+            options("kept"); // ends the note that the one before it was replaced
+        }
+    }
+
+    @Test
     @DisplayName("a token replaced in Options while the first read is still waiting for the keychain is the one used")
     void aFirstReadUnderWay() throws Exception {
         HELD.put(name, "old".toCharArray());

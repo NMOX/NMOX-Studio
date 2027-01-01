@@ -199,13 +199,90 @@ class SecretStoreTest {
     }
 
     @Test
-    @DisplayName("a system without a keychain has nothing to remember")
-    void removedWhereThereIsNone() {
-        store.saveText(NAME, "held", "a test");
+    @DisplayName("removed in a start that did not get the master password, it is not back in the next one, and a new one can be saved")
+    void removedBehindThePassword() {
+        store.saveText(NAME, "old", "a test");
         NoKeychain.chosen = true;
         usable.set(false);
         assertThat(store.delete(NAME)).isTrue();
-        assertThat(StillThere.contains(NAME)).isFalse();
+        assertThat(store.saveText(NAME, "for now", "a test")).isFalse();
+        assertThat(store.readText(NAME)).isEqualTo("for now");
+
+        store.forgetMemory(NAME); // the next start, with the password
+        NoKeychain.chosen = false;
+        usable.set(true);
+        TestKeychain.HELD.put(NAME, "old");
+        assertThat(store.read(NAME)).isNull();
+        assertThat(store.saveText(NAME, "new", "a test")).isTrue();
+        assertThat(store.readText(NAME)).isEqualTo("new");
+    }
+
+    @Test
+    @DisplayName("replaced in a start that did not get the master password, the one before it is not used in the next one, by either way to save")
+    void replacedBehindThePassword() {
+        for (boolean byHand : new boolean[]{true, false}) {
+            NoKeychain.chosen = false;
+            usable.set(true);
+            store.saveText(NAME, "old", "a test");
+            NoKeychain.chosen = true;
+            assertThat(byHand ? store.saveText(NAME, "for now", "a test") : store.handOver(NAME, "for now", "a test")).isFalse();
+            assertThat(store.readText(NAME)).isEqualTo("for now");
+
+            store.forgetMemory(NAME); // the next start, with the password
+            NoKeychain.chosen = false;
+            usable.set(true);
+            TestKeychain.HELD.put(NAME, "old");
+            assertThat(store.read(NAME)).as("byHand " + byHand).isNull();
+            assertThat(store.saveText(NAME, "new", "a test")).isTrue();
+            assertThat(store.readText(NAME)).isEqualTo("new");
+        }
+    }
+
+    @Test
+    @DisplayName("an owner that never gives up is not told that a secret was kept where there is no keychain, and the person is told once")
+    void anOwnerThatNeverGivesUp() {
+        store.saveText(NAME, "old", "a test");
+        AtomicInteger told = new AtomicInteger();
+        SecretStore options = new SecretStore(() -> true, t -> { }, new SecretStore.Warning(() -> "" + told.incrementAndGet(), () -> ""));
+        NoKeychain.chosen = true;
+        assertThat(options.saveText(NAME, "for now", "a test")).isFalse();
+        assertThat(options.saveText(NAME, "for now, again", "a test")).isFalse();
+        assertThat(told).hasValue(1);
+        assertThat(store.readText(NAME)).as("the other window uses it").isEqualTo("for now, again");
+
+        store.forgetMemory(NAME); // the next start, with the password
+        NoKeychain.chosen = false;
+        TestKeychain.HELD.put(NAME, "old");
+        assertThat(store.read(NAME)).isNull();
+    }
+
+    @Test
+    @DisplayName("what the stand-in for a keychain gives back is not in a keychain")
+    void theStandInKeepsNothing() {
+        TestKeychain.HELD.put(NAME, "given for now");
+        assertThat(store.readKeychain(NAME)).isNotNull();
+        NoKeychain.chosen = true;
+        assertThat(store.readKeychain(NAME)).isNull();
+    }
+
+    @Test
+    @DisplayName("secrets that lie behind a master password nobody gave are told of, and only where there are some")
+    void notOpened() throws Exception {
+        java.util.prefs.Preferences root = org.openide.util.NbPreferences.root();
+        Balloons.SHOWN.clear();
+        new NoKeychain().enabled();
+        assertThat(Balloons.SHOWN).as("none was ever saved").isEmpty();
+        root.node(NoKeychain.BEHIND_THE_PASSWORD).putByteArray("__sample__", new byte[]{1});
+        root.node(NoKeychain.BEHIND_THE_PASSWORD).put("__sample__.description", "the platform's own");
+        try {
+            new NoKeychain().enabled();
+            assertThat(Balloons.SHOWN).as("a password was chosen, and nothing is behind it").isEmpty();
+            root.node(NoKeychain.BEHIND_THE_PASSWORD).putByteArray("nmox.test", new byte[]{1});
+            new NoKeychain().enabled();
+            assertThat(Balloons.SHOWN).singleElement().asString().contains(Bundle.SecretStore_notOpenedTitle());
+        } finally {
+            root.node(NoKeychain.BEHIND_THE_PASSWORD).removeNode();
+        }
     }
 
     @Test

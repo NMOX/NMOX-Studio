@@ -20,6 +20,33 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.27
+
+Ledger 175 and most of 167.
+
+1. **"Nobody has looked at that window" was a defect again.** It is the third time
+   after the language line and the junction. Two properties bring the window up on
+   any system, so a look was ten minutes away for months.
+2. **"There is none" and "it was not opened" are two things.** `NoKeychain` stood
+   for both. The first has nothing to remember, and a test held that as a law, so
+   the note of a removal went where the secret had only not been opened.
+3. **A name read from bytecode is checked by running it.** The platform's settings
+   were said to be one folder deeper than they are. The unit test used our constant
+   on both sides and passed; the journey did not.
+4. **An empty field is no answer.** The review found that the first fix made
+   something worse: a chat password that could not be read showed as an empty
+   field, and OK on an empty field meant "delete it". Until then the forgotten
+   note had hidden that. Only a field that had shown something can be emptied.
+5. **What is approved is approved for a value.** API Studio wrote down on the disk
+   where a token may go, while the token itself was only in memory. The next start
+   had the approval and the older token.
+6. **A control before a verdict.** The tests were all green with a late event
+   thread. Only a test made to fail there, and seen failing, says that the delay
+   was one.
+7. **Two files of one size need two times.** Linux writes a file's time in steps
+   of up to 4 ms. A test that put a "pulled" board 2 ms after the saved one gave
+   both the same time, and the window saw no change: one red in twenty builds.
+
 ## 2027-01-01: v3.24.26
 
 Ledger 163 and 170.

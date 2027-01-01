@@ -621,9 +621,13 @@ class BoardAnswersTest {
         return Files.readString(TasksIO.fileFor(dir).toPath());
     }
 
+    /** What a pull does, a second later: Linux keeps a file's time in steps of up to 4 ms, and a test is faster than that. */
     private static void put(File dir, String json) {
+        File file = TasksIO.fileFor(dir);
+        long before = file.lastModified();
         try {
-            Files.writeString(TasksIO.fileFor(dir).toPath(), json);
+            Files.writeString(file.toPath(), json);
+            assertThat(file.setLastModified(before + 1000)).isTrue();
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

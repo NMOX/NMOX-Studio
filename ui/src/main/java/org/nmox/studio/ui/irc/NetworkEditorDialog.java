@@ -86,6 +86,7 @@ final class NetworkEditorDialog {
         sasl.getAccessibleContext().setAccessibleName(Bundle.NetworkEditorDialog_saslAccount());
         JPasswordField password = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JPasswordField(18));
         password.getAccessibleContext().setAccessibleName(Bundle.NetworkEditorDialog_password());
+        boolean[] shown = {false}; // event thread: the field has said that a password is kept
         if (existing != null) {
             // the keyring may block on OS calls — probe it OFF the EDT and
             // mask the field once known (the modal dialog's nested event
@@ -96,6 +97,7 @@ final class NetworkEditorDialog {
                     javax.swing.SwingUtilities.invokeLater(() -> {
                         if (password.getPassword().length == 0) {
                             password.setText(UNCHANGED);
+                            shown[0] = true;
                         }
                     });
                 }
@@ -152,7 +154,10 @@ final class NetworkEditorDialog {
         char[] pw = password.getPassword();
         String pwText = new String(pw);
         Arrays.fill(pw, '\0');
-        if (!UNCHANGED.equals(pwText)) {
+        // a field left blank deletes only what it had shown: a keychain that was
+        // not opened, or has not answered yet, leaves it blank too
+        boolean untouched = pwText.isEmpty() && existing != null && !shown[0];
+        if (!untouched && !UNCHANGED.equals(pwText)) {
             // save only what actually changed; blank deletes (IrcSecrets law)
             SECRETS_RP.post(() -> IrcSecrets.save(netName, pwText));
         }
