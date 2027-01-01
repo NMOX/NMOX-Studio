@@ -172,6 +172,15 @@ class TypeScriptMakesWayTest {
         LinksElsewhere.Target real = LinksElsewhere.target;
         java.util.function.BooleanSupplier system = ServerTrust.windows;
         LinksElsewhere.target = link -> "\\\\evil.example\\share\\o.d.ts";
+        List<String> logged = new ArrayList<>();
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(ServerTrust.class.getName());
+        java.util.logging.Handler ear = new java.util.logging.StreamHandler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                logged.add(r.getMessage());
+            }
+        };
+        log.addHandler(ear);
         try {
             have(null);
             Path project = Files.createDirectories(tmp.resolve("links"));
@@ -180,6 +189,7 @@ class TypeScriptMakesWayTest {
             Files.createSymbolicLink(Files.createDirectories(project.resolve("src")).resolve("far"), Path.of("beside"));
             assertThat(served(project)).as("a link out").isEqualTo("none");
             assertThat(ServerTrust.tookRefusal()).as("it waits, and is not missing").isTrue();
+            assertThat(logged).as("and says why").singleElement().asString().contains("sign in to another computer");
             assertThat(ServerTrust.granted(project.toFile())).as("a yes is waited for").isTrue();
             trusted.set(true);
             assertThat(served(project)).as("trusted").isEqualTo(app.getPath());
@@ -187,6 +197,7 @@ class TypeScriptMakesWayTest {
             ServerTrust.windows = () -> false;
             assertThat(served(project)).as("not on Windows").isEqualTo(app.getPath());
         } finally {
+            log.removeHandler(ear);
             LinksElsewhere.target = real;
             ServerTrust.windows = system;
         }

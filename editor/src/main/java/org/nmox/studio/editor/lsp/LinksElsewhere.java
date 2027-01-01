@@ -45,7 +45,8 @@ final class LinksElsewhere {
     }
 
     static boolean mayLead(File project) {
-        return look(top(project));
+        Path top = top(project);
+        return look(top, machine(top.toString()));
     }
 
     /** The whole repository where the project is a folder in one: a file may import from beside it. A home kept in git is not one project. */
@@ -55,8 +56,8 @@ final class LinksElsewhere {
         return (whole ? repository : project.getAbsoluteFile()).toPath();
     }
 
-    private static boolean look(Path top) {
-        String own = machine(top.toString());
+    /** @param own the machine the project itself lies on, when it lies on a share: its files are read there anyway */
+    static boolean look(Path top, String own) {
         int[] visited = {0};
         String[] why = {null};
         try {

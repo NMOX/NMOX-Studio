@@ -50,6 +50,8 @@ class LinksElsewhereTest {
         assertThat(LinksElsewhere.mayLead(tmp.toFile())).as("a link that stays").isFalse();
         LinksElsewhere.target = l -> THERE;
         assertThat(LinksElsewhere.mayLead(tmp.toFile())).as("one that does not").isTrue();
+        assertThat(LinksElsewhere.look(tmp, "evil.example")).as("the machine the project lies on").isFalse();
+        assertThat(LinksElsewhere.look(tmp, "office")).as("a third one").isTrue();
         LinksElsewhere.target = l -> {
             throw new IOException("unread");
         };
