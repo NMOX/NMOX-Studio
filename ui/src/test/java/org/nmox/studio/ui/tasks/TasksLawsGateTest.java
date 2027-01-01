@@ -133,10 +133,10 @@ class TasksLawsGateTest {
         // the class javadoc promised this for two releases while the
         // code did three filesystem calls per card drag on the EDT
         int post = src.indexOf("IO_RP.post(() -> {",
-                src.indexOf("private boolean mutate("));
+                src.indexOf("private boolean mutate(String typed, "));
         assertThat(post).as("mutate() posts its save to the IO lane").isPositive();
         assertThat(src.indexOf("TasksIO.foreignEdit(",
-                src.indexOf("private boolean mutate(")))
+                src.indexOf("private boolean mutate(String typed, ")))
                 .as("the foreign-edit stat rides the IO lane INSIDE the"
                         + " posted save, off the EDT")
                 .isGreaterThan(post);
@@ -146,7 +146,7 @@ class TasksLawsGateTest {
     @DisplayName("a REFUSED mutation writes nothing and the gesture can say so (v2.18.0)")
     void refusedMutationLaw() throws Exception {
         String src = tc();
-        int m = src.indexOf("private boolean mutate(");
+        int m = src.indexOf("private boolean mutate(String typed, ");
         assertThat(m)
                 .as("mutate() returns the board's verdict so each gesture"
                         + " can report a refusal instead of going mute")
@@ -231,7 +231,7 @@ class TasksLawsGateTest {
                 .as("the guard sits on the stamp, not somewhere after it")
                 .isLessThan(body.indexOf("tracker.noteSync(seen)"));
 
-        int m = src.indexOf("private boolean mutate(");
+        int m = src.indexOf("private boolean mutate(String typed, ");
         String mutate = src.substring(m, src.indexOf("\n    }", m));
         assertThat(mutate)
                 .as("a read-only board refuses every mutation OUT LOUD: unlike"
@@ -253,7 +253,7 @@ class TasksLawsGateTest {
         String body = src.substring(reload, src.indexOf("\n    }", reload));
         assertThat(body).as("a starter that replaced a malformed board says where the copy went")
                 .contains("status(Bundle.TasksTopComponent_rescued(");
-        int m = src.indexOf("private void write(File dir)");
+        int m = src.indexOf("private void write(File dir, String typed)");
         String mutate = src.substring(m, src.indexOf("\n    }", m));
         int caught = mutate.indexOf("catch (IOException ex)");
         assertThat(caught).isPositive();

@@ -739,7 +739,8 @@ class TerminalCommandGateTest {
                 .contains(">&2 echo(nmox: -d needs at least one file\n");
         assertThat(cmd.split("\n\\s*goto refused\n", -1)).as("each of the nine refusals before the start takes the way out they share").hasSize(10);
         assertThat(cmd).as("which takes the request folder with it").contains(">&2 echo(nmox: too many names for one command\n"
-                + ":refused\nif defined NMOX_REQ rd /s /q \"%NMOX_REQ%\" 2>nul\nexit /b 2\n");
+                + ":refused\nrem off again: an exclamation mark in the path of the request folder is part of it\n"
+                + "setlocal DisableDelayedExpansion\nif defined NMOX_REQ rd /s /q \"%NMOX_REQ%\" 2>nul\nexit /b 2\n");
         assertThat(cmd.split("\n\\s*exit /b 2\n", -1)).as("and the IDE's own refusal exits 2 too").hasSize(3);
         assertThat(cmd).as("a bare name that is neither folder nor file nor NAME:LINE is refused, not passed on")
                 .contains("if exist \"%~1\\*\" goto folder\nif exist \"%~1\" goto file\ncall :goto\n"
@@ -969,9 +970,9 @@ class TerminalCommandGateTest {
     void windowsShimSharesTheOptionList() throws IOException {
         Matcher unix = Pattern.compile("(?m)^\\s*(--userdir\\|[^)]+)\\)$").matcher(read(LINUX_NMOX));
         assertThat(unix.find()).as("the Unix launcher lists its value-taking options").isTrue();
-        Matcher win = Pattern.compile("(?m)^for %%V in \\(([^)]+)\\) do").matcher(read(NMOX_CMD));
-        assertThat(win.find()).as("nmox.cmd lists its value-taking options").isTrue();
-        assertThat(List.of(win.group(1).split(" "))).as("an option value is never taken for a path, on any OS")
+        List<String> win = Pattern.compile("(?m)^if /i \"%~1\"==\"(--[a-z]+)\" set \"NMOX_VALUE=\\1\"$").matcher(read(NMOX_CMD))
+                .results().map(r -> r.group(1)).toList();
+        assertThat(win).as("an option value is never taken for a path, on any OS")
                 .containsExactly(unix.group(1).split("\\|"));
     }
 
