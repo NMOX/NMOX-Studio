@@ -41,6 +41,8 @@ guides say what is true about quitting and about secrets.
 
 - `scripts/probes/servers-that-ask` asks through links too, on Windows, and
   takes nothing that another case or the run before did for an answer.
+- `FilePulse` lets one look at a file at a time, so a test that asks by hand no
+  longer overtakes the watcher's own thread.
 
 ## [3.24.24] - 2027-01-01
 

@@ -42,6 +42,10 @@ Ledger 176 (links on Windows), and the words of 164 and 171.
    rest is refused.
 5. **A built-in can look like your own field.** The probe asked `text.link`, and
    every string has a function of that name.
+6. **A test that does a thread's work beside the thread races it.** `FilePulse`
+   looks at a file on a thread of its own, and tests asked it to look once more
+   by hand. One red in twenty builds: the thread had noticed the change and not
+   told it yet, so the test heard that nothing was new. One looks at a time now.
 
 ## 2027-01-01: v3.24.24
 
