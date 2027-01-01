@@ -150,15 +150,22 @@ const NO_SHARES = { NODE_OPTIONS: `--require "${GUARD}"`, SHELLCHECK_PATH: '' };
 const put = (dir, name, text) => { const f = path.join(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true }); if (typeof text !== 'string') fs.symlinkSync(text.link, f, text.kind); else fs.writeFileSync(f, text); };
 const found = name => name === 'tsc-native' ? [process.env.NMOX_TSC].find(f => f && fs.existsSync(f)) : process.env.PATH.split(path.delimiter).flatMap(d => (windows && !path.extname(name) ? ['.exe', '.cmd'] : ['']).map(x => path.join(d, name + x))).find(f => fs.existsSync(f));
 /** The machines this one had a file connection to since the start: asked again and again, for an idle connection is soon given up. */
-let shares = '';
+let shares = '', listed = '';
 if (windows) {
-  const watch = spawn('powershell', ['-NoProfile', '-Command', 'while ($true) { (Get-SmbConnection -ErrorAction SilentlyContinue).ServerName | Select-Object -Unique; Start-Sleep -Milliseconds 150 }']);
-  watch.stdout.on('data', d => { for (const name of d.toString().toLowerCase().split(/\s+/)) if (name && !shares.split(' ').includes(name)) shares += name + ' '; });
+  const watch = spawn('powershell', ['-NoProfile', '-Command', 'while ($true) { "now " + ((Get-SmbConnection -ErrorAction SilentlyContinue).ServerName -join " "); Start-Sleep -Milliseconds 150 }']);
+  let rest = '';
+  watch.stdout.on('data', d => {
+    const lines = (rest + d.toString().toLowerCase()).split(/\r?\n/); rest = lines.pop();
+    for (const line of lines) { listed = line; for (const name of line.split(' ').slice(1)) if (name && !shares.split(' ').includes(name)) shares += name + ' '; }
+  });
   await later(4000);
   // the control: one read that is over at once has to be on the list
   fs.readFileSync('//control.nmox-probe.test/probe/s.json');
   await later(3000);
   if (!shares.split(' ').includes('control.nmox-probe.test')) { console.log('THE CONTROL SAW NOTHING: a share was read and is not on the list, so nothing below about shares is proven'); process.exit(1); }
+  // a connection of the run before stays open for a while, and its names are this run's too
+  for (let i = 0; /\bc\d+\.nmox-probe\.test/.test(listed); i++) { if (i > 120) { console.log('A CONNECTION OF THE RUN BEFORE DOES NOT END: ' + listed); process.exit(1); } await later(1000); }
+  shares = '';
 }
 
 async function run(name, mode, host) {
