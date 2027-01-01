@@ -163,6 +163,7 @@ ui.tasks.TasksTopComponent.newColumnDialog | guarded 1 | the board the dialog wa
 ui.tasks.TasksTopComponent.setLabelDialog | guarded 1 | the board the dialog was opened over
 ui.tasks.TasksTopComponent.showSprintReport | display 1 | only read
 ui.tasks.TasksTopComponent.showStandup | display 1 | only read
+ui.tasks.TasksTopComponent.write | display 1 | gives back what was typed when the file on disk has won
 
 web3.ui.ChainLookups.eventHistory | guarded 1 | the folder the dialog was opened in
 web3.ui.ChainLookups.inspectTransaction | guarded 1 | the folder the dialog was opened in
