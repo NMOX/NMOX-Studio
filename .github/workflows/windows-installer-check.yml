@@ -164,8 +164,9 @@ jobs:
           Write-Host "git's sh reaches nmox.cmd through cli\nmox"
           # cmd and both PowerShells find nmox.exe first; the name is not there,
           # so the installed command answers and nothing starts
+          # (5.1 wraps a line of the error stream in a record: ToString gives the line)
           foreach ($shell in 'powershell', 'pwsh') {
-            $said = (& $shell -NoProfile -Command "`$env:PATH = '$cli;' + `$env:PATH; (Get-Command nmox).Source; nmox 'a&ran&b.txt' 2>&1; `$LASTEXITCODE") -join '|'
+            $said = (& $shell -NoProfile -Command "`$env:PATH = '$cli;' + `$env:PATH; (Get-Command nmox).Source; nmox 'a&ran&b.txt' 2>&1 | ForEach-Object { `$_.ToString() }; `$LASTEXITCODE") -join '|'
             Write-Host "${shell}: $said"
             if ($said -ne "$cli\nmox.exe|nmox: a&ran&b.txt: no such file or folder|2") { throw "$shell does not run the installed nmox.exe, or took the name apart: $said" }
           }

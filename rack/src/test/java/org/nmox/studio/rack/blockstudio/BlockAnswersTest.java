@@ -379,12 +379,14 @@ class BlockAnswersTest {
         } finally {
             shop.toFile().setWritable(true);
         }
+        refused.clear();
         String pulled = components(blog);
         Files.writeString(shop.resolve(BlockIO.WORKSPACE_FILE), pulled);
         closedAndOpened();
         assertThat(tags()).containsExactly("blog-post", "blog-list");
         assertThat(components(shop)).isEqualTo(pulled);
-        edt(() -> assertThat(studio.statusText()).isEqualTo(Bundle.BlockStudioTopComponent_externalEditWins(BlockIO.WORKSPACE_FILE)));
+        assertThat(refused).as("said where it is read with the window closed")
+                .containsExactly(Bundle.BlockStudioTopComponent_editNotSavedChanged("shop", BlockIO.WORKSPACE_FILE));
     }
 
     private void closedAndOpened() throws Exception {

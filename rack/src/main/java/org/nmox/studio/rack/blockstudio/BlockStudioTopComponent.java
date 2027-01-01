@@ -487,6 +487,7 @@ public final class BlockStudioTopComponent extends TopComponent {
     @Override
     public void componentClosed() {
         aimFollower.closed();
+        closed = true;
         // an edit is saved 0.8 s after it was made: what still waits is
         // written before the window is gone, as in the other studios
         // (bounded; the lane writes one small file)
@@ -511,6 +512,7 @@ public final class BlockStudioTopComponent extends TopComponent {
     @Override
     protected void componentShowing() {
         aimFollower.showing();
+        closed = false;
         if (!shownOnce) {
             shownOnce = true;
             loadForAim();
@@ -597,6 +599,9 @@ public final class BlockStudioTopComponent extends TopComponent {
                     // would have written stays on the canvas
                     editDuringLoad = false;
                     loading = false;
+                    String refusal = statusText();
+                    regenerate(); // the code for Preview and the search went when the read began
+                    setStatus(refusal);
                     return;
                 }
                 boolean editLost = editDuringLoad || saver.isRunning();
@@ -723,6 +728,9 @@ public final class BlockStudioTopComponent extends TopComponent {
     /** The last save of the components on the canvas was refused by the disk, so the file does not hold them. EDT. */
     private boolean unsaved;
 
+    /** The window was closed and not shown again. EDT. */
+    private boolean closed;
+
     /** Notes how a save ended, unless the components it was of have left the canvas. EDT. */
     private void saveEnded(BlockWorkspace of, boolean refusedByTheDisk) {
         if (of == workspace) {
@@ -817,6 +825,12 @@ public final class BlockStudioTopComponent extends TopComponent {
         }
         saver.stop(); // nothing of this session's is written over the file
         unsaved = false;
+        if (closed) {
+            // the last save of a window that is gone: nobody reads its
+            // status line, and the next opening reads the file (3.24.23)
+            sayNotSavedOver(dir);
+            return;
+        }
         loadForAim(Bundle.BlockStudioTopComponent_externalEditWins(BlockIO.WORKSPACE_FILE));
     }
 
