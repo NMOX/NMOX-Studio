@@ -91,6 +91,22 @@ class NoSharesTest {
             })();
             """;
 
+    /** What only the guard says is its own number for "no such file"; the system has another. */
+    private static final String EDGES = """
+            const fs = require('fs'), path = require('path');
+            const [, , there, here] = process.argv;
+            const now = (how, f) => { try { f(); console.log(how + ' read'); } catch (e) { console.log(how + ' ' + (e.errno === -4058 ? 'refused' : e.code)); } };
+            now('circle', () => fs.readFileSync(path.join(here, 'round', 's.json')));
+            now('as-the-system-writes-it', () => fs.readFileSync('\\\\??\\\\UNC\\\\nobody.invalid\\\\share\\\\s.json'));
+            now('copied-there', () => fs.copyFileSync(path.join(here, 's.json'), path.join(there, 'copied.json')));
+            now('a folder', () => fs.readFileSync(path.join(here, 'later', 'in', 's.json')));
+            fs.renameSync(path.join(here, 'later'), path.join(here, 'away'));
+            fs.renameSync(path.join(here, 'spare'), path.join(here, 'later'));
+            const clock = Date.now;
+            Date.now = () => clock() + 3000;
+            now('a link in its place', () => fs.readFileSync(path.join(here, 'later', 'in', 's.json')));
+            """;
+
     /** As another machine's path is written: on Windows this machine by its share, elsewhere with two slashes. */
     private static String elsewhere(Path file) {
         return BaseUtilities.isWindows() ? "\\\\localhost\\" + file.toString().charAt(0) + "$" + file.toString().substring(2) : "/" + file;
@@ -147,6 +163,36 @@ class NoSharesTest {
             List<String> guarded = run(program, there, project, true, project.toString());
             assertThat(guarded.subList(0, 7)).as(there).allMatch(l -> l.endsWith(" nothing"));
             assertThat(guarded.subList(7, 11)).as("this project's own").allMatch(l -> l.endsWith(" read"));
+        }
+    }
+
+    @Test
+    @DisplayName("links that go round, a path as the system writes it, a copy to there, and a link that comes where a folder was")
+    void theEdges(@TempDir Path tmp) throws Exception {
+        assumeTrue(LanguageServerCatalog.isInstalled("node"), "node required");
+        Path dir = tmp.toRealPath();
+        Path other = Files.createDirectories(dir.resolve("other"));
+        Files.writeString(other.resolve("s.json"), "{}");
+        for (boolean guarded : new boolean[]{false, true}) {
+            Path project = Files.createDirectories(dir.resolve("project-" + guarded));
+            Path program = Files.writeString(project.resolve("edges.js"), EDGES);
+            Files.writeString(project.resolve("s.json"), "{}");
+            Files.writeString(Files.createDirectories(project.resolve("later/in")).resolve("s.json"), "{}");
+            Files.createSymbolicLink(project.resolve("round"), Path.of("about"));
+            Files.createSymbolicLink(project.resolve("about"), Path.of("round"));
+            Path link = linkTo(other, project.resolve("folder"));
+            linkTo(other, Files.createDirectories(project.resolve("spare")).resolve("in"));
+            List<String> said = run(program, link.toString(), project, guarded, project.toString());
+            if (guarded) {
+                // Windows follows more links than the guard counts, so a path it cannot finish is no file
+                assertThat(said).containsExactly("circle refused", "as-the-system-writes-it refused", "copied-there refused",
+                        "a folder read", "a link in its place refused");
+                assertThat(other.resolve("copied.json")).doesNotExist();
+            } else {
+                assertThat(said).as("without the guard").hasSize(5).noneMatch(l -> l.endsWith(" refused"))
+                        .contains("copied-there read", "a folder read", "a link in its place read");
+                Files.delete(other.resolve("copied.json"));
+            }
         }
     }
 
