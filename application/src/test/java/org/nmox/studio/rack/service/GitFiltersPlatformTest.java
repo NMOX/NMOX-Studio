@@ -285,12 +285,10 @@ class GitFiltersPlatformTest {
             HookGate.stand();
         }
         if (command.equals("unstash")) {
-            registry().set(null, theirs);
-            filters("cat", "cat");
-            git("stash");
-            filters("echo clean>> ran && cat", "echo smudge>> ran && cat");
+            git("stash"); // with a No, so as the files are
             old(work, "mine.txt");
-            HookGate.stand();
+            askedOnce.clear();
+            said.clear();
         }
     }
 
@@ -311,7 +309,6 @@ class GitFiltersPlatformTest {
     @ValueSource(strings = {"switch", "merge", "cherry-pick", "rebase", "pull", "revert", "reset mixed", "reset files", "stash", "unstash", "annotate", "diff", "take a file back"})
     @DisplayName("a No runs no filter, is asked for once and said once, and leaves the files of one commit and nobody's work lost")
     void aNoRunsNothing(String command) throws Exception {
-        org.junit.jupiter.api.Assumptions.assumeTrue(!command.equals("unstash") || File.separatorChar == '/', "a stash is made with cat");
         prepare(command);
         Map<String, String> files = there();
         String head = on("HEAD");
