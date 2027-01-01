@@ -104,7 +104,7 @@ class GitHooksPlatformTest {
             askedOnce.add(hook + "|" + words);
             return answer;
         };
-        RemotePrograms.once = (folder, words) -> {
+        GitQuestion.once = (folder, words) -> {
             askedOnce.add(folder + "|" + words);
             return answer;
         };
@@ -485,14 +485,14 @@ class GitHooksPlatformTest {
         assertThat(asked).hasSize(2);
 
         Object commit = new Object();
-        HookGate.who = () -> new HookGate.Command(commit, work.toFile(), true);
+        HookGate.who = () -> new GitCommand(commit, work.toFile(), true);
         Files.deleteIfExists(dir.resolve("ran"));
         git("commit");
         assertThat(ran()).containsExactly("pre-commit", "commit-msg", "post-commit");
         assertThat(asked).as("asked at the window and not again").hasSize(2);
 
         Object next = new Object();
-        HookGate.who = () -> new HookGate.Command(next, work.toFile(), true);
+        HookGate.who = () -> new GitCommand(next, work.toFile(), true);
         answer = false;
         assertThat(catchException(() -> git("commit"))).as("the window's yes was for one").isNotNull();
         assertThat(asked).hasSize(3);
@@ -508,7 +508,7 @@ class GitHooksPlatformTest {
         hook("commit-msg");
         answer = false;
         Object commit = new Object();
-        HookGate.who = () -> new HookGate.Command(commit, work.toFile(), true);
+        HookGate.who = () -> new GitCommand(commit, work.toFile(), true);
 
         Exception thrown = catchException(() -> git("commit"));
 
@@ -754,19 +754,19 @@ class GitHooksPlatformTest {
     @Test
     @DisplayName("a command and its repository are told by the platform's own names, the commit window's too")
     void theNames() throws Exception {
-        List<HookGate.Command> told = new ArrayList<>();
-        PlatformGit.asACommand(platform, work, () -> told.add(HookGate.ofThisThread()));
+        List<GitCommand> told = new ArrayList<>();
+        PlatformGit.asACommand(platform, work, () -> told.add(GitCommand.ofThisThread()));
         assertThat(told).singleElement().satisfies(command -> {
             assertThat(command.repository()).isEqualTo(work.toFile());
             assertThat(command.itself().getClass().getName()).isEqualTo("made.Command");
             assertThat(command.fromCommitWindow()).isFalse();
         });
-        assertThat(HookGate.ofThisThread()).isSameAs(HookGate.Command.UNKNOWN);
+        assertThat(GitCommand.ofThisThread()).isSameAs(GitCommand.UNKNOWN);
 
         Field unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
         unsafe.setAccessible(true);
-        Object commit = ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(platform.loadClass(HookGate.COMMIT));
-        assertThat(HookGate.of(commit).fromCommitWindow()).isTrue();
+        Object commit = ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(platform.loadClass(GitCommand.COMMIT));
+        assertThat(GitCommand.of(commit).fromCommitWindow()).isTrue();
     }
 
     @ParameterizedTest
@@ -781,7 +781,7 @@ class GitHooksPlatformTest {
                     .takeWhile(frame -> !(frame.getMethodName().equals("call") && frame.getClassName().startsWith("org.eclipse.jgit.hooks.")
                             || frame.getMethodName().equals("<init>") && frame.getClassName().equals(RemotePrograms.TRANSFER)))
                     .count()));
-            return HookGate.ofThisThread();
+            return GitCommand.ofThisThread();
         };
         answer = true;
         run(command);

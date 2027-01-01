@@ -1,21 +1,16 @@
 package org.nmox.studio.rack.service;
 
 import java.io.File;
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 import org.eclipse.jgit.lib.Config;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
-import org.nmox.studio.core.trust.TrustRule;
 import org.openide.util.NbBundle.Messages;
 
 /**
@@ -40,7 +35,7 @@ import org.openide.util.NbBundle.Messages;
     "RemotePrograms_runs=The git command you started runs these programs. The settings of this repository name them for its remotes:<br><br>{0}<br><br>",
     "# Stands in the question RemotePrograms_once where the settings could not be read",
     "RemotePrograms_unknown=It could not be found out whether the settings of this repository name programs for its remotes. The git command you started runs those.<br><br>",
-    "# {0} - RemotePrograms_runs or RemotePrograms_unknown, and the repository, a path",
+    "# {0} - what runs, one of RemotePrograms_runs, RemotePrograms_unknown, FilterGate_runs and FilterGate_somewhere, and the repository, a path",
     "RemotePrograms_once=<html><b>Run these programs this once?</b><br><br>{0}A yes is for this git command only. It does not trust the folder, nothing is<br>remembered, and the next command here asks again.</html>",
     "# Said when the person did not say yes",
     "RemotePrograms_stopped=The git command stopped before it reached the remote: a program that the settings of the repository name would have run, and there was no yes to it."
@@ -57,9 +52,6 @@ final class RemotePrograms {
             "uploadpack", List.of("git-upload-pack", "git upload-pack"),
             "receivepack", List.of("git-receive-pack", "git receive-pack")));
 
-    /** How much of one command is shown. */
-    private static final int LONGEST = 300;
-
     /**
      * What the settings name.
      *
@@ -71,79 +63,32 @@ final class RemotePrograms {
         static final Named UNKNOWN = new Named(List.of(), false);
     }
 
-    /** What the person said, and about which command. */
-    private record Answer(WeakReference<Object> command, boolean yes) {
-    }
-
-    private static final ThreadLocal<Answer> ANSWERED = new ThreadLocal<>();
-
     /** What the settings of a repository name. A test puts one of its own here. */
     static volatile Function<File, Named> look = RemotePrograms::read;
-
-    /** The question for one command: the repository, or null, and all its words. A test answers here. */
-    static volatile BiPredicate<File, String> once = RemotePrograms::askForThisCommand;
 
     private RemotePrograms() {
     }
 
     static void resetForTest() {
         look = RemotePrograms::read;
-        once = RemotePrograms::askForThisCommand;
-        ANSWERED.remove();
     }
 
     /** Returns when the transfer of {@code command} may go on, else throws {@link Refused}. */
-    static void before(HookGate.Command command) {
-        File repository = command.repository();
-        if (repository == null) {
-            if (!HookGate.onEventThread(() -> once.test(null, Bundle.RemotePrograms_once(Bundle.RemotePrograms_unknown())))) {
-                throw new Refused();
-            }
-            return;
-        }
-        Answer answer = ANSWERED.get();
-        if (answer == null || !answer.command().refersTo(command.itself())) {
-            Named named = lookBriefly(repository);
+    static void before(GitCommand command) {
+        GitAnswer answer = GitAnswer.about(command);
+        if (!answer.remotesAsked()) {
+            File repository = command.repository();
+            Function<File, Named> now = look;
+            Named named = repository == null ? Named.UNKNOWN : GitQuestion.briefly(() -> now.apply(repository), Named.UNKNOWN);
             if (named.known() && named.commands().isEmpty()) {
                 return;
             }
-            answer = new Answer(new WeakReference<>(command.itself()), ask(repository, named));
-            ANSWERED.set(answer);
+            answer.saidToRemotes(GitQuestion.ask(repository, named.commands().isEmpty() ? Bundle.RemotePrograms_unknown()
+                    : Bundle.RemotePrograms_runs(GitQuestion.lines(named.commands()))));
         }
-        if (!answer.yes()) {
+        if (!answer.remotesYes()) {
             throw new Refused();
         }
-    }
-
-    private static boolean ask(File repository, Named named) {
-        String first = named.commands().isEmpty() ? Bundle.RemotePrograms_unknown() : Bundle.RemotePrograms_runs(lines(named.commands()));
-        String where = "<code>" + WorkspaceTrust.leftToRight(repository.getAbsolutePath()) + "</code><br><br>";
-        return HookGate.ask(repository, first, () -> once.test(repository, Bundle.RemotePrograms_once(first + where)));
-    }
-
-    /** The commands, one to a line: text and never markup. */
-    private static String lines(List<String> commands) {
-        return commands.stream().map(command -> "<code>" + WorkspaceTrust.leftToRight(WorkspaceTrust.plainly(command, LONGEST)) + "</code>")
-                .collect(Collectors.joining("<br>"));
-    }
-
-    private static boolean askForThisCommand(File repository, String words) {
-        return WorkspaceTrust.askWith(repository, "Git", words, Bundle.CommitHooks_allowOnce());
-    }
-
-    /** How long the git thread waits for a look at the settings. */
-    private static final long LOOK_MS = 10_000;
-
-    /** The disk is read by a worker. One that does not answer in time is a reason to ask. */
-    private static Named lookBriefly(File repository) {
-        AtomicReference<Named> answer = new AtomicReference<>(Named.UNKNOWN);
-        Function<File, Named> now = look;
-        try {
-            TrustRule.later(() -> answer.set(now.apply(repository))).waitFinished(LOOK_MS);
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-        }
-        return answer.get();
     }
 
     /** Read as JGit reads them: with what they include, and for a linked worktree the main one's. */

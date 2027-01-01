@@ -62,13 +62,13 @@ class HookGateTest {
             return answer;
         };
         CommitHooks.look = (folder, hooks) -> new CommitHooks.Runs(hooks.stream().map(this::hook).toList(), null, true);
-        HookGate.who = () -> new HookGate.Command(command, repository, false);
+        HookGate.who = () -> new GitCommand(command, repository, false);
     }
 
     @AfterEach
     void theRealOnesAgain() {
         System.setProperty("user.home", home);
-        HookGate.STUCK_MS = 30_000;
+        GitQuestion.STUCK_MS = 30_000;
         HookGate.resetForTest();
         CommitHooks.resetForTest();
         SpokenRefusal.resetHeard();
@@ -173,7 +173,7 @@ class HookGateTest {
     @Test
     @DisplayName("without a repository the question is about one hook and says it could not be told")
     void aRepositoryThatIsNotKnown() {
-        HookGate.who = () -> HookGate.Command.UNKNOWN;
+        HookGate.who = () -> GitCommand.UNKNOWN;
         HookGate.somewhere = (hook, words) -> {
             askedOnce.add(hook + "|" + words);
             return answer;
@@ -211,7 +211,7 @@ class HookGateTest {
     @Timeout(30)
     @DisplayName("an event thread that waits for the command is not waited for in return, and nobody is asked afterwards")
     void aStuckEventThread() throws Exception {
-        HookGate.STUCK_MS = 200;
+        GitQuestion.STUCK_MS = 200;
         CountDownLatch over = new CountDownLatch(1);
         EventQueue.invokeLater(() -> await(over));
         answer = true;
@@ -229,7 +229,7 @@ class HookGateTest {
     @Timeout(30)
     @DisplayName("a question that stays open longer than that goes on: its window lets the event thread live")
     void aPersonWhoThinks() {
-        HookGate.STUCK_MS = 1000; // what a busy computer may keep the event thread from showing a sign of life
+        GitQuestion.STUCK_MS = 1000; // what a busy computer may keep the event thread from showing a sign of life
         answer = true;
         CommitHooks.question = (folder, words) -> {
             asked.add(words);
