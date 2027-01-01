@@ -16,16 +16,9 @@ class DockerIntegrationTest {
 
     @BeforeAll
     static void requireDaemon() throws Exception {
-        String v = DockerClient.getDefault().engineVersion().get();
-        // GitHub's Windows machines have a daemon that did not answer yet in
-        // four builds of ten, so whether this ran was the weather (ledger 177)
-        boolean itWillCome = System.getenv("CI") != null && System.getProperty("os.name").startsWith("Windows");
-        long until = System.nanoTime() + java.time.Duration.ofSeconds(90).toNanos();
-        while (v == null && itWillCome && System.nanoTime() < until) {
-            Thread.sleep(1000);
-            v = DockerClient.getDefault().engineVersion().get();
-        }
-        assumeTrue(v != null, "docker daemon not reachable; integration skipped");
+        DockerClient.Result asked = DockerClient.getDefault().run(8, "version", "--format", "{{.Server.Version}}");
+        assumeTrue(asked.ok() && !asked.stdout().isBlank(),
+                () -> "no docker daemon answers: exit " + asked.exit() + ", " + asked.stderr().strip());
     }
 
     @Test
