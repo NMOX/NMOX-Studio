@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -52,11 +53,15 @@ final class FilterPrograms {
     /** What the settings of a repository name. A test puts one of its own here. */
     static volatile Function<File, Named> look = FilterPrograms::read;
 
+    /** What the person's own settings name, and the computer's. A test says it here. */
+    static volatile Supplier<List<String>> own = FilterPrograms::readOwn;
+
     private FilterPrograms() {
     }
 
     static void resetForTest() {
         look = FilterPrograms::read;
+        own = FilterPrograms::readOwn;
     }
 
     /** Whether {@code setting} makes {@code line}, for whatever file. */
@@ -77,11 +82,11 @@ final class FilterPrograms {
         return settings.stream().anyMatch(setting -> makes(setting, line));
     }
 
-    /** What the person's own settings name, and the computer's. Nothing when they cannot be read: then it is asked. */
-    static List<String> own() {
+    /** Nothing when they cannot be read: then it is asked. */
+    private static List<String> readOwn() {
         try {
             return in(SystemReader.getInstance().getUserConfig());
-        } catch (java.io.IOException | org.eclipse.jgit.errors.ConfigInvalidException | RuntimeException ex) {
+        } catch (java.io.IOException | org.eclipse.jgit.errors.ConfigInvalidException | RuntimeException | LinkageError ex) {
             LOG.log(Level.INFO, "which filters the person's own git settings name could not be read", ex);
             return List.of();
         }

@@ -37,11 +37,11 @@ import org.openide.util.NbBundle.Messages;
     "# Stands in front of the question \"Do you trust the files in this folder?\". A filter is git's word. {0} - lines the program makes: a command each",
     "FilterGate_runs=The git command you started can run these programs. The settings of this repository name them as filters for its files:<br><br>{0}<br><br>",
     "# Stands in the question RemotePrograms_once where the repository is not known. {0} - a command, as git's settings hold it",
-    "FilterGate_somewhere=A git command is about to run this program, which git''s settings name as a filter for a file. Which repository it is could not be found out.<br><br>{0}<br><br>",
+    "FilterGate_somewhere=A git command is about to run this program, which the git settings name as a filter for a file. Which repository it is could not be found out.<br><br>{0}<br><br>",
     "# Said when the person did not say yes. {0} - the repository, a path",
-    "FilterGate_without=The filter programs that the settings of {0} name did not run: there was no yes to them. Files were read and written without them, so git may take such a file for changed.",
+    "FilterGate_without=The filter programs of {0} did not run: there was no yes to them. Files went through unchanged, so git may take some for changed.",
     "# Said when the person did not say yes",
-    "FilterGate_withoutSomewhere=A filter program that git''s settings name did not run: there was no yes to it. The file was read or written without it, so git may take it for changed."
+    "FilterGate_withoutSomewhere=A git filter program did not run: there was no yes to it. The file went through unchanged, so git may take it for changed."
 })
 final class FilterGate {
 
@@ -92,7 +92,7 @@ final class FilterGate {
 
     /** Read by a worker: on this thread, on its way to a hook, asking JGit for settings would ask {@link HookGate} again. */
     private static List<String> own(GitAnswer answer) {
-        return answer.own(() -> GitQuestion.briefly(FilterPrograms::own, List.of()));
+        return answer.own(() -> GitQuestion.briefly(FilterPrograms.own, List.of()));
     }
 
     private static FilterPrograms.Named look(File repository) {

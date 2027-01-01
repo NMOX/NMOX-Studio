@@ -463,6 +463,31 @@ class GitFiltersPlatformTest {
         assertThat(asked).singleElement().asString().contains("echo smudge");
     }
 
+    @Test
+    @DisplayName("every filter of the settings is read, an empty one is none, and a folder that is no repository names none")
+    void whatIsRead() throws Exception {
+        noneOfTheRepositorys();
+        Path config = work.resolve(".git/config");
+        Files.writeString(config, Files.readString(config) + """
+                [filter "one"]
+                \tclean = first
+                \tclean = last
+                \tsmudge =
+                [filter "two"]
+                \tclean = last
+                \tsmudge = two %f
+                \tprocess = never started by JGit
+                """);
+        FilterPrograms.Named named = FilterPrograms.read(work.toFile());
+        assertThat(named.commands()).contains("last", "two %f").doesNotContain("first", "", "never started by JGit").doesNotHaveDuplicates();
+        assertThat(named.merging()).isFalse();
+        Files.writeString(work.resolve(".git/MERGE_HEAD"), "0123456789012345678901234567890123456789\n");
+        assertThat(FilterPrograms.read(work.toFile()).merging()).isTrue();
+
+        Files.writeString(config, "[filter");
+        assertThat(FilterPrograms.read(work.toFile())).isSameAs(FilterPrograms.Named.UNKNOWN);
+    }
+
     // ---- hooks and filters -----------------------------------------------
 
     private void hooks(String... names) throws Exception {
