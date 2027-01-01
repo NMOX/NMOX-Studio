@@ -162,6 +162,13 @@ jobs:
           $said = (& $gitsh -c "PATH='$posix':`$PATH; nmox --help" 2>&1) -join "`n"
           if ($said -notmatch 'Usage: nmox') { throw "git's sh could not run nmox: $said" }
           Write-Host "git's sh reaches nmox.cmd through cli\nmox"
+          # cmd and both PowerShells find nmox.exe first; the name is not there,
+          # so the installed command answers and nothing starts
+          foreach ($shell in 'powershell', 'pwsh') {
+            $said = (& $shell -NoProfile -Command "`$env:PATH = '$cli;' + `$env:PATH; (Get-Command nmox).Source; nmox 'a&ran&b.txt' 2>&1; `$LASTEXITCODE") -join '|'
+            Write-Host "${shell}: $said"
+            if ($said -ne "$cli\nmox.exe|nmox: a&ran&b.txt: no such file or folder|2") { throw "$shell does not run the installed nmox.exe, or took the name apart: $said" }
+          }
           if (-not (Test-Path "$app\bin\nmoxstudio64.exe")) { throw "the launcher nmox.cmd starts is not where it points" }
           if ((Entries).Count -ne 1) { throw "expected $cli on the user Path once, found $((Entries).Count)" }
           $setup = Get-ChildItem application\target\dist\NMOX-Studio-*-windows-setup.exe

@@ -26,7 +26,7 @@ win() { # a path as Windows writes it; the small Git other programs bring has no
 line="\"$(win "$(dirname "$0")")\\nmox.cmd\""
 for a in "$@"; do
   case $a in
-    *\"* | *'
+    '' | *\"* | *'
 '*) printf 'nmox: %s: no such file or folder\n' "$a" >&2; exit 2 ;; # no name on Windows has one
     /dev/null) a=nul ;;
     '/?') ;;

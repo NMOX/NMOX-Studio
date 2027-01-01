@@ -172,5 +172,9 @@ class NmoxFromWindowsShellsTest {
         pb.command("cmd.exe", "/d", "/c", "nmox", "--help");
         assertThat(end(pb)).isZero();
         assertThat(said()).startsWith("Usage: nmox [options]").contains("as File > Open Folder... does");
+        pb.command("cmd.exe", "/d", "/c", "nmox . \"\" ran.cmd");
+        assertThat(end(pb)).as("nothing is no name, and not the end of the line").isEqualTo(2);
+        assertThat(said()).isEqualTo("nmox: : no such file or folder");
+        assertThat(app.resolve("record.txt")).doesNotExist();
     }
 }

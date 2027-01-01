@@ -81,6 +81,7 @@ class TerminalCommandGateTest {
     private static final String UNIX_LAUNCHER = "LAW_DOES_NOT_APPLY: the launchers are the Mac's and Linux's; the installer check runs nmox.cmd";
     private static final Path ISS = Path.of("..", "packaging", "windows", "nmox-studio.iss");
     private static final Path NMOX_CMD = Path.of("..", "packaging", "windows", "nmox.cmd");
+    private static final Path WINDOWS_PROGRAM = Path.of("..", "packaging", "windows", "nmox.cs");
     private static final Path CASK = Path.of("..", "Casks", "nmox-studio.rb");
     private static final Path WORKFLOW = Path.of("..", ".github", "workflows", "release.yml");
     private static final Path WIN_CHECK = Path.of("..", ".github", "workflows", "windows-installer-check.yml");
@@ -736,7 +737,10 @@ class TerminalCommandGateTest {
                 .contains(">&2 echo(nmox: !NMOX_A!: not a folder ^(--aim takes a folder^)\n")
                 .contains(">&2 echo(nmox: %NMOX_VALUE% needs a value\n")
                 .contains(">&2 echo(nmox: -d needs at least one file\n");
-        assertThat(cmd.split("\n\\s*exit /b 2\n", -1)).as("each of the ten refusal sites exits 2").hasSize(11);
+        assertThat(cmd.split("\n\\s*goto refused\n", -1)).as("each of the nine refusals before the start takes the way out they share").hasSize(10);
+        assertThat(cmd).as("which takes the request folder with it").contains(">&2 echo(nmox: too many names for one command\n"
+                + ":refused\nif defined NMOX_REQ rd /s /q \"%NMOX_REQ%\" 2>nul\nexit /b 2\n");
+        assertThat(cmd.split("\n\\s*exit /b 2\n", -1)).as("and the IDE's own refusal exits 2 too").hasSize(3);
         assertThat(cmd).as("a bare name that is neither folder nor file nor NAME:LINE is refused, not passed on")
                 .contains("if exist \"%~1\\*\" goto folder\nif exist \"%~1\" goto file\ncall :goto\n"
                         + "if errorlevel 1 goto missing\n");
@@ -850,6 +854,11 @@ class TerminalCommandGateTest {
         assertThat(ended(pb)).isEqualTo(2);
         assertThat(slurp(tmp.resolve("said")).strip()).isEqualTo("nmox: a\"b: no such file or folder");
 
+        // nor is nothing a name: nmox.cmd would take it for the end of the line
+        Files.writeString(line, "nmox there '' gone\n");
+        assertThat(ended(pb)).isEqualTo(2);
+        assertThat(slurp(tmp.resolve("said")).strip()).isEqualTo("nmox: : no such file or folder");
+
         // more than cmd.exe takes on one line: it would drop the line and say nothing
         Files.writeString(line, "set -- 0123456789; for i in 1 2 3 4 5 6 7 8 9 10; do set -- \"$@\" \"$@\"; done; nmox \"$@\"\n");
         assertThat(ended(pb)).isEqualTo(2);
@@ -885,6 +894,24 @@ class TerminalCommandGateTest {
                 .contains("set \"NMOX_A=%~f1\"\nset \"NMOX_VERB=--open\"\n");
         assertThat(iss).as("nmox.cmd lands in a folder of its own, beside bin")
                 .contains("Source: \"nmox.cmd\"; DestDir: \"{app}\\cli\"\n");
+    }
+
+    @Test
+    @DisplayName("Windows: nmox.exe, which cmd and PowerShell find first, is built, signed and installed by both workflows alike")
+    void theProgramBeforeTheCommandFile() throws IOException {
+        assertThat(read(ISS)).contains("Source: \"nmox.exe\"; DestDir: \"{app}\\cli\"\n");
+        String release = read(WORKFLOW);
+        String check = read(WIN_CHECK);
+        String step = release.substring(release.indexOf("      - name: Build the nmox command\n"), release.indexOf("      - name: Sign launcher executables"));
+        assertThat(step).contains("csc.exe\" /nologo /warnaserror /optimize").contains("/out:packaging\\windows\\nmox.exe packaging\\windows\\nmox.cs\n");
+        assertThat(check).as("the check builds what the release builds").contains(step);
+        for (String workflow : List.of(release, check)) {
+            assertThat(workflow.indexOf(step)).as("before the installer is made").isLessThan(workflow.indexOf("ISCC.exe"));
+        }
+        assertThat(release).as("signed with the launchers, before the installer takes it in")
+                .contains("$launchers = @($launchers) + (Resolve-Path packaging\\windows\\nmox.exe).Path\n          ./packaging/windows/authenticode-sign.ps1 @launchers\n");
+        assertThat(check).as("the installed one is what both PowerShells run").contains("(Get-Command nmox).Source");
+        assertThat(WINDOWS_PROGRAM).as("its test, NmoxFromWindowsShellsTest, runs it").exists();
     }
 
     @Test
