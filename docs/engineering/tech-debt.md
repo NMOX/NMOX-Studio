@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-40 items.
+41 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -46,6 +46,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 189 | correctness | A line of C# with `List` and `[] ` fourteen times behind it, or of C++ with `class A` and fourteen `*`, takes more than a second to colour, and twice as long for each one more. |
 | 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
 | 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio and the rack window. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
