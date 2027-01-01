@@ -370,7 +370,7 @@ public final class TasksTopComponent extends TopComponent {
             // reading the file took it away without a word (3.24.13). It is
             // tried again, and what happens then is said
             restartFilePulse();
-            write(dir);
+            write(dir, notWritten);
             return;
         }
         int seq = ++loadSeq;
@@ -450,9 +450,7 @@ public final class TasksTopComponent extends TopComponent {
         if (!left(asked)) {
             return false;
         }
-        if (!typed.equals(before) && !typed.isBlank()) {
-            WhatWasTyped.show(typed);
-        }
+        WhatWasTyped.show(Bundle.TasksTopComponent_boardLeft(), WhatWasTyped.since(before, typed));
         return true;
     }
 
@@ -485,6 +483,11 @@ public final class TasksTopComponent extends TopComponent {
      * @return true when the board accepted the mutation
      */
     private boolean mutate(java.util.function.BooleanSupplier mutation) {
+        return mutate("", mutation);
+    }
+
+    /** The same for what a person typed: it is given back when the file on disk wins. */
+    private boolean mutate(String typed, java.util.function.BooleanSupplier mutation) {
         File dir = boundDir;
         if (dir == null) {
             return false;
@@ -498,15 +501,17 @@ public final class TasksTopComponent extends TopComponent {
         }
         edits++;
         rebuild();
-        write(dir);
+        write(dir, refused ? (notWritten + "\n" + typed).strip() : typed);
         return true;
     }
 
     /** The last save of the board on screen was refused by the disk, so the file does not hold it. EDT. */
     private boolean refused;
+    /** What was typed into the board since then: in no file, so it goes along with each try. EDT. */
+    private String notWritten = "";
 
     /** Writes the board on screen on the lane, never over somebody else's; what is refused is said. EDT. */
-    private void write(File dir) {
+    private void write(File dir, String typed) {
         // the words of this moment: the board itself goes on changing here while the lane writes
         String text = board.toJson();
         SelfWriteTracker ours = tracker;
@@ -514,8 +519,10 @@ public final class TasksTopComponent extends TopComponent {
             if (TasksIO.foreignEdit(dir, ours)) {
                 java.awt.EventQueue.invokeLater(() -> {
                     outcome(ours, false);
-                    SpokenRefusal.say(Bundle.TasksTopComponent_changedOutside(TasksIO.FILENAME));
+                    String why = Bundle.TasksTopComponent_changedOutside(TasksIO.FILENAME);
+                    SpokenRefusal.say(why);
                     reload();
+                    WhatWasTyped.show(why, typed);
                 });
                 return;
             }
@@ -530,6 +537,7 @@ public final class TasksTopComponent extends TopComponent {
                 String why = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
                 java.awt.EventQueue.invokeLater(() -> {
                     outcome(ours, true);
+                    notWritten = ours == tracker ? typed : notWritten;
                     SpokenRefusal.say(Bundle.TasksTopComponent_saveFailed(TasksIO.FILENAME, why));
                 });
             }
@@ -1061,7 +1069,7 @@ public final class TasksTopComponent extends TopComponent {
                 status(Bundle.TasksTopComponent_cardNeedsTitleNothingAdded());
                 return;
             }
-            mutate(() -> board.addCard(board.indexOf(column), title.getText(),
+            mutate(WhatWasTyped.in(title, notes), () -> board.addCard(board.indexOf(column), title.getText(),
                     notes.getText()) != null);
         }
     }
@@ -1091,7 +1099,7 @@ public final class TasksTopComponent extends TopComponent {
         String before = WhatWasTyped.in(title, notes);
         if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION
                 && !left(asked, before, WhatWasTyped.in(title, notes))
-                && !mutate(() -> board.editCard(card.id(), title.getText(),
+                && !mutate(WhatWasTyped.since(before, WhatWasTyped.in(title, notes)), () -> board.editCard(card.id(), title.getText(),
                         notes.getText()))) {
             status(Bundle.TasksTopComponent_cardNeedsTitleUnchanged());
         }
@@ -1123,7 +1131,7 @@ public final class TasksTopComponent extends TopComponent {
                 new NotifyDescriptor.InputLine(Bundle.TasksTopComponent_nameLabel(), Bundle.TasksTopComponent_newColumnTitle());
         if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
                 && !left(asked, "", in.getInputText())
-                && !mutate(() -> board.addColumn(in.getInputText(), 0))) {
+                && !mutate(in.getInputText().strip(), () -> board.addColumn(in.getInputText(), 0))) {
             status(Bundle.TasksTopComponent_columnNeedsNameNothingAdded());
         }
     }
@@ -1347,7 +1355,7 @@ public final class TasksTopComponent extends TopComponent {
         long startMs = s0.atStartOfDay(zone).toInstant().toEpochMilli();
         long endMs = s1.atStartOfDay(zone).toInstant().toEpochMilli();
         String n = name.getText().strip();
-        mutate(() -> {
+        mutate(WhatWasTyped.since(before, WhatWasTyped.in(name, start, end)), () -> {
             board.setSprint(n, startMs, endMs);
             return true;
         });
@@ -1442,7 +1450,7 @@ public final class TasksTopComponent extends TopComponent {
         toRead(d, text);
         String before = text.getText();
         if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked, before, text.getText())) {
-            mutate(() -> { board.setRetro(text.getText()); return true; });
+            mutate(WhatWasTyped.since(before, text.getText()), () -> { board.setRetro(text.getText()); return true; });
         }
     }
 
@@ -1456,7 +1464,7 @@ public final class TasksTopComponent extends TopComponent {
         in.setInputText(card.label());
         if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
                 && !left(asked, card.label(), in.getInputText())) {
-            mutate(() -> board.setLabel(card.id(), in.getInputText()));
+            mutate(WhatWasTyped.since(card.label(), in.getInputText()), () -> board.setLabel(card.id(), in.getInputText()));
         }
     }
 
@@ -1484,7 +1492,7 @@ public final class TasksTopComponent extends TopComponent {
                         Bundle.TasksTopComponent_blockerNeedsAction());
                 return;
             }
-            mutate(() -> board.block(card.id(), owner.getText(),
+            mutate(WhatWasTyped.since(before, WhatWasTyped.in(owner, action)), () -> board.block(card.id(), owner.getText(),
                     action.getText()));
         }
     }
@@ -1503,7 +1511,7 @@ public final class TasksTopComponent extends TopComponent {
             in.setInputText(col.name());
             if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
                     && !left(drawn, col.name(), in.getInputText())
-                    && !mutate(() -> board.renameColumn(board.indexOf(col), in.getInputText()))) {
+                    && !mutate(WhatWasTyped.since(col.name(), in.getInputText()), () -> board.renameColumn(board.indexOf(col), in.getInputText()))) {
                 status(Bundle.TasksTopComponent_columnNeedsNameKept(
                         col.name()));
             }
@@ -1520,7 +1528,7 @@ public final class TasksTopComponent extends TopComponent {
                     && !left(drawn, String.valueOf(col.wipLimit()), in.getInputText())) {
                 try {
                     int limit = Integer.parseInt(in.getInputText().strip());
-                    mutate(() -> board.setWipLimit(board.indexOf(col), limit));
+                    mutate(WhatWasTyped.since(String.valueOf(col.wipLimit()), in.getInputText()), () -> board.setWipLimit(board.indexOf(col), limit));
                 } catch (NumberFormatException ignore) {
                     // not a number: keep the limit, and say so — a swallowed
                     // gesture reads as a broken dialog

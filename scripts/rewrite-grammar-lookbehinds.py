@@ -167,6 +167,25 @@ for name in ("css.tmLanguage.json", "scss.tmLanguage.json"):
     REWRITES.setdefault(name, []).append(
         ("\\\\(?:[0-9a-fA-F]{1,6}|.)", "\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])"))
 REWRITES["purescript.tmLanguage.json"].append(("(?:\\s*(?:\\s+)\\s*(?:", "(?:\\s+(?:"))
+# Where a pattern does not look at the case, the engine also takes the two
+# letters ff for one, the ligature, in a class that holds every character
+# above DEL: each pair of f could be read two ways, and a name of f's in a
+# parameter took seconds. Only the class is compared exactly, with both cases
+# written out
+HIGH = r"\x{7f}-\x{10ffff}"
+REWRITES["php.tmLanguage.json"] = [
+    (old % HIGH, "(?-i:%s)" % (new % HIGH)) for old, new in (
+        (r"[a-z0-9_%s\\]", r"[A-Za-z0-9_%s\\]"),
+        (r"[a-z0-9_%s]", r"[A-Za-z0-9_%s]"),
+        (r"[a-z_%s]", r"[A-Za-z_%s]"),
+        (r"[\\a-z_%s]", r"[\\A-Za-z_%s]"),
+        (r"[$a-z0-9_%s\\]", r"[$A-Za-z0-9_%s\\]"),
+        (r"[a-z0-9_%s\\\s\|&()]", r"[A-Za-z0-9_%s\\\s\|&()]"),
+        (r"[a-z0-9_%s\\(]", r"[A-Za-z0-9_%s\\(]"),
+        (r"[a-zA-Z_%s]", r"[A-Za-z_%s]"),
+        (r"[a-zA-Z0-9_%s]", r"[A-Za-z0-9_%s]"),
+        (r"[[a-z0-9_%s,. \t?!-][^\x{00}-\x{7f}]]", r"[[A-Za-z0-9_%s,. \t?!-][^\x{00}-\x{7f}]]"),
+    )]
 # a heredoc in a language that has no grammar here is a string
 NO_GRAMMAR = {"ruby.tmLanguage.json": [('"contentName": "%s"' % scope, '"contentName": "string.unquoted.heredoc.ruby"')
                                        for scope in ("source.sql", "text.haml", "text.slim")]}

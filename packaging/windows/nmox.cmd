@@ -68,7 +68,17 @@ set "NMOX_A=%~1"
 set "NMOX_VERB="
 if defined NMOX_VALUE goto value
 if defined NMOX_DIFF goto diffarg
-for %%V in (--userdir --cachedir --jdkhome --open --aim --locale --laf --fontsize --branding --clusters) do if /i "%~1"=="%%V" set "NMOX_VALUE=%%V"
+rem one line each: in a FOR, a file named %%V would be taken for an option
+if /i "%~1"=="--userdir" set "NMOX_VALUE=--userdir"
+if /i "%~1"=="--cachedir" set "NMOX_VALUE=--cachedir"
+if /i "%~1"=="--jdkhome" set "NMOX_VALUE=--jdkhome"
+if /i "%~1"=="--open" set "NMOX_VALUE=--open"
+if /i "%~1"=="--aim" set "NMOX_VALUE=--aim"
+if /i "%~1"=="--locale" set "NMOX_VALUE=--locale"
+if /i "%~1"=="--laf" set "NMOX_VALUE=--laf"
+if /i "%~1"=="--fontsize" set "NMOX_VALUE=--fontsize"
+if /i "%~1"=="--branding" set "NMOX_VALUE=--branding"
+if /i "%~1"=="--clusters" set "NMOX_VALUE=--clusters"
 if /i "%~1"=="-h" goto usage
 if /i "%~1"=="--help" goto usage
 if "%~1"=="/?" goto usage
@@ -80,7 +90,10 @@ if /i "%~1"=="-w" goto waitflag
 if /i "%~1"=="--wait" goto waitflag
 if /i "%~1"=="-d" goto diffflag
 if /i "%~1"=="--diff" goto diffflag
-for %%V in (-a --add -v --version) do if /i "%~1"=="%%V" goto vscodeonly
+if /i "%~1"=="-a" goto vscodeonly
+if /i "%~1"=="--add" goto vscodeonly
+if /i "%~1"=="-v" goto vscodeonly
+if /i "%~1"=="--version" goto vscodeonly
 if /i "%~1"=="-g" goto skip
 if /i "%~1"=="--goto" goto skip
 if "%NMOX_A:~0,1%"=="-" goto keep
@@ -313,6 +326,8 @@ goto refused
 :toomany
 >&2 echo(nmox: too many names for one command
 :refused
+rem off again: an exclamation mark in the path of the request folder is part of it
+setlocal DisableDelayedExpansion
 if defined NMOX_REQ rd /s /q "%NMOX_REQ%" 2>nul
 exit /b 2
 :launch

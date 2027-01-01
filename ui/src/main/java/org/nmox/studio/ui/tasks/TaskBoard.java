@@ -853,10 +853,11 @@ public final class TaskBoard {
                     if (id.isEmpty() || !seenIds.add(id)) {
                         // made from its place and not by chance: a file that is
                         // read again has to be the same board (3.24.23)
-                        for (int again = 0; id.isEmpty() || !seenIds.add(id); again++) {
-                            id = UUID.nameUUIDFromBytes((i + " " + k + " " + again)
+                        int again = 0;
+                        do {
+                            id = UUID.nameUUIDFromBytes((i + " " + k + " " + again++)
                                     .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
-                        }
+                        } while (json.contains(id) || !seenIds.add(id)); // never one a later card has
                     }
                     // parse-time heal (v2.38.7): every gesture strips and
                     // refuses blank titles, but a hand-edited or

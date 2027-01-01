@@ -110,7 +110,7 @@ class NmoxFromWindowsShellsTest {
     void namesArriveWhole(String shell) throws Exception {
         assumeThere(shell);
         List<String> names = List.of("a&ran&b.txt", "%CD%.txt", "a^b.txt", "p%NMOXNOPE%q ^r &s !t.js", "caf\u00e9.txt", "\u65e5\u672c.txt",
-                "a=b;c,d.txt", "(x).txt", "it's.txt", "a&ran.txt");
+                "a=b;c,d.txt", "%V", "(x).txt", "it's.txt", "a&ran.txt");
         List<String> want = new ArrayList<>();
         StringBuilder line = new StringBuilder("nmox");
         for (String name : names) {
@@ -158,8 +158,36 @@ class NmoxFromWindowsShellsTest {
         assertThat(said()).isEqualTo("nmox: too many names for one command");
         assertThat(typed(shell, "$many = 1..300 | % { 'there.txt' }; nmox @many")).as("short names, long once their folder is in front").isEqualTo(2);
         assertThat(said()).isEqualTo("nmox: too many names for one command");
+        for (String quote : List.of("nmox 'there.txt\"x'", "nmox 'there.txt\"x y'", "nmox 'there.txt' 'a\" b'")) {
+            assertThat(typed(shell, quote)).as(quote).isEqualTo(2);
+            assertThat(said()).as(quote).isEqualTo("nmox: a quote inside a name or an option cannot be handed on");
+        }
+        Path odd = Files.createDirectories(tmp.toRealPath().resolve("t!m!p"));
+        assertThat(typed(shell, "$env:TEMP = '" + odd + "'; nmox there.txt gone.txt")).isEqualTo(2);
+        try (var left = Files.list(odd)) {
+            assertThat(left).as("the request that was begun is taken back").isEmpty();
+        }
         assertThat(app.resolve("record.txt")).doesNotExist();
         assertThat(app.resolve("ran")).doesNotExist();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"powershell", "pwsh"})
+    @DisplayName("in a folder of another computer, where cmd cannot stand, a short name is refused and a whole one is opened")
+    void inANetworkFolder(String shell) throws Exception {
+        assumeThere(shell);
+        Files.writeString(here.resolve("there.txt"), "x");
+        String share = "\\\\localhost\\" + here.toString().replaceFirst(":", "\\$");
+        assumeTrue(Files.isDirectory(Path.of(share)), "this computer shows its drives to itself");
+        String go = "Set-Location -LiteralPath '" + share + "'; ";
+        for (String name : List.of(".", "there.txt")) {
+            assertThat(typed(shell, go + "nmox " + name)).as(name).isEqualTo(2);
+            assertThat(said()).isEqualTo("nmox: " + name + ": in a network folder, give the whole path, from \\\\ on");
+        }
+        assertThat(app.resolve("record.txt")).doesNotExist();
+        assertThat(typed(shell, go + "nmox '" + share + "\\there.txt'")).as(said()).isZero();
+        assertThat(said()).as("and cmd has nothing to remark").isEmpty();
+        assertThat(launcherWasGiven()).containsExactly("--open", share + "\\there.txt");
     }
 
     @Test

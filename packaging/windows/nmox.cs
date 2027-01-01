@@ -12,7 +12,8 @@
 //
 // A quote only opens and closes here, and a \ before it is a \: PowerShell
 // 5.1 writes a folder completed with Tab as "my dir\", which the usual rule
-// reads as my dir" and everything after it. No name on Windows has a quote.
+// reads as my dir" and everything after it. No name on Windows has a quote,
+// so an argument with one in it is refused: it would come apart here.
 //
 // Compiled by the installer's build with the compiler that Windows brings
 // (C# 5). nmox.ps1 would be refused by the script policy Windows starts with.
@@ -27,12 +28,23 @@ static class Nmox
     static int Main()
     {
         List<string> typed = Typed(Environment.CommandLine);
+        if (typed == null)
+        {
+            return Refused("a quote inside a name or an option cannot be handed on");
+        }
+        bool network = Environment.CurrentDirectory.StartsWith(@"\\");
         StringBuilder line = new StringBuilder("\"" + Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "nmox.cmd") + "\"");
         for (int i = 1; i < typed.Count; i++)
         {
             if (typed[i].Length == 0 || HoldsControl(typed[i]))
             {
                 return Refused(typed[i] + ": no such file or folder");
+            }
+            if (network && !typed[i].StartsWith("-") && !typed[i].StartsWith(@"\\") && !(typed[i].Length > 1 && typed[i][1] == ':'))
+            {
+                // cmd cannot stand in a folder of another computer: it goes to
+                // C:\Windows, and would look for the name there
+                return Refused(typed[i] + ": in a network folder, give the whole path, from \\\\ on");
             }
             line.Append(" \"").Append(typed[i]).Append('"');
         }
@@ -44,6 +56,10 @@ static class Nmox
         Console.CancelKeyPress += delegate(object sender, ConsoleCancelEventArgs e) { e.Cancel = true; }; // cmd hears it too, and answers
         ProcessStartInfo cmd = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /v:off /c %NMOX_RUN%");
         cmd.UseShellExecute = false;
+        if (network)
+        {
+            cmd.WorkingDirectory = Environment.SystemDirectory; // where it would end up, without its remark
+        }
         using (Process run = Process.Start(cmd))
         {
             run.WaitForExit();
@@ -69,14 +85,19 @@ static class Nmox
         return false;
     }
 
-    /// The words of a command line, the program's own name first.
+    /// The words of a command line, the program's own name first; null when one of them has a quote in it.
     static List<string> Typed(string line)
     {
         List<string> words = new List<string>();
         StringBuilder word = null;
         bool quoted = false;
-        foreach (char c in line)
+        for (int i = 0; i < line.Length; i++)
         {
+            char c = line[i];
+            if (c == '"' && i > 0 && line[i - 1] == '\\' && i + 1 < line.Length && line[i + 1] != ' ' && line[i + 1] != '\t')
+            {
+                return null; // \" in the middle of a word is how PowerShell 7 writes one
+            }
             if (!quoted && (c == ' ' || c == '\t'))
             {
                 if (word != null)
@@ -100,6 +121,6 @@ static class Nmox
         {
             words.Add(word.ToString());
         }
-        return words;
+        return quoted ? null : words;
     }
 }

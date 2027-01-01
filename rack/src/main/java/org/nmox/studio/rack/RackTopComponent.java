@@ -542,8 +542,9 @@ public final class RackTopComponent extends TopComponent {
     private boolean confirmReplace(String what, File aimedAt) {
         // the text noted here may be of the project before this one: the service
         // knows what it read when it opened this one (3.24.23)
-        if (!unsavedWork(RackIO.toJson(rack).toString(2), lastPersistedJson)
-                || org.nmox.studio.rack.service.RackService.getDefault().showsWhatWasRead()) {
+        org.nmox.studio.rack.service.RackService service = org.nmox.studio.rack.service.RackService.getDefault();
+        if (!service.rackFileGone() && (service.showsWhatWasRead()
+                || !unsavedWork(RackIO.toJson(rack).toString(2), lastPersistedJson))) {
             return true;
         }
         org.openide.NotifyDescriptor confirm = new org.openide.NotifyDescriptor(

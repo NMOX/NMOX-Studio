@@ -17,7 +17,8 @@ import org.openide.NotifyDescriptor;
 
 /**
  * Gives back what a person typed in a dialog of the Task Board whose answer
- * could not be taken, because another board came on screen under it
+ * could not be taken, because another board came on screen under it or
+ * its file changed on disk
  * (3.24.23, ledger 181). It goes nowhere by itself: the board it was meant
  * for may be another project's, and the clipboard is the person's.
  */
@@ -37,8 +38,16 @@ final class WhatWasTyped {
         return lines.toString();
     }
 
-    /** EDT. */
-    static void show(String typed) {
+    /** What is typed beyond what the dialog opened with; empty when nothing is. */
+    static String since(String before, String after) {
+        return after.equals(before) ? "" : after.strip();
+    }
+
+    /** Shows it under the sentence that says why; nothing where nothing was typed. EDT. */
+    static void show(String why, String typed) {
+        if (typed.isEmpty()) {
+            return;
+        }
         JTextArea text = TextDirection.followsReader(new JTextArea(typed, 8, 44));
         text.setEditable(false);
         text.setLineWrap(true);
@@ -47,7 +56,7 @@ final class WhatWasTyped {
         text.getAccessibleContext().setAccessibleName(Bundle.TasksTopComponent_whatWasTyped());
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        panel.add(new javax.swing.JLabel(Bundle.TasksTopComponent_boardLeft()), BorderLayout.NORTH);
+        panel.add(new javax.swing.JLabel(why), BorderLayout.NORTH);
         panel.add(new JScrollPane(text), BorderLayout.CENTER);
         JButton copy = new JButton(Bundle.TasksTopComponent_copyToClipboard());
         copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard()

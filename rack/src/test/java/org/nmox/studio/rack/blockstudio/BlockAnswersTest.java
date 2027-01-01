@@ -398,6 +398,70 @@ class BlockAnswersTest {
     }
 
     @Test
+    @DisplayName("an edit the disk refuses while the file is read again behind it stays on the canvas")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
+    void aRefusedEditInFrontOfARead() throws Exception {
+        assertThat(shop.toFile().setWritable(false)).isTrue();
+        try {
+            person.typed = "shop-basket";
+            edt(() -> {
+                editRoot();
+                reload("read again"); // the edit is still waiting, so the save goes first and the read right behind it
+            });
+            settle();
+            assertThat(refused).hasSize(1);
+            assertThat(tags()).containsExactly("shop-basket", "shop-list");
+        } finally {
+            shop.toFile().setWritable(true);
+        }
+    }
+
+    @Test
+    @DisplayName("a pull seen, or a project change announced, just before the window is closed: nothing watches after it")
+    void nothingWatchesAfterTheWindow() throws Exception {
+        Files.writeString(shop.resolve(BlockIO.WORKSPACE_FILE), components(blog) + "\n\n");
+        File f = BlockIO.workspaceFile(shop.toFile());
+        Runnable go = holdLane();
+        studio.onWorkspaceFileChanged(f.lastModified(), f.length()); // the watcher's own call
+        edt(studio::componentClosed);
+        go.run();
+        settle();
+        assertThat(field("pulse")).isNull();
+
+        edt(studio::componentOpened);
+        edt(studio::componentShowing);
+        settle();
+        assertThat(field("pulse")).as("the control: an open window is watched").isNotNull();
+        edt(() -> {
+            aim(blog); // the listener posts the load
+            studio.componentClosed();
+        });
+        settle();
+        assertThat(field("pulse")).isNull();
+    }
+
+    @Test
+    @DisplayName("an edit made while a pulled file is read, and the window closed: the lost edit is said where it is read")
+    void anEditDuringAReloadThenClosed() throws Exception {
+        Runnable go = holdLane();
+        edt(() -> reload("pulled"));
+        person.typed = "shop-basket";
+        edt(this::editRoot);
+        java.util.concurrent.CompletableFuture<Void> lane = java.util.concurrent.CompletableFuture.runAsync(() -> {
+            while (!(boolean) field("closed")) {
+                Thread.onSpinWait(); // the window is being closed, and waits for the lane
+            }
+            go.run();
+        });
+        edt(studio::componentClosed);
+        lane.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        settle();
+        assertThat(components(shop)).doesNotContain("shop-basket");
+        assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_editNotSavedChanged("shop", BlockIO.WORKSPACE_FILE));
+    }
+
+    @Test
     @DisplayName("a component that went through a link out of the project: the folder it really went to is said")
     void savedThroughALink() throws Exception {
         edt(() -> call("saveComponent"));
@@ -416,6 +480,12 @@ class BlockAnswersTest {
         edt(() -> call("saveComponent"));
         settle();
         assertThat(shared.resolve("blog-post.js")).exists();
+        edt(studio::saveAllComponents);
+        settle();
+        Path real = shared.toRealPath();
+        edt(() -> assertThat(studio.statusText()).contains(Bundle.BlockStudioTopComponent_linkedSuffix(real).strip()));
+        edt(() -> call("saveComponent"));
+        settle();
         edt(() -> {
             try {
                 assertThat(studio.statusText()).isEqualTo(Bundle.BlockStudioTopComponent_savedThroughLink("blog-post", shared.toRealPath()));

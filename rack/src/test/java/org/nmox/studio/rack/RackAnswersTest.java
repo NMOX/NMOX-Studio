@@ -326,6 +326,148 @@ class RackAnswersTest {
         assertThat(Files.readString(blog.resolve(RackIO.DEFAULT_FILENAME))).as("written by a newer NMOX Studio").isEqualTo(newer);
     }
 
+    private void save() throws Exception {
+        edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+    }
+
+    @Test
+    @DisplayName("two saves on their way when the project changes, and a third project after it: the last word of the first is in its file")
+    void savedTwiceAndLeft() throws Exception {
+        Path docs = project("docs", "tempo");
+        unsavedDevice();
+        CountDownLatch go = holdLane();
+        save();
+        edt(() -> rack.addDevice(DeviceCatalog.byId("tempo").orElseThrow().create()));
+        save();
+        rack.setProjectDir(blog.toFile());
+        rack.setProjectDir(docs.toFile());
+        go.countDown();
+        settle();
+        assertThat(person.told).as("nobody else changed the file").isEmpty();
+        assertThat(typesIn(shop)).containsExactly("console", "sonar", "tempo");
+        assertThat(typesIn(blog)).containsExactly("http");
+        assertThat(typesIn(docs)).containsExactly("tempo");
+    }
+
+    @Test
+    @DisplayName("the rack's file was deleted by a checkout: the rack on screen is the only copy, and a preset asks before it goes")
+    void theFileIsGone() throws Exception {
+        Files.delete(shop.resolve(RackIO.DEFAULT_FILENAME));
+        Method tick = RackService.class.getDeclaredMethod("tickPatchLock");
+        tick.setAccessible(true);
+        tick.invoke(RackService.getDefault());
+        settle();
+        assertThat(types()).containsExactly("console");
+        person.answers = false;
+        edt(() -> call("mountPreset", new Class<?>[]{RackPresets.class}, RackPresets.values()[0]));
+        assertThat(person.asked).hasSize(1);
+        assertThat(types()).containsExactly("console");
+
+        save(); // and then it is in a file again
+        settle();
+        edt(() -> call("mountPreset", new Class<?>[]{RackPresets.class}, RackPresets.values()[0]));
+        assertThat(person.asked).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("two projects opened at once, by the platform and by a person: the rack is the one of the project that is open, and can be saved")
+    void openedTogether() throws Exception {
+        Path docs = project("docs", "tempo");
+        Field trusted = RackService.class.getDeclaredField("trusted");
+        trusted.setAccessible(true);
+        Object was = trusted.get(null);
+        java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.function.Predicate<File> meanwhile = folder -> {
+            if (!SwingUtilities.isEventDispatchThread() && once.compareAndSet(false, true)) {
+                try {
+                    edt(() -> rack.setProjectDir(docs.toFile()));
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+            }
+            return false;
+        };
+        trusted.set(null, meanwhile);
+        try {
+            rack.setProjectDir(blog.toFile());
+        } finally {
+            trusted.set(null, was);
+        }
+        settle();
+        assertThat(once).isTrue();
+        assertThat(rack.getProjectDir()).isEqualTo(docs.toFile());
+        assertThat(types()).containsExactly("tempo");
+        unsavedDevice();
+        save();
+        settle();
+        assertThat(person.told).isEmpty();
+        assertThat(typesIn(docs)).containsExactly("tempo", "sonar");
+        assertThat(typesIn(blog)).containsExactly("http");
+    }
+
+    /** The shop's file on a disk that takes its time: the blog is opened while it is asked. */
+    private final class SlowDisk extends File {
+        private static final long serialVersionUID = 1L;
+        private boolean asked;
+
+        SlowDisk(File f) {
+            super(f.getPath());
+        }
+
+        @Override
+        public long lastModified() {
+            if (!asked) {
+                asked = true;
+                rack.setProjectDir(blog.toFile());
+            }
+            return super.lastModified();
+        }
+    }
+
+    @Test
+    @DisplayName("the project changes while the disk is asked about the old one's file: the refusal does not take the place of the new one's lock")
+    void refusedOverASlowDisk() throws Exception {
+        String newer = patch("http").replace("\"version\":1", "\"version\":" + (RackIO.FORMAT + 1));
+        Files.writeString(blog.resolve(RackIO.DEFAULT_FILENAME), newer);
+        unsavedDevice();
+        RackService.ToSave[] now = new RackService.ToSave[1];
+        edt(() -> now[0] = RackService.getDefault().toSave());
+        Files.writeString(shop.resolve(RackIO.DEFAULT_FILENAME), patch("tempo") + "\n\n"); // a pull
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> RackService.getDefault()
+                        .writePatch(new SlowDisk(now[0].target()), now[0].rack(), now[0].read()))
+                .isInstanceOf(RackService.PatchWriteRefusedException.class);
+        settle();
+        unsavedDevice();
+        save();
+        settle();
+        assertThat(person.told).hasSize(1);
+        assertThat(Files.readString(blog.resolve(RackIO.DEFAULT_FILENAME))).as("written by a newer NMOX Studio").isEqualTo(newer);
+    }
+
+    @Test
+    @DisplayName("the rack of the default workspace, saved just before another project is opened, is the person's own when it is opened again")
+    void savedInTheDefaultWorkspaceAndLeft() throws Exception {
+        String home = System.getProperty("user.home");
+        Path own = project("NMOX", "console");
+        System.setProperty("user.home", tmp.toString());
+        try {
+            rack.setProjectDir(own.toFile());
+            settle();
+            assertThat(rack.isPatchVouched()).as("the control: nobody saved it here").isFalse();
+            unsavedDevice();
+            CountDownLatch go = holdLane();
+            save();
+            rack.setProjectDir(blog.toFile());
+            go.countDown();
+            settle();
+            rack.setProjectDir(own.toFile());
+            settle();
+            assertThat(rack.isPatchVouched()).isTrue();
+        } finally {
+            System.setProperty("user.home", home);
+        }
+    }
+
     @Test
     @DisplayName("Save Patch while another project is being opened on a thread of its own does not give it the rack of the one before")
     void savedWhileOpening() throws Exception {

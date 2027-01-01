@@ -59,6 +59,7 @@ class BoardAnswersTest {
     private File blog;
     private final Aim aim = new Aim();
     private final Person person = new Person();
+    private final AskedOfThePerson events = new AskedOfThePerson(person);
     private final List<String> refused = new java.util.concurrent.CopyOnWriteArrayList<>();
     private TasksTopComponent window;
 
@@ -97,6 +98,7 @@ class BoardAnswersTest {
 
     @BeforeEach
     void twoBoards() throws Exception {
+        java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().push(events);
         shop = Files.createDirectory(tmp.resolve("shop")).toFile();
         blog = Files.createDirectory(tmp.resolve("blog")).toFile();
         write(shop, "shop");
@@ -130,6 +132,7 @@ class BoardAnswersTest {
     void nobodyListens() throws Exception {
         Heard.stop();
         Heard.offTheLine();
+        SwingUtilities.invokeAndWait(events::leave);
     }
 
     @Test
@@ -152,6 +155,29 @@ class BoardAnswersTest {
         } finally {
             shop.setWritable(true);
         }
+    }
+
+    @Test
+    @DisplayName("two cards the disk refused, and a pull over them: both are given back")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
+    void refusedCardsAndAPull() throws Exception {
+        assertThat(shop.setWritable(false)).isTrue();
+        try {
+            for (String t : List.of("first", "second")) {
+                person.typed = t;
+                edt(() -> button("New card").doClick());
+                settle();
+            }
+        } finally {
+            shop.setWritable(true);
+        }
+        String pulled = board("pulled").toJson();
+        put(shop, pulled);
+        edt(() -> { window.componentShowing(); window.componentHidden(); });
+        settle();
+        assertThat(text(shop)).isEqualTo(pulled);
+        assertThat(person.givenBack).singleElement().asString().contains("first", "second");
     }
 
     @Test
@@ -274,6 +300,47 @@ class BoardAnswersTest {
             assertThat(person.givenBack).singleElement().asString()
                     .matches("(?s)" + gesture.typed().replace("1970-01-01", "19(69|70)-\\d\\d-\\d\\d"));
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = Gesture.class, names = {"DELETE_CARD", "DELETE_COLUMN", "CLOSE_SPRINT"}, mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("a pull lands under the question and the window has not seen it yet: the file stays as it was pulled, and the words are given back")
+    void aPullNobodyHasSeen(Gesture gesture) throws Exception {
+        TaskBoard pulled = board("shop");
+        pulled.moveColumn(1, 0);
+        String before = pulled.toJson();
+        person.meanwhile = () -> put(shop, before);
+
+        edt(() -> gesture.press.accept(this));
+        settle();
+
+        assertThat(text(shop)).isEqualTo(before);
+        assertThat(refused).containsExactly(Bundle.TasksTopComponent_changedOutside(TasksIO.FILENAME));
+        assertWhatWasTypedIsGivenBack(gesture);
+    }
+
+    @Test
+    @DisplayName("fields that were emptied are nothing to give back, and a title is one line in every place it is written")
+    void nothingButSpaces() throws Exception {
+        assertThat(WhatWasTyped.since("a title", "  \n ")).isEmpty();
+        assertThat(WhatWasTyped.since("a title", "a title")).isEmpty();
+        assertThat(WhatWasTyped.since("", " new ")).isEqualTo("new");
+        TaskBoard b = board("shop");
+        TaskBoard.Card card = b.addCard(0, "one\n two", "");
+        assertThat(card.title()).isEqualTo("one two");
+        b.editCard(card.id(), "three\n\tfour", "");
+        assertThat(card.title()).isEqualTo("three four");
+    }
+
+    @Test
+    @DisplayName("a card without an id never takes the one a later card already has")
+    void anIdIsNotTaken() {
+        String bare = "{\"version\":1,\"columns\":[{\"name\":\"todo\",\"cards\":[{\"title\":\"old\"}]}]}";
+        String id = TaskBoard.fromJson(bare).columns().get(0).cards().get(0).id();
+        TaskBoard both = TaskBoard.fromJson("{\"version\":1,\"columns\":[{\"name\":\"todo\",\"cards\":["
+                + "{\"title\":\"new\"},{\"title\":\"old\",\"id\":\"" + id + "\"}]}]}");
+        assertThat(both.columns().get(0).cards().get(1).id()).isEqualTo(id);
+        assertThat(both.columns().get(0).cards().get(0).id()).isNotEqualTo(id);
     }
 
     @Test
@@ -573,8 +640,27 @@ class BoardAnswersTest {
     // ---- threads ---------------------------------------------------------
 
     private void edt(Runnable gesture) throws Exception {
-        SwingUtilities.invokeAndWait(() -> Lookups.executeWith(
-                new ProxyLookup(Lookups.fixed(person), Lookup.getDefault()), gesture));
+        SwingUtilities.invokeAndWait(gesture);
+    }
+
+    /** Who is asked, whichever event asks: a dialog may also come out of the lane's answer. */
+    private static final class AskedOfThePerson extends java.awt.EventQueue {
+
+        private final Person person;
+
+        AskedOfThePerson(Person person) {
+            this.person = person;
+        }
+
+        @Override
+        protected void dispatchEvent(java.awt.AWTEvent event) {
+            Lookups.executeWith(new ProxyLookup(Lookups.fixed(person), Lookup.getDefault()),
+                    () -> super.dispatchEvent(event));
+        }
+
+        void leave() {
+            pop();
+        }
     }
 
     /** EDT, inside a dialog: the window reads its file, and the other events run as they do under an open question. */

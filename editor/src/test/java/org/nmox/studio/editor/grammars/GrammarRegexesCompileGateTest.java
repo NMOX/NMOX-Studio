@@ -171,10 +171,10 @@ class GrammarRegexesCompileGateTest {
 
     /** What a line may repeat: an opened bracket that is never closed, with and without something behind it, and what has no bracket. */
     private static final List<String> REPEATED = List.of("(", "( ", "(a, ", "[", "[ ", "{", "{ ", "<", "< ", "<a, ", "a ", "a.", "\"", "'", " ", "a",
-            "[] ", "* ", "&", "1", ".a ", " a ", "a\\", ")\\", "\\aa", "/**/", ".a <b> ");
+            "[] ", "* ", "&", "1", ".a ", " a ", "a\\", ")\\", "\\aa", "/**/", ".a <b> ", "f");
 
     /** What the line has before them: a rule for a type's name begins at a name, and one for a class behind its word. */
-    private static final List<String> BEFORE = List.of("x = ", "", "List", "class A ");
+    private static final List<String> BEFORE = List.of("x = ", "", "List", "class A ", ".", "#");
 
     /**
      * Whether the time doubles with each repetition of {@code unit} behind {@code before}. Forty of
@@ -213,8 +213,8 @@ class GrammarRegexesCompileGateTest {
             }
         }
         assertThat(all.size()).as("patterns read").isGreaterThan(10_000);
-        List<String> doubling = new ArrayList<>();
-        for (Pattern p : all) {
+        List<String> doubling = java.util.Collections.synchronizedList(new ArrayList<>());
+        all.parallelStream().forEach(p -> {
             for (String before : BEFORE) {
                 for (String unit : REPEATED) {
                     if (doubling.size() < 5 && doubles(asCompiled(p), before, unit, 5)) {
@@ -222,7 +222,7 @@ class GrammarRegexesCompileGateTest {
                     }
                 }
             }
-        }
+        });
         assertThat(doubling).as("one such line holds the editor; two ways to take the same character are the reason "
                 + "(scripts/rewrite-grammar-lookbehinds.py, C#)").isEmpty();
     }
