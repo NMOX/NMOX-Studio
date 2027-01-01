@@ -64,6 +64,7 @@ import org.openide.windows.TopComponent;
     "RackTopComponent_rearToggle=Rear (Tab)",
     "RackTopComponent_frontToggle=Front (Tab)",
     "RackTopComponent_flipTooltip=Flip the rack around to patch cables (Tab)",
+    "RackTopComponent_saveWhileOpening=Another project is being opened, so nothing was saved. Press Save Patch again when its rack is shown.",
     "RackTopComponent_savePatch=Save Patch",
     "RackTopComponent_savedLabel={0}  [saved]",
     "RackTopComponent_saveFailed=Could not save the patch: {0}",
@@ -361,7 +362,14 @@ public final class RackTopComponent extends TopComponent {
 
         JButton save = new JButton(Bundle.RackTopComponent_savePatch());
         save.addActionListener(e -> {
-            File target = new File(rack.getProjectDir(), RackIO.DEFAULT_FILENAME);
+            // synchronous and model-consistent: only the disk write rides the
+            // lane (v1.56 review, F3)
+            org.nmox.studio.rack.service.RackService.ToSave now = org.nmox.studio.rack.service.RackService.getDefault().toSave();
+            if (now == null) {
+                error(Bundle.RackTopComponent_saveWhileOpening());
+                return;
+            }
+            File target = now.target();
             // a patch this session could not read, or one git has not finished
             // merging, is never written over — the rack on screen is a
             // stand-in for it, not its contents (3.4)
@@ -370,20 +378,15 @@ public final class RackTopComponent extends TopComponent {
                 error(refusal);
                 return;
             }
-            // the JSON snapshot is taken here (synchronous, model-consistent);
-            // only the disk write rides the lane — the one workspace writer
-            // the v1.44 SaveLane sweep left on the EDT (v1.56 review, F3)
-            org.json.JSONObject snapshot = RackIO.toJson(rack);
-            long read = org.nmox.studio.rack.service.RackService.getDefault().foreignReads();
-            String saved = snapshot.toString(2);
-            File savedIn = rack.getProjectDir();
+            String saved = now.rack().toString(2);
+            File savedIn = target.getParentFile();
             String projectName = savedIn.getName();
             SAVE_RP.post(() -> {
                 try {
                     // the disk is asked again on the lane, immediately before
                     // the write: a pull or a checkout since the patch was read
                     // refuses it, whatever the lock said a moment ago (3.4)
-                    org.nmox.studio.rack.service.RackService.getDefault().writePatch(target, snapshot, read);
+                    org.nmox.studio.rack.service.RackService.getDefault().writePatch(target, now.rack(), now.read());
                     java.awt.EventQueue.invokeLater(() -> {
                         // what was saved is no longer at risk: that text, and not what was
                         // changed since the press or is another project's rack by now

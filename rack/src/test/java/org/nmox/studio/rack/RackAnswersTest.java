@@ -254,6 +254,96 @@ class RackAnswersTest {
         assertThat(types()).containsExactly("http", "sonar");
     }
 
+    private static List<String> typesIn(Path project) throws Exception {
+        List<String> types = new ArrayList<>();
+        new JSONObject(Files.readString(project.resolve(RackIO.DEFAULT_FILENAME))).getJSONArray("devices")
+                .forEach(d -> types.add(((JSONObject) d).getString("type")));
+        return types;
+    }
+
+    @Test
+    @DisplayName("Save Patch pressed just before another project is opened saves the rack in the project it is of")
+    void savedAndLeft() throws Exception {
+        String blogBefore = Files.readString(blog.resolve(RackIO.DEFAULT_FILENAME));
+        unsavedDevice();
+        CountDownLatch go = holdLane();
+        edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+        rack.setProjectDir(blog.toFile());
+        go.countDown();
+        settle();
+
+        assertThat(person.told).isEmpty();
+        assertThat(typesIn(shop)).containsExactly("console", "sonar");
+        assertThat(Files.readString(blog.resolve(RackIO.DEFAULT_FILENAME))).isEqualTo(blogBefore);
+        assertThat(types()).containsExactly("http");
+
+        // and the blog is saved as ever
+        unsavedDevice();
+        edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+        settle();
+        assertThat(person.told).isEmpty();
+        assertThat(typesIn(blog)).containsExactly("http", "sonar");
+    }
+
+    @Test
+    @DisplayName("the file of the project just left was changed by a pull: it is not written over, and the next project is not locked for it")
+    void savedAndLeftAndPulled() throws Exception {
+        unsavedDevice();
+        CountDownLatch go = holdLane();
+        edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+        rack.setProjectDir(blog.toFile());
+        String pulled = patch("tempo") + "\n\n";
+        Files.writeString(shop.resolve(RackIO.DEFAULT_FILENAME), pulled);
+        go.countDown();
+        settle();
+
+        assertThat(person.told).hasSize(1);
+        assertThat(Files.readString(shop.resolve(RackIO.DEFAULT_FILENAME))).isEqualTo(pulled);
+
+        unsavedDevice();
+        edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+        settle();
+        assertThat(person.told).as("the blog has no part in it").hasSize(1);
+        assertThat(typesIn(blog)).containsExactly("http", "sonar");
+    }
+
+    @Test
+    @DisplayName("Save Patch while another project is being opened on a thread of its own does not give it the rack of the one before")
+    void savedWhileOpening() throws Exception {
+        String shopBefore = Files.readString(shop.resolve(RackIO.DEFAULT_FILENAME));
+        String blogBefore = Files.readString(blog.resolve(RackIO.DEFAULT_FILENAME));
+        java.lang.reflect.Field trusted = RackService.class.getDeclaredField("trusted");
+        trusted.setAccessible(true);
+        Object was = trusted.get(null);
+        List<String> pressed = new ArrayList<>();
+        java.util.function.Predicate<File> meanwhile = folder -> {
+            if (pressed.isEmpty() && !SwingUtilities.isEventDispatchThread()) {
+                pressed.add(folder.getName());
+                try {
+                    edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+            }
+            return false;
+        };
+        trusted.set(null, meanwhile);
+        CountDownLatch go = holdLane();
+        try {
+            rack.setProjectDir(blog.toFile()); // as the platform does it: not on the event thread
+        } finally {
+            go.countDown();
+            trusted.set(null, was);
+        }
+        settle();
+
+        assertThat(pressed).as("the blog was named, and the shop's rack still stood").containsExactly("blog");
+        assertThat(Files.readString(blog.resolve(RackIO.DEFAULT_FILENAME))).isEqualTo(blogBefore);
+        assertThat(Files.readString(shop.resolve(RackIO.DEFAULT_FILENAME))).isEqualTo(shopBefore);
+        assertThat(types()).containsExactly("http");
+        assertThat(person.told).containsExactly(Bundle.RackTopComponent_saveWhileOpening());
+    }
+
     @Test
     @DisplayName("another project was opened and nothing in it was changed: nothing is unsaved, so nothing is asked")
     void nothingUnsavedInTheNextProject() throws Exception {
