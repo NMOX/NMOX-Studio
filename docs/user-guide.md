@@ -3033,11 +3033,16 @@ keeps a chord in that profile too.
   a one-click kill for the squatter on 3000. It asks `lsof` on macOS and
   Linux and `netstat` on Windows; where that program is missing or fails
   it says COULD NOT LOOK, and VIEW says why. A program Windows does not
-  name is shown as `?`, and SONAR leaves it alone.
+  name is shown as `?`, and SONAR leaves it alone. Two programs can hold one
+  port, each on an address of its own; both are listed.
 - **A secret that was not saved.** The keychain can be locked, you can
   answer its question with Deny, or a Linux can have none. When a key,
   token or password you typed was not kept, a notification says so. The
   app uses it until you quit and asks for it again after that.
+- **A secret that was not deleted.** The keychain can refuse that as well. The
+  app does not use the secret any more, a notification says that it is still
+  there, and the next start asks the keychain again. Its name in the
+  keychain begins with `nmox`, if you want to delete it there yourself.
 - **Never-clobber files.** Every studio workspace file
   (`.nmoxrack.json`, `.nmoxapi.json`, `.nmoxdb.json`, `.nmoxweb3.json`,
   `.nmoxinfra.json`, `.nmoxtasks.json`, `.nmoxblocks.json`) reloads when

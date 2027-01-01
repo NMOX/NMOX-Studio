@@ -4,6 +4,37 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.24] - 2027-01-01
+
+**A secret you removed stays removed, and MONITOR shows an error as an error.**
+Small things that earlier reviews had left on the list, and tests that no
+longer write into your home folder.
+
+### Fixed
+
+- **A secret you removed is not used again when the keychain refuses to delete
+  it.** The keychain can be locked, or its question answered with Deny. NMOX
+  Studio said nothing then, and the secret came back with the next read. Now
+  nobody is given it, a notification says that it is still in the keychain,
+  and the next start asks the keychain once more.
+- **MONITOR shows an error line in red over a patched cable too,** and lights
+  ERR. Both came in green until now, unless MONITOR was listening on its own.
+- **SONAR shows both programs** when two hold the same port, each on an address
+  of its own. It showed one of them, so you could end the wrong one.
+- **Run, Build and Test find a project that is one folder down** for every kind
+  of project, as IGNITION does. Only Python and PHP did; the others started in
+  the folder above, where there is nothing to start.
+- **The light on a chosen block's code in Block Studio** takes the new theme's
+  colour when you change the theme, and not only at the next choice.
+
+### For contributors
+
+- **No test writes into your home folder.** The tests of every module but
+  `application` get a home of their own, `target/test-home`. Some made `~/NMOX`
+  and `~/.nmox` in yours, and another test then left itself out because of them.
+- The script that makes the guide's pictures ends the shop's server on port
+  8080 when it had to kill the app, and only the one it started.
+
 ## [3.24.23] - 2027-01-01
 
 **What you typed is not lost when your answer comes too late, and `nmox` in
@@ -29126,6 +29157,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.24]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.23...v3.24.24
 [3.24.23]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.22...v3.24.23
 [3.24.22]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.21...v3.24.22
 [3.24.21]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.20...v3.24.21

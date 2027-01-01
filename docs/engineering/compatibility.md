@@ -132,6 +132,10 @@ runs a stranger's code, so nothing but the user's own yes may write one. It
 lies in `org/nmox/studio/rack/service`, written out in `core`'s `TrustStore`
 since the class left that package; `TrustNodeTest` holds the name.
 
+`nmox/secrets/removed` holds a fingerprint of each keychain name whose secret
+was removed and which the keychain did not delete. Losing it means that such a
+secret is used again.
+
 ## Module names
 
 Installed copies ask the update centre for these eleven by name. A module

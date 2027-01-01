@@ -20,6 +20,23 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.24
+
+Ledger 177 (the tests that left themselves out by the weather), and what was
+ours of 179 and 183.
+
+1. **A skipped test is a question, and its reason is in the report.** The ledger
+   said that nobody knew which test it was. The soak's logs name each class with
+   a skip, and comparing its builds named both.
+2. **A measurement that cannot fail proves nothing.** The first run with a
+   throwaway home was green and left nothing behind, because the property had
+   reached Maven and never the tests. The report of one test named the real
+   home. Look there before believing an empty folder.
+3. **The home folder is the machine's, so the tests get their own.** Mending the
+   one test that wrote into it would have left the next one free to do the same.
+4. **What reports nothing has to be asked.** `Keyring.delete` says nothing when
+   it is refused, as `save` does. After a delete the name is read once more.
+
 ## 2027-01-01: v3.24.23
 
 Ledger 185 (`nmox` in PowerShell), 181 (what the questions left) and 189 (the

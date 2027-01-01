@@ -30,6 +30,29 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.24 (2027-01-01)
+
+### 177. Two builds of one commit do not skip the same number of tests
+Status: closed v3.24.24
+
+Between identical builds the count of skipped tests differed by one or two, on
+Windows (330 to 332) and on Linux (154 and 155). On Linux it went by the order
+of the classes: 155 in the order of the folder and 154 in the reverse one, in
+ten builds of ten (3.24.11). So a class left something behind that another one
+looked for.
+
+It was two tests.
+
+- `DefaultWorkspaceTest.realHomeUntouched` left itself out where `~/NMOX`
+  exists. Tests of Project Studio made that folder in the home of whoever ran
+  them, and `~/.nmox/learn` with it. In one order they ran first. On a
+  developer's machine the test had never run at all. It has a folder of its own
+  now, and so has every module but `application`: `user.home` is
+  `target/test-home`.
+- `DockerIntegrationTest` left itself out when Docker on GitHub's Windows
+  machine did not answer yet, in four builds of ten. It waits there for at most
+  a minute and a half.
+
 ## Closed by 3.24.23 (2027-01-01)
 
 ### 189. Lines without an open bracket that still double the time

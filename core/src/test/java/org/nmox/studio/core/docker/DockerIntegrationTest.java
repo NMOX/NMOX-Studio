@@ -17,10 +17,11 @@ class DockerIntegrationTest {
     @BeforeAll
     static void requireDaemon() throws Exception {
         String v = DockerClient.getDefault().engineVersion().get();
-        // GitHub's Windows machines start their daemon while the build runs
-        // already, so whether this ran was the weather (ledger 177)
+        // GitHub's Windows machines have a daemon that did not answer yet in
+        // four builds of ten, so whether this ran was the weather (ledger 177)
+        boolean itWillCome = System.getenv("CI") != null && System.getProperty("os.name").startsWith("Windows");
         long until = System.nanoTime() + java.time.Duration.ofSeconds(90).toNanos();
-        while (v == null && System.getenv("CI") != null && System.nanoTime() < until) {
+        while (v == null && itWillCome && System.nanoTime() < until) {
             Thread.sleep(1000);
             v = DockerClient.getDefault().engineVersion().get();
         }
