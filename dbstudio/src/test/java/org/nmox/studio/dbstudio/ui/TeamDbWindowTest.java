@@ -93,15 +93,11 @@ class TeamDbWindowTest {
     }
 
     private static void run(DbStudioTopComponent window, String sql) throws Exception {
-        Object holder = WindowSource.holder(window, "recordRun");
-        Method record = holder.getClass().getDeclaredMethod(
-                "recordRun", String.class, String.class);
-        record.setAccessible(true);
         Method save = DbStudioTopComponent.class.getDeclaredMethod("saveWorkspace");
         save.setAccessible(true);
         SwingUtilities.invokeAndWait(() -> {
             try {
-                record.invoke(holder, sql, "SQLite");
+                window.runHistory.ran(sql, "SQLite", window.boundDir(), List.of(), () -> { });
                 save.invoke(window);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
@@ -172,17 +168,8 @@ class TeamDbWindowTest {
         assertThat(f.setLastModified(marker)).isTrue();
         DbStudioTopComponent window = bound(dir);
 
-        Object holder = WindowSource.holder(window, "recordRun");
-        Method record = holder.getClass().getDeclaredMethod(
-                "recordRun", String.class, String.class);
-        record.setAccessible(true);
-        SwingUtilities.invokeAndWait(() -> {
-            try {
-                record.invoke(holder, "SELECT salary FROM payroll;", "SQLite");
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> window.runHistory.ran("SELECT salary FROM payroll;", "SQLite", window.boundDir(),
+                List.of(), () -> { }));
         flushSaveLane();
 
         assertThat(f.lastModified()).as("a Run no longer rewrites the committed file")

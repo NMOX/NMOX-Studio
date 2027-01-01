@@ -1,5 +1,7 @@
 package org.nmox.studio.rack.mcp;
 
+import java.nio.file.FileVisitResult;
+import org.nmox.studio.core.util.Trees;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -8,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.stream.Stream;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -146,31 +147,46 @@ final class TextSearch {
 
     /** Files under root in walk order; true when the file cap stopped the walk. */
     private static boolean collect(Path root, List<Path> into) {
-        try (Stream<Path> walk = Files.walk(root, MAX_DEPTH)) {
-            for (Path p : (Iterable<Path>) walk::iterator) {
-                if (Files.isDirectory(p)) {
-                    continue;
+        boolean[] capped = {false};
+        try {
+            Trees.walk(root, MAX_DEPTH, false, (p, own, link) -> {
+                if (!p.equals(root) && SKIP_DIRS.contains(p.getFileName().toString())) {
+                    return FileVisitResult.SKIP_SUBTREE;
                 }
-                boolean skipped = false;
-                for (Path part : root.relativize(p)) {
-                    if (SKIP_DIRS.contains(part.toString())) {
-                        skipped = true;
-                        break;
-                    }
-                }
-                if (skipped || isSecretBearing(p.getFileName().toString())) {
-                    continue;
+                if (own.isDirectory() || isSecretBearing(p.getFileName().toString()) || link && !staysInside(root, p)) {
+                    return FileVisitResult.CONTINUE;
                 }
                 if (into.size() >= MAX_FILES) {
-                    return true;
+                    capped[0] = true;
+                    return FileVisitResult.TERMINATE;
                 }
                 into.add(p);
-            }
+                return FileVisitResult.CONTINUE;
+            });
         } catch (IOException | java.io.UncheckedIOException e) {
             // an unreadable subtree ends the walk where it stands
             return true;
         }
-        return false;
+        return capped[0];
+    }
+
+    /** Whether a link is another name for a file the walk would have listed itself. */
+    private static boolean staysInside(Path root, Path link) {
+        try {
+            Path real = link.toRealPath();
+            Path project = root.toRealPath();
+            if (!Files.isRegularFile(real) || !real.startsWith(project) || isSecretBearing(real.getFileName().toString())) {
+                return false;
+            }
+            for (Path part : project.relativize(real)) {
+                if (SKIP_DIRS.contains(part.toString())) {
+                    return false; // .git/config may name a token
+                }
+            }
+            return true;
+        } catch (IOException leadsNowhere) {
+            return false;
+        }
     }
 
     /** The file's text, or null when it is over the cap or binary. */

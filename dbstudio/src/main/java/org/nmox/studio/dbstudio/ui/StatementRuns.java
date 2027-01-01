@@ -33,6 +33,7 @@ import static org.nmox.studio.dbstudio.ui.DbStudioTopComponent.noBackend;
  */
 @Messages({
     "DbStudioTopComponent_runEndedElsewhere=What you ran in {0} has ended; its results are not shown in this project",
+    "DbStudioTopComponent_runEndedElsewhereKept=What you ran in {0} has ended; its results are not shown in this project, and the run is in that project''s history",
     "DbStudioTopComponent_consoleEmpty=Console is empty — type a query first",
     "DbStudioTopComponent_nothingToRun=Nothing to run",
     "DbStudioTopComponent_running=Running…",
@@ -102,6 +103,7 @@ final class StatementRuns {
         window.refreshActions();
         window.status(Bundle.DbStudioTopComponent_running(), Color.GRAY);
         java.io.File asked = window.boundDir();
+        List<org.nmox.studio.dbstudio.io.DbWorkspaceIO.HistoryEntry> before = window.runHistory.persistedHistory;
         long started = System.currentTimeMillis();
         window.lane(spec).post(() -> {
             DbBackend backend;
@@ -134,9 +136,11 @@ final class StatementRuns {
             SwingUtilities.invokeLater(() -> {
                 window.running = false;
                 clearTicket(ticket);
+                window.runHistory.ran(text, engineLabel(spec), asked, before,
+                        () -> window.status(Bundle.DbStudioTopComponent_runEndedElsewhereKept(asked.getName()), Color.GRAY));
                 if (!asked.equals(window.boundDir())) {
-                    // the window reads another project by now: these rows, this text and
-                    // its history are not that one's (the connection went when it changed)
+                    // the window reads another project by now: these rows
+                    // are not that one's (the connection went when it changed)
                     if (backend != null) {
                         window.leftTheWindow(spec, backend); // closes what was dialled late
                     }
@@ -145,7 +149,6 @@ final class StatementRuns {
                     window.recheckDeferredExternal();
                     return;
                 }
-                window.runHistory.ran(text, engineLabel(spec));
                 window.results.showResults(spec, tabs, totalMs);
                 if (ticket.cancelled() && !tabs.isEmpty()) {
                     // what became of a cancelled script is on its last tab; the first one

@@ -79,7 +79,18 @@ class WorkspacesContainmentTest {
     void walkFollowsNoLink() throws IOException {
         String src = Files.readString(Path.of("src/main/java/org/nmox/studio/rack/devices/Workspaces.java"));
         String walk = src.substring(src.indexOf("private static void walk("));
-        assertThat(walk.substring(0, walk.indexOf("File[] children")))
-                .contains("java.nio.file.Files.isSymbolicLink(dir.toPath())");
+        assertThat(walk.substring(0, walk.indexOf("walk(child, depth - 1, out)")))
+                .contains("if (!Trees.isLink(child.toPath())) {");
+        assertThat(src.substring(0, src.indexOf("walk(base, MAX_DEPTH, dirs)"))).contains("!Trees.isLink(base.toPath())");
+    }
+
+    @Test
+    @DisplayName("a project opened through a link has its ** packages too (3.24.26)")
+    void openedThroughALink() throws IOException {
+        Path repo = tmp.resolve("real");
+        write(repo.resolve("package.json"), "{\"workspaces\":[\"**\"]}");
+        write(repo.resolve("libs/a/package.json"), "{\"name\":\"a\"}");
+        Path opened = org.nmox.studio.testsupport.LinkedFolder.make(tmp.resolve("opened"), repo);
+        assertThat(Workspaces.packages(opened.toFile())).containsOnlyKeys("a");
     }
 }

@@ -1,7 +1,8 @@
 package org.nmox.studio.web3.engine;
 
+import java.nio.file.FileVisitResult;
+import org.nmox.studio.core.util.Trees;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -12,7 +13,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Stream;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.nmox.studio.web3.model.AbiEntry;
@@ -129,10 +129,13 @@ public final class ArtifactScanner {
         if (!Files.isDirectory(root)) {
             return;
         }
-        try (Stream<Path> paths = Files.walk(root, MAX_DEPTH)) {
-            paths.filter(Files::isRegularFile)
-                    .filter(p -> !p.toString().contains("build-info"))
-                    .forEach(p -> collect(p, byName));
+        try {
+            Trees.walk(root, MAX_DEPTH, false, (p, own, link) -> {
+                if (!own.isDirectory() && Files.isRegularFile(p) && !p.toString().contains("build-info")) {
+                    collect(p, byName);
+                }
+                return FileVisitResult.CONTINUE;
+            });
         } catch (IOException | RuntimeException walkFailed) {
             LOG.log(Level.FINE, "Artifact scan of " + root + " stopped early", walkFailed);
         }

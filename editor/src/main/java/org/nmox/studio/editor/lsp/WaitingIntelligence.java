@@ -1,16 +1,12 @@
 package org.nmox.studio.editor.lsp;
 
+import org.nmox.studio.core.util.Trees;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -213,37 +209,23 @@ public final class WaitingIntelligence implements TrustWaiters {
         int[] visited = {0};
         Path root = folder.toPath();
         try {
-            Files.walkFileTree(root, EnumSet.noneOf(FileVisitOption.class), MAX_DEPTH, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
-                    if (++visited[0] > maxEntries) {
-                        return FileVisitResult.TERMINATE;
-                    }
-                    String name = dir.getFileName() == null ? "" : dir.getFileName().toString();
-                    return !dir.equals(root) && (name.startsWith(".") || HeavyDirs.isHeavy(name))
+            Trees.walk(root, MAX_DEPTH, true, (entry, attrs, link) -> {
+                if (++visited[0] > maxEntries) {
+                    return FileVisitResult.TERMINATE;
+                }
+                String name = entry.getFileName() == null ? "" : entry.getFileName().toString();
+                if (attrs.isDirectory()) {
+                    return !entry.equals(root) && (name.startsWith(".") || HeavyDirs.isHeavy(name))
                             ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
                 }
-
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    if (++visited[0] > maxEntries) {
-                        return FileVisitResult.TERMINATE;
+                int dot = name.lastIndexOf('.');
+                if (dot > 0 && attrs.isRegularFile()) {
+                    String extension = name.substring(dot + 1).toLowerCase(Locale.ROOT);
+                    if (asked.contains(extension)) {
+                        found.add(extension);
                     }
-                    String name = file.getFileName().toString();
-                    int dot = name.lastIndexOf('.');
-                    if (dot > 0 && attrs.isRegularFile()) {
-                        String extension = name.substring(dot + 1).toLowerCase(Locale.ROOT);
-                        if (asked.contains(extension)) {
-                            found.add(extension);
-                        }
-                    }
-                    return FileVisitResult.CONTINUE;
                 }
-
-                @Override
-                public FileVisitResult visitFileFailed(Path file, IOException unreadable) {
-                    return FileVisitResult.CONTINUE;
-                }
+                return FileVisitResult.CONTINUE;
             });
         } catch (IOException | RuntimeException unreadable) {
             // what was found before the walk stopped is still true

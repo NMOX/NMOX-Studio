@@ -450,6 +450,13 @@ class CollectionRunWindowTest {
                 System.setProperty("user.home", home);
             }
             assertThat(SecretWindowFixture.workspace(window).history).isEmpty();
+            assertThat(kept(project)).as("it went out, so its own project remembers it").containsExactly("one 200");
+            assertThat(org.openide.awt.StatusDisplayer.getDefault().getStatusText()).isEqualTo(Bundle.ApiClientTopComponent_sendLeftKept("one"));
+            org.nmox.studio.core.util.PersonalState.write(project, WorkspaceIO.PERSONAL_STUDIO, WorkspaceIO.personalJson(new Workspace()));
+            apply(window, WorkspaceFile.readWorkspace(project), project);
+            assertThat(SecretWindowFixture.workspace(window).history).as("it was on the disk, and was cleared there since").isEmpty();
+            apply(window, WorkspaceFile.readWorkspace(another), another);
+            assertThat(kept(another)).isEmpty();
             assertThat(SecretWindowFixture.strip(window)).isBlank();
             assertThat(((JButton) SecretWindowFixture.field(window, "sendButton")).getText()).isEqualTo("Send");
         }
@@ -578,6 +585,111 @@ class CollectionRunWindowTest {
             }
             assertThat(f.seen).as("it did go out").hasSize(1);
             assertThat(SecretWindowFixture.workspace(window).history).isEmpty();
+            assertThat(kept(project)).as("its own project remembers it").containsExactly("one 200");
+            assertThat(kept(another)).isEmpty();
         }
+    }
+
+    /** This person's history of a project as it is on the disk: name and status, newest first. */
+    private static List<String> kept(File dir) {
+        Workspace w = new Workspace();
+        WorkspaceIO.applyPersonal(w, org.nmox.studio.core.util.PersonalState.read(dir, WorkspaceIO.PERSONAL_STUDIO));
+        return w.history.stream().map(e -> e.name + " " + e.status).toList();
+    }
+
+    @Test
+    @DisplayName("back in the first project when the answer lands: the send is on its list, and the next one keeps it")
+    void theProjectIsReadAgainWhenTheAnswerLands(@TempDir File another) throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            WorkspaceIO.save(another, workspace(f.port, request("theirs", "{{base}}/theirs")));
+            ApiClientTopComponent window = open(f, workspace(f.port, request("one", "{{base}}/one")));
+            Workspace first = SecretWindowFixture.workspace(window);
+            first.history.add(org.nmox.studio.apiclient.model.SendHistory.of(5, request("older", "/older"), 204, 1));
+            first.activeEnvironment = "Local";
+            assertThat(kept(project)).as("only the window has the older row").isEmpty();
+            SwingUtilities.invokeAndWait(() -> window.showInTree(first.collections.get(0).requests.get(0)));
+            WorkspaceFile.Loaded began = WorkspaceFile.readWorkspace(project);
+            Held held = new Held(window);
+            press(window, "send");
+            held.awaitOut();
+            apply(window, WorkspaceFile.readWorkspace(another), another);
+            held.goOn.countDown();
+            f.await("the answer lands", () -> !(boolean) SecretWindowFixture.field(window, "sending"));
+            f.settle(window);
+            assertThat(kept(project)).as("the late send does not replace what only the window had")
+                    .containsExactly("one 200", "older 204");
+            Workspace disk = new Workspace();
+            WorkspaceIO.applyPersonal(disk, org.nmox.studio.core.util.PersonalState.read(project, WorkspaceIO.PERSONAL_STUDIO));
+            assertThat(disk.activeEnvironment).as("the chosen environment stays chosen").isEqualTo("Local");
+
+            apply(window, began, project);
+            assertThat(SecretWindowFixture.workspace(window).history).extracting(e -> e.name).containsExactly("one");
+            apply(window, WorkspaceFile.readWorkspace(project), project);
+            assertThat(SecretWindowFixture.workspace(window).history).as("once, not twice").extracting(e -> e.name)
+                    .containsExactly("one", "older");
+        }
+    }
+
+    private void record(ApiClientTopComponent window, String name, int size) throws Exception {
+        Workspace asked = SecretWindowFixture.workspace(window);
+        SwingUtilities.invokeAndWait(() -> {
+            Request sent = request(name, "/" + name);
+            sent.body = "x".repeat(size);
+            window.recordHistory(sent, 200, 1, project, asked, () -> { });
+        });
+    }
+
+    @Test
+    @DisplayName("sends that fell off the end of a full document do not come back on top when the project is read again")
+    void whatTheDiskDroppedStaysDropped() throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port));
+            for (int i = 1; i <= 6; i++) {
+                record(window, "s" + i, 300 * 1024);
+            }
+            f.settle(window);
+            assertThat(kept(project)).containsExactly("s6 200", "s5 200", "s4 200");
+            SwingUtilities.invokeAndWait(window::loadWorkspace); // as after a pull
+            assertThat(SecretWindowFixture.workspace(window).history).extracting(e -> e.name).containsExactly("s6", "s5", "s4");
+            record(window, "s7", 10);
+            f.settle(window);
+            assertThat(kept(project)).containsExactly("s7 200", "s6 200", "s5 200", "s4 200");
+        }
+    }
+
+    @Test
+    @DisplayName("a history that was cleared under the project's other name stays cleared")
+    void clearedUnderItsOtherName(@TempDir File links) throws Exception {
+        try (SecretWindowFixture f = new SecretWindowFixture(personal)) {
+            ApiClientTopComponent window = open(f, workspace(f.port));
+            record(window, "private", 10);
+            f.settle(window);
+            File alias = org.nmox.studio.testsupport.LinkedFolder.make(new File(links, "alias").toPath(), project.toPath()).toFile();
+            apply(window, WorkspaceFile.readWorkspace(alias), alias);
+            assertThat(SecretWindowFixture.workspace(window).history).hasSize(1);
+            Workspace shown = SecretWindowFixture.workspace(window);
+            SwingUtilities.invokeAndWait(() -> { // as Clear does after its question
+                shown.history.clear();
+                window.savePersonal();
+            });
+            f.settle(window);
+            apply(window, WorkspaceFile.readWorkspace(project), project);
+            assertThat(SecretWindowFixture.workspace(window).history).isEmpty();
+        }
+    }
+
+    private static void apply(ApiClientTopComponent window, WorkspaceFile.Loaded loaded, File dir) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                var apply = ApiClientTopComponent.class.getDeclaredMethod("applyWorkspace", WorkspaceFile.Loaded.class, File.class);
+                apply.setAccessible(true);
+                var bound = org.nmox.studio.apiclient.api.ProjectRebind.class.getDeclaredField("bound");
+                bound.setAccessible(true);
+                bound.set(SecretWindowFixture.field(window, "rebind"), dir);
+                apply.invoke(window, loaded, dir);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
     }
 }

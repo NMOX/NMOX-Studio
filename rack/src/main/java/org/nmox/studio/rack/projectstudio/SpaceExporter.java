@@ -1,5 +1,7 @@
 package org.nmox.studio.rack.projectstudio;
 
+import java.nio.file.FileVisitResult;
+import org.nmox.studio.core.util.Trees;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -73,22 +75,21 @@ public final class SpaceExporter {
         List<LearningCatalog.SampleFile> out = new ArrayList<>();
         Path root = projectDir.toPath();
         long total = 0;
-        List<Path> candidates;
-        try (var walk = Files.walk(root)) {
-            candidates = walk
-                    .filter(Files::isRegularFile)
-                    .filter(p -> {
-                        for (Path part : root.relativize(p)) {
-                            String s = part.toString();
-                            if (EXCLUDED_DIRS.contains(s) || s.startsWith(".nmox")) {
-                                return false;
-                            }
-                        }
-                        return true;
-                    })
-                    .sorted()
-                    .toList();
-        }
+        List<Path> candidates = new ArrayList<>();
+        Trees.walk(root, Integer.MAX_VALUE, false, (p, own, link) -> {
+            String name = p.getFileName().toString();
+            if (!p.equals(root) && (EXCLUDED_DIRS.contains(name) || name.startsWith(".nmox"))) {
+                return FileVisitResult.SKIP_SUBTREE;
+            }
+            if (link) {
+                // what it leads to is not in this space, and may be nobody's to share
+                skipped.add(root.relativize(p).toString().replace('\\', '/') + " — a link");
+            } else if (own.isRegularFile()) {
+                candidates.add(p);
+            }
+            return FileVisitResult.CONTINUE;
+        });
+        java.util.Collections.sort(candidates);
         for (Path p : candidates) {
             String rel = root.relativize(p).toString().replace('\\', '/');
             if (out.size() >= MAX_FILES) {

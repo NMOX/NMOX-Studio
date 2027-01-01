@@ -427,4 +427,112 @@ class StatementRunsTest {
         assertThat(f.window.specs).isEmpty();
         assertThat(f.window.backends).isEmpty();
     }
+
+    private java.io.File other() throws Exception {
+        return java.nio.file.Files.createDirectory(project.resolve("other")).toFile();
+    }
+
+    private static List<org.nmox.studio.dbstudio.io.DbWorkspaceIO.HistoryEntry> kept(java.io.File dir) {
+        return org.nmox.studio.dbstudio.io.DbWorkspaceIO.personalHistory(org.nmox.studio.core.util.PersonalState.read(
+                dir, org.nmox.studio.dbstudio.io.DbWorkspaceIO.PERSONAL_STUDIO));
+    }
+
+    /** Runs {@code text} in the project, and does {@code meanwhile} when its rows are on their way. */
+    private void runAnd(ConnectionSpec spec, String text, Meanwhile meanwhile) throws Exception {
+        after(spec, "gaveUp", new java.util.ArrayList<>(), meanwhile);
+        run(text);
+        f.saved();
+    }
+
+    @Test
+    @DisplayName("a run that ends after its project was left is in that project's history, and not in this one's")
+    void aRunOfAProjectThatWasLeft() throws Exception {
+        ConnectionSpec shop = f.sqlite("shop");
+        run("SELECT 1;");
+        java.io.File other = other();
+        runAnd(shop, "SELECT * FROM t;", answer -> {
+            f.onEdt(() -> {
+                f.apply(other);
+                return null;
+            });
+            // and another window of the app's wrote to it since
+            f.saved();
+            org.nmox.studio.core.util.PersonalState.write(project.toFile(), org.nmox.studio.dbstudio.io.DbWorkspaceIO.PERSONAL_STUDIO,
+                    org.nmox.studio.dbstudio.io.DbWorkspaceIO.personalJson(org.nmox.studio.dbstudio.io.WorkspaceEdits.withRun(
+                            kept(project.toFile()), new org.nmox.studio.dbstudio.io.DbWorkspaceIO.HistoryEntry("SELECT 'since';", "SQLite", 7))));
+            return answer;
+        });
+        assertThat(f.status()).contains(project.getFileName().toString()).contains("history");
+        javax.swing.DefaultListModel<ConsoleHistory.Entry> shown = f.field("historyModel");
+        assertThat(shown.getSize()).as("the open project ran nothing").isZero();
+        assertThat(kept(other)).isNull();
+        assertThat(kept(project.toFile())).extracting(e -> e.text()).containsExactly("SELECT * FROM t;", "SELECT 'since';", "SELECT 1;");
+        assertThat(kept(project.toFile()).get(0).engine()).isEqualTo("SQLite");
+    }
+
+    @Test
+    @DisplayName("a history that no file of this person's holds yet is not replaced by the one late run")
+    void theHistoryOfAnOlderVersionStays() throws Exception {
+        ConnectionSpec shop = f.sqlite("shop");
+        f.onEdt(() -> f.window.backendFor(project.toFile(), shop)); // connected, and nothing was run yet
+        f.press("seed", List.of(new org.nmox.studio.dbstudio.io.DbWorkspaceIO.HistoryEntry("SELECT 'old';", "SQLite", 5)));
+        assertThat(kept(project.toFile())).as("only the window has it").isNull();
+        java.io.File other = other();
+        runAnd(shop, "SELECT * FROM t;", answer -> {
+            f.onEdt(() -> {
+                f.apply(other);
+                return null;
+            });
+            return answer;
+        });
+        assertThat(kept(project.toFile())).extracting(e -> e.text()).containsExactly("SELECT * FROM t;", "SELECT 'old';");
+    }
+
+    @Test
+    @DisplayName("a run that ends while its project is being read again is on the list, and the next run keeps it")
+    void aRunThatEndsWhileItsProjectIsRead() throws Exception {
+        ConnectionSpec shop = f.sqlite("shop");
+        run("SELECT 1;");
+        f.saved();
+        long began = org.nmox.studio.core.util.SinceRead.begins();
+        List<org.nmox.studio.dbstudio.io.DbWorkspaceIO.HistoryEntry> read = kept(project.toFile());
+        java.io.File other = other();
+        runAnd(shop, "SELECT * FROM t;", answer -> {
+            f.onEdt(() -> {
+                f.apply(other);
+                return null;
+            });
+            return answer;
+        });
+        // the reading of the first project began before the run ended, and arrives now
+        java.io.File dir = project.toFile();
+        f.window.runHistory.readingBegan = began;
+        f.press("applyReloadedWorkspace", dir, org.nmox.studio.dbstudio.io.DbWorkspaceIO.loadWorkspaceGuarded(dir),
+                org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(project.resolve(".nmoxdb.json").toFile()), read);
+        javax.swing.DefaultListModel<ConsoleHistory.Entry> shown = f.field("historyModel");
+        assertThat(java.util.Collections.list(shown.elements())).extracting(ConsoleHistory.Entry::text)
+                .containsExactly("SELECT * FROM t;", "SELECT 1;");
+        f.sqlite("more");
+        run("SELECT 2;");
+        f.saved();
+        assertThat(kept(dir)).extracting(e -> e.text()).containsExactly("SELECT 2;", "SELECT * FROM t;", "SELECT 1;");
+    }
+
+    @Test
+    @DisplayName("a run that ends under a reading of its own project that began before is not lost with the old list")
+    void aRunUnderAReadingOfItsOwnProject() throws Exception {
+        f.sqlite("shop");
+        run("SELECT 1;");
+        f.saved();
+        long began = org.nmox.studio.core.util.SinceRead.begins();
+        List<org.nmox.studio.dbstudio.io.DbWorkspaceIO.HistoryEntry> read = kept(project.toFile());
+        run("SELECT * FROM t;");
+        java.io.File dir = project.toFile();
+        f.window.runHistory.readingBegan = began;
+        f.press("applyReloadedWorkspace", dir, org.nmox.studio.dbstudio.io.DbWorkspaceIO.loadWorkspaceGuarded(dir),
+                org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(project.resolve(".nmoxdb.json").toFile()), read);
+        javax.swing.DefaultListModel<ConsoleHistory.Entry> shown = f.field("historyModel");
+        assertThat(java.util.Collections.list(shown.elements())).extracting(ConsoleHistory.Entry::text)
+                .containsExactly("SELECT * FROM t;", "SELECT 1;");
+    }
 }

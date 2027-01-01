@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.projectstudio;
 
+import org.nmox.studio.testsupport.LinkedFolder;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -139,4 +140,16 @@ class SpaceExporterTest {
         assertThat(write).as("the write exists").isGreaterThan(gate);
     }
 
+    @Test
+    @DisplayName("what the space only links to is not exported, and is named (3.24.26)")
+    void linksStayHere(@TempDir Path tmp) throws Exception {
+        Path out = Files.createDirectory(tmp.resolve("private"));
+        Files.writeString(out.resolve("letters.txt"), "private");
+        Path space = Files.createDirectory(tmp.resolve("space"));
+        Files.writeString(space.resolve("app.js"), "one");
+        LinkedFolder.make(space.resolve("docs"), out);
+        List<String> skipped = new ArrayList<>();
+        assertThat(SpaceExporter.gather(space.toFile(), skipped)).extracting(LearningCatalog.SampleFile::path).containsExactly("app.js");
+        assertThat(skipped).containsExactly("docs \u2014 a link");
+    }
 }

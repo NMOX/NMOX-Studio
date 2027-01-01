@@ -104,6 +104,7 @@ final class CollectionRunner {
         window.verdict(Bundle.ApiClientTopComponent_runAt(mine.rows().size() + 1, mine.total(), live.name), Color.GRAY);
         asking = live.name;
         File from = window.boundDir();
+        org.nmox.studio.apiclient.model.ApiModel.Workspace asked = window.workspace;
         window.sendPath.send(live, mine.environment(), new Landing() {
             @Override
             public void refused(String why, boolean byThePerson) {
@@ -135,11 +136,9 @@ final class CollectionRunner {
                 goOn(() -> mine.answered(live, ApiResponse.failure(0, message), List.of(), null));
             }
 
-            /** What went out is in this project's history, whether or not the run is still there to hear of it. */
+            /** What went out is in the history of the project it went out from, whether or not the run or the project is still there. */
             private void remember(Request sent, int status, long millis) {
-                if (java.util.Objects.equals(from, window.boundDir())) {
-                    window.recordHistory(sent, status, millis);
-                }
+                window.recordHistory(sent, status, millis, from, asked, () -> { });
             }
 
             private void goOn(Runnable told) {

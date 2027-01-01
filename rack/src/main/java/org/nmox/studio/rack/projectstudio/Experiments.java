@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.projectstudio;
 
+import org.nmox.studio.core.util.Trees;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -144,18 +145,7 @@ public final class Experiments {
      * the EDT (the v1.33.1 law) and paint the answer when it lands.
      */
     public static long sizeOf(File experiment) {
-        long[] total = {0};
-        try (var walk = Files.walk(experiment.toPath())) {
-            walk.forEach(p -> {
-                File f = p.toFile();
-                if (f.isFile()) {
-                    total[0] += f.length();
-                }
-            });
-        } catch (IOException partial) {
-            // a half-walked size is still a useful size
-        }
-        return total[0];
+        return Trees.size(experiment.toPath());
     }
 
     /**
@@ -187,16 +177,11 @@ public final class Experiments {
         requireOwn(experiment);
         File dir = unique(root(), experiment.getName());
         Path from = experiment.toPath();
-        try (var walk = Files.walk(from)) {
-            for (Path src : walk.toList()) {
-                Path dest = dir.toPath().resolve(from.relativize(src));
-                if (Files.isDirectory(src)) {
-                    Files.createDirectories(dest);
-                } else {
-                    Files.copy(src, dest,
-                            java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
-                }
-            }
+        try {
+            Trees.copy(from, dir.toPath());
+        } catch (IOException | RuntimeException half) {
+            Trees.delete(dir.toPath()); // half an experiment is on no shelf
+            throw half;
         }
         Info info = info(experiment);
         Files.writeString(new File(dir, MARKER).toPath(),
@@ -248,7 +233,7 @@ public final class Experiments {
                 d.panic();
             }
         }
-        deleteTree(experiment.toPath());
+        Trees.delete(experiment.toPath());
         if (wasAimedHere) {
             // the v1.290.0 law, which this method missed for ~90 releases
             // while its learning-space sibling carried it (caught live in
@@ -258,14 +243,6 @@ public final class Experiments {
             // delete (aiming first lets watchers and the patch autosave
             // race the removal), quietly (never back into the recents).
             service.openProjectQuietly(LearningSpace.fallbackWorkspace());
-        }
-    }
-
-    private static void deleteTree(Path root) throws IOException {
-        try (var walk = Files.walk(root)) {
-            for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) {
-                Files.deleteIfExists(p);
-            }
         }
     }
 }

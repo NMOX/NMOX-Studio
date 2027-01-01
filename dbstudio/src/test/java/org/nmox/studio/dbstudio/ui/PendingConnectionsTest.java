@@ -106,7 +106,10 @@ class PendingConnectionsTest {
     @Test
     @DisplayName("a run is kept in this person's own file, and the runs of a project that is read replace the last one's")
     void historyBelongsToItsProject() throws Exception {
-        f.press("ran", "SELECT 1;", "SQLite");
+        f.onEdt(() -> {
+            f.window.runHistory.ran("SELECT 1;", "SQLite", project.toFile(), List.of(), () -> { });
+            return null;
+        });
         f.saved();
         assertThat(DbWorkspaceIO.personalHistory(PersonalState.read(project.toFile(), DbWorkspaceIO.PERSONAL_STUDIO)))
                 .extracting(DbWorkspaceIO.HistoryEntry::text).containsExactly("SELECT 1;");

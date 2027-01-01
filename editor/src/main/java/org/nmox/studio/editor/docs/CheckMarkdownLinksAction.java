@@ -1,16 +1,13 @@
 package org.nmox.studio.editor.docs;
 
+import org.nmox.studio.core.util.Trees;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 
 import org.nmox.studio.core.spi.ProjectAim;
@@ -119,37 +116,26 @@ public final class CheckMarkdownLinksAction implements ActionListener {
         int[] tooLarge = {0};
         boolean[] capped = {false};
         try {
-            Files.walkFileTree(root, EnumSet.noneOf(java.nio.file.FileVisitOption.class), MAX_DEPTH,
-                    new SimpleFileVisitor<>() {
-                        @Override
-                        public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes a) {
-                            String n = dir.getFileName() == null ? "" : dir.getFileName().toString();
-                            return !dir.equals(root) && (HeavyDirs.NAMES.contains(n) || n.startsWith("."))
-                                    ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
-                        }
-
-                        @Override
-                        public FileVisitResult visitFile(Path f, BasicFileAttributes a) {
-                            if (!a.isRegularFile() || !MarkdownLinks.isMarkdown(f)) {
-                                return FileVisitResult.CONTINUE;
-                            }
-                            if (a.size() > MAX_BYTES) {
-                                tooLarge[0]++;
-                                return FileVisitResult.CONTINUE;
-                            }
-                            docs.add(f);
-                            if (docs.size() >= MAX_FILES) {
-                                capped[0] = true;
-                                return FileVisitResult.TERMINATE;
-                            }
-                            return FileVisitResult.CONTINUE;
-                        }
-
-                        @Override
-                        public FileVisitResult visitFileFailed(Path f, IOException e) {
-                            return FileVisitResult.CONTINUE;
-                        }
-                    });
+            Trees.walk(root, MAX_DEPTH, true, (f, a, link) -> {
+                if (a.isDirectory()) {
+                    String n = f.getFileName() == null ? "" : f.getFileName().toString();
+                    return !f.equals(root) && (HeavyDirs.NAMES.contains(n) || n.startsWith("."))
+                            ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                }
+                if (!a.isRegularFile() || !MarkdownLinks.isMarkdown(f)) {
+                    return FileVisitResult.CONTINUE;
+                }
+                if (a.size() > MAX_BYTES) {
+                    tooLarge[0]++;
+                    return FileVisitResult.CONTINUE;
+                }
+                docs.add(f);
+                if (docs.size() >= MAX_FILES) {
+                    capped[0] = true;
+                    return FileVisitResult.TERMINATE;
+                }
+                return FileVisitResult.CONTINUE;
+            });
         } catch (IOException e) {
             // the root itself vanished: what was found is what there is
         }

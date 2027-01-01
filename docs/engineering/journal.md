@@ -20,6 +20,30 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.26
+
+Ledger 163 and 170.
+
+1. **"In no test" is where to look first.** The ledger had a junction down as a
+   gap in the tests. The first test with one emptied a folder outside the
+   experiment that was discarded.
+2. **The system has more kinds of link than the word.** `isSymbolicLink` is
+   false for a junction, and `isDirectory` is true without following links. A
+   folder kept by OneDrive is "other" as well and is no link. Only the real path
+   tells them apart.
+3. **A tree is deleted from a list made before.** The old code did that too, and
+   its list was wrong. Whoever walks in order to delete asks of each folder
+   whether it is in here.
+4. **A copy is tried by running it.** Duplicate had a test that found every file.
+   npm's tools are links, and a copy of what they lead to finds none of its parts.
+5. **Reading the class once more found the next one.** Windows deletes no
+   read-only file, and git's objects are all read-only. The name
+   `deleteIfExists` says nothing about it, and the run on Windows did.
+6. **What is missing from a reading may be missing on purpose.** A send that the
+   reading did not hold was put back on top, also when the full document had
+   dropped it or the person had cleared it. The review lost the three newest
+   sends that way. Only what reached the disk after the reading began is put back.
+
 ## 2027-01-01: v3.24.25
 
 Ledger 176 (links on Windows), and the words of 164 and 171.

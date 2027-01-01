@@ -292,7 +292,9 @@ intelligence lives (an Express experiment points at Test in API
 Studio and `process.env.` completion; a Vue one at the SFC style-block
 powers). Keep what turns into something — **File ▸ Experiments…** ▸
 **Promote** moves it out and git-inits it, **Duplicate** forks a full
-copy beside the original to try a second approach, and **Discard** the rest;
+copy beside the original to try a second approach, and **Discard** the rest
+(a folder of yours that one only links to, as `npm install ../mylib` does,
+stays as it is);
 the shelf shows each one's age and its measured disk cost, an empty
 shelf offers to start one, and re-opening an experiment brings its
 walkthrough back. Want the guided path instead? The dialog fronts the
@@ -2042,7 +2044,9 @@ directly, same import, no chooser.
 
 The left panel is tabbed **Collections | History**: every send leaves
 a history row (time, method, the authored `{{var}}` url, status,
-duration — failed sends included, capped at 50). Double-click a row to
+duration — failed sends included, capped at 50). An answer that comes after
+you opened another project is listed in the one it was sent from. Double-click
+a row to
 restore it as a request; the auth token deliberately doesn't ride
 history, so re-enter it.
 
@@ -2097,7 +2101,8 @@ offer when your project's `.env` carries `DB_*`/`DATABASE_URL`, or accept
 the offer when a database container is running in Docker. The console is
 kind-aware (SQL kit for SQL engines, JSON commands for Mongo/Couch), runs
 multiple statements with per-statement result grids, and keeps history
-plus named saved queries. **Edit rows in the grid** — single-table,
+plus named saved queries. A query that ends after you opened another project
+is in the history of the one it was run in. **Edit rows in the grid** — single-table,
 primary-keyed results only (the grid tells you *why* when it's
 read-only), and Apply shows you the exact UPDATE statements before
 touching anything. EXPLAIN is a button. Export any grid to CSV or JSON.
@@ -2432,7 +2437,7 @@ loop without a bill. The Hub keeps its own `known_hosts` under
 arrow keys, Enter and Escape to move without a mouse.
 
 A deploy uploads the project without `node_modules`, `.git`, `.env`
-files and build output, and without what the project's `.dockerignore`
+files, links and build output, and without what the project's `.dockerignore`
 names. What a `COPY` line in the Dockerfile takes from a build folder does go
 along: with `COPY target/*.jar app.jar` the jar is sent and the rest of
 `target` stays. A folder called `build`, `dist`, `out`, `target` or

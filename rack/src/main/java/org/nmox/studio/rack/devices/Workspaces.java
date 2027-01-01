@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.devices;
 
+import org.nmox.studio.core.util.Trees;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -157,7 +158,9 @@ public final class Workspaces {
             String prefix = glob.substring(0, glob.indexOf("**"));
             File base = prefix.isEmpty() ? root
                     : new File(root, prefix.replaceAll("/+$", ""));
-            walk(base, MAX_DEPTH, dirs);
+            if (base == root || !Trees.isLink(base.toPath())) { // the project itself may be opened through one
+                walk(base, MAX_DEPTH, dirs);
+            }
         } else if (glob.endsWith("/*")) {
             File base = new File(root, glob.substring(0, glob.length() - 2));
             File[] children = base.listFiles(File::isDirectory);
@@ -184,9 +187,8 @@ public final class Workspaces {
      */
     private static void walk(File dir, int depth, List<File> out) {
         if (depth < 0 || dir == null || !dir.isDirectory()
-                || java.nio.file.Files.isSymbolicLink(dir.toPath())
                 || org.nmox.studio.core.util.HeavyDirs.isHeavy(dir.getName())) {
-            return;   // (3.3 review) a ** walk never follows a link: its target may be anywhere
+            return;
         }
         if (new File(dir, "package.json").isFile()) {
             out.add(dir);
@@ -196,7 +198,9 @@ public final class Workspaces {
             java.util.Arrays.sort(children,
                     java.util.Comparator.comparing(File::getName));
             for (File child : children) {
-                walk(child, depth - 1, out);
+                if (!Trees.isLink(child.toPath())) { // (3.3 review) a ** walk never follows a link: its target may be anywhere
+                    walk(child, depth - 1, out);
+                }
             }
         }
     }
