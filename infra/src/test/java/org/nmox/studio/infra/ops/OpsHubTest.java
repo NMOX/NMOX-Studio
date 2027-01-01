@@ -1004,9 +1004,9 @@ class OpsHubTest {
     @DisplayName("the event thread never searches the PATH for mosh: it hears no until a worker has looked, and then the answer")
     void moshIsLookedForElsewhere() throws Exception {
         OpsHub hub = new OpsHubFixture().hub;
-        hub.moshOnPath(null);
+        hub.moshHere.found(null);
         List<Boolean> looked = new ArrayList<>();
-        hub.lookForMosh = () -> {
+        hub.moshHere.look = () -> {
             looked.add(java.awt.EventQueue.isDispatchThread());
             return true;
         };

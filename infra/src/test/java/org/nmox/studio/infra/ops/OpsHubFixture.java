@@ -32,7 +32,7 @@ public final class OpsHubFixture {
 
     /** Says whether this machine has mosh, so no test looks at the real PATH. */
     public void mosh(boolean present) {
-        hub.moshOnPath(present);
+        hub.moshHere.found(present);
     }
 
     /** Runs everything queued on both lanes. */
