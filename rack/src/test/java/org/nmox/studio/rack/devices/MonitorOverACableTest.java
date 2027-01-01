@@ -118,6 +118,28 @@ class MonitorOverACableTest {
     }
 
     @Test
+    @DisplayName("the REPL says it too")
+    void theRepl() throws Exception {
+        Rack rack = new Rack();
+        rack.setProjectDir(projectDir.toFile());
+        try {
+            ReplDevice repl = new ReplDevice();
+            Ear ear = new Ear();
+            rack.addDevice(repl);
+            rack.addDevice(ear);
+            assertThat(rack.connect(repl.getPort("out"), ear.getPort("in"))).isNotNull();
+            var emitLine = ReplDevice.class.getDeclaredMethod("emitLine", String.class, boolean.class);
+            emitLine.setAccessible(true);
+            emitLine.invoke(repl, "42", false);
+            emitLine.invoke(repl, "NameError", true);
+            rack.awaitRouterIdle();
+            assertThat(ear.heard).containsExactly(Signal.data("42"), Signal.line("NameError", true));
+        } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
     @DisplayName("over the cable an error line is red and lights ERR; any other is neither")
     void redAndLit() throws Exception {
         ConsoleDevice monitor = new ConsoleDevice();

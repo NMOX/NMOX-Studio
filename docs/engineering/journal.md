@@ -34,7 +34,11 @@ ours of 179 and 183.
    home. Look there before believing an empty folder.
 3. **The home folder is the machine's, so the tests get their own.** Mending the
    one test that wrote into it would have left the next one free to do the same.
-4. **What reports nothing has to be asked.** `Keyring.delete` says nothing when
+4. **A guess about a machine is cheap to measure.** "Docker is not up yet" sounded
+   right, and a wait of ninety seconds was written for it. Eight machines had it
+   up in eight seconds. On one of the next ten the service stood still each time
+   it was asked. The test's own words, once it had any, named the cause.
+5. **What reports nothing has to be asked.** `Keyring.delete` says nothing when
    it is refused, as `save` does. After a delete the name is read once more.
 
 ## 2027-01-01: v3.24.23

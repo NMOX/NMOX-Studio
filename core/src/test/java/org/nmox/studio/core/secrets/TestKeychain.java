@@ -12,6 +12,8 @@ public final class TestKeychain implements KeyringProvider {
     static volatile boolean refuses;
     /** Runs inside the next save, before anything is kept. */
     static volatile Runnable whileSaving;
+    /** Runs inside the next delete, before anything is removed. */
+    static volatile Runnable whileDeleting;
     /** The array the platform handed over last, which it wipes after the call. */
     static volatile char[] handed;
 
@@ -40,9 +42,12 @@ public final class TestKeychain implements KeyringProvider {
 
     @Override
     public void delete(String key) {
-        if (refuses) {
-            return;
+        Runnable first = whileDeleting;
+        if (first != null) {
+            first.run();
         }
-        HELD.remove(key);
+        if (!refuses) {
+            HELD.remove(key);
+        }
     }
 }

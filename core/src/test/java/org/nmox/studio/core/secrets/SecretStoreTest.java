@@ -35,6 +35,8 @@ class SecretStoreTest {
         Keyring.read(NAME); // what an earlier test queued
         TestKeychain.HELD.clear();
         TestKeychain.refuses = false;
+        TestKeychain.whileSaving = null;
+        TestKeychain.whileDeleting = null;
         NoKeychain.chosen = false;
     }
 
@@ -140,6 +142,62 @@ class SecretStoreTest {
         saver.join();
         assertThat(TestKeychain.HELD).containsEntry(NAME, "new");
         assertThat(store.readText(NAME)).isEqualTo("new");
+    }
+
+    @Test
+    @DisplayName("a reader that comes while the secret is being removed is not given it any more")
+    void readWhileItIsRemoved() throws Exception {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        java.util.concurrent.CountDownLatch goOn = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch removing = new java.util.concurrent.CountDownLatch(1);
+        TestKeychain.whileDeleting = () -> {
+            removing.countDown();
+            try {
+                goOn.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException over) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        Thread remover = new Thread(() -> store.delete(NAME));
+        remover.start();
+        try {
+            assertThat(removing.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            TestKeychain.whileDeleting = null;
+            java.util.concurrent.FutureTask<String> reader = new java.util.concurrent.FutureTask<>(() -> store.readText(NAME));
+            new Thread(reader).start();
+            goOn.countDown();
+            assertThat(reader.get(10, java.util.concurrent.TimeUnit.SECONDS)).isEmpty();
+        } finally {
+            goOn.countDown();
+            remover.join();
+        }
+    }
+
+    @Test
+    @DisplayName("a secret saved while the one before it is being removed is there in the next start")
+    void savedWhileItIsRemoved() {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        TestKeychain.whileDeleting = () -> {
+            TestKeychain.whileDeleting = null;
+            TestKeychain.whileSaving = () -> TestKeychain.refuses = false; // the person opened the keychain
+            store.saveToKeychain(NAME, "new".toCharArray(), "a test"); // only queued: it runs after this delete
+        };
+        store.delete(NAME);
+        SecretStore.startAgainForTest();
+        assertThat(store.readText(NAME)).isEqualTo("new");
+    }
+
+    @Test
+    @DisplayName("a system without a keychain has nothing to remember")
+    void removedWhereThereIsNone() {
+        store.saveText(NAME, "held", "a test");
+        NoKeychain.chosen = true;
+        usable.set(false);
+        assertThat(store.delete(NAME)).isTrue();
+        SecretStore.startAgainForTest();
+        assertThat(StillThere.contains(NAME)).isFalse();
     }
 
     @Test

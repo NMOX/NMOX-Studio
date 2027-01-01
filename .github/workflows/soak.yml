@@ -59,6 +59,12 @@ jobs:
           distribution: 'temurin'
           java-version: 25
           cache: maven
+      - name: Start Docker on Windows
+        # on some of GitHub's Windows machines its service stands still, and
+        # DockerIntegrationTest then leaves itself out (ledger 177)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Start-Service docker -ErrorAction Continue
       - name: Build and test, and go on after a red test
         # from PowerShell, as Build and Test starts it on Windows: what Git's bash
         # starts there may list every folder and finds Git's own ssh first

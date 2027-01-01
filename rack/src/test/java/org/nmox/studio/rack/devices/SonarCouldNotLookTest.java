@@ -58,6 +58,13 @@ class SonarCouldNotLookTest {
     }
 
     @Test
+    @DisplayName("a port two programs hold is counted once")
+    void twoOnOnePort() throws Exception {
+        assertThat(faceAfter(new Sweep(List.of(new PortInfo(3000, 1, "node"), new PortInfo(3000, 2, "ruby")), null)))
+                .contains("1 PORTS LISTENING", "DEV: 3000");
+    }
+
+    @Test
     @DisplayName("and when the next sweep can look, the face says what it found")
     void again() throws Exception {
         SonarDevice sonar = new SonarDevice();

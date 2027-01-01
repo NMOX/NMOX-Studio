@@ -49,9 +49,10 @@ It was two tests.
   developer's machine the test had never run at all. It has a folder of its own
   now, and so has every module but `application`: `user.home` is
   `target/test-home`.
-- `DockerIntegrationTest` left itself out when Docker on GitHub's Windows
-  machine did not answer yet, in four builds of ten. It waits there for at most
-  a minute and a half.
+- `DockerIntegrationTest` left itself out in four Windows builds of ten and did
+  not say why. On some of GitHub's Windows machines Docker's service stands
+  still: one of ten that were asked four times each. The test says now what
+  Docker answered, and both workflows start the service first.
 
 ## Closed by 3.24.23 (2027-01-01)
 
