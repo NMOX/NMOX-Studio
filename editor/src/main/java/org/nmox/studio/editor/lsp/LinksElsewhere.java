@@ -9,6 +9,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Locale;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 import org.nmox.studio.core.util.GitFacts;
 
 /**
@@ -25,7 +26,7 @@ import org.nmox.studio.core.util.GitFacts;
  * link, or one too large to look through, waits.
  *
  * <p>The links are read and never followed. One that arrives while the server runs,
- * in the project or beside it, is not seen (ledger 176). Reads the disk: not on the event thread.
+ * or that lies further off, is not seen (ledger 176). Reads the disk: not on the event thread.
  */
 final class LinksElsewhere {
 
@@ -107,7 +108,8 @@ final class LinksElsewhere {
             Files.walkFileTree(top, new SimpleFileVisitor<>() {
                 @Override
                 public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
-                    return count();
+                    // a junction: Windows lets it lead to no other machine, and pnpm makes circles of them
+                    return attrs.isOther() ? FileVisitResult.SKIP_SUBTREE : count();
                 }
 
                 @Override
@@ -144,20 +146,31 @@ final class LinksElsewhere {
     private static boolean leadsElsewhere(Path link, String own) {
         try {
             String machine = machine(target.of(link));
-            return machine != null && !machine.equals(own);
+            return machine != null && ("?".equals(machine) || !machine.equals(own));
         } catch (IOException | RuntimeException unread) {
             return true; // what it says is not known
         }
     }
 
-    /** The machine a path names, in lower case; null when it names none. */
+    /** Names of the system's own that lead to other machines. Java takes the {@code \??\} from before one, and a link to it reads like a folder's. */
+    private static final Pattern SYSTEM = Pattern.compile("\\\\?(global(root|\\?\\?)?|unc|mup|device|lanmanredirector|webdavredirector)\\\\.*",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+    /** What a path of this machine looks like that is written in full. */
+    private static final Pattern FULL = Pattern.compile("([a-z]:|volume\\{).*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+    /** The machine a path names, in lower case, or "?" when it leads through the system to one it does not name; null when it stays here. */
     static String machine(String path) {
         String p = path.replace('/', '\\');
-        if (p.regionMatches(true, 0, "\\\\?\\UNC\\", 0, 8) || p.regionMatches(true, 0, "\\??\\UNC\\", 0, 8)) {
-            p = "\\\\" + p.substring(8);
+        if (p.startsWith("\\??\\") || p.startsWith("\\\\?\\") || p.startsWith("\\\\.\\")) {
+            p = p.substring(4);
+            if (!p.regionMatches(true, 0, "UNC\\", 0, 4)) {
+                return FULL.matcher(p).matches() ? null : "?";
+            }
+            p = "\\\\" + p.substring(4);
         }
-        if (!p.startsWith("\\\\") || p.startsWith("\\\\?\\")) {
-            return null;
+        if (!p.startsWith("\\\\")) {
+            return SYSTEM.matcher(p).matches() ? "?" : null;
         }
         int end = p.indexOf('\\', 2);
         return p.substring(2, end < 0 ? p.length() : end).toLowerCase(Locale.ROOT);

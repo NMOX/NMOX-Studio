@@ -35,7 +35,13 @@ class LinksElsewhereTest {
         assertThat(LinksElsewhere.machine("\\\\?\\UNC\\evil.example\\share")).isEqualTo("evil.example");
         assertThat(LinksElsewhere.machine("\\??\\UNC\\evil.example\\share")).isEqualTo("evil.example");
         assertThat(LinksElsewhere.machine("\\\\evil.example")).isEqualTo("evil.example");
-        for (String here : new String[]{"\\\\?\\C:\\a", "C:\\a", "..\\a", "a", "\\a", "/a", ""}) {
+        // measured on Windows: the system follows these, and Java reads the last two with nothing before the name
+        for (String there : new String[]{"\\\\?\\GLOBALROOT\\Device\\Mup\\evil.example\\s", "\\??\\GLOBAL\\UNC\\evil.example\\s", "\\Device\\Mup\\evil.example\\s",
+            "GLOBALROOT\\Device\\Mup\\evil.example\\s", "GLOBAL\\UNC\\evil.example\\s"}) {
+            assertThat(LinksElsewhere.machine(there)).as(there).isEqualTo("?");
+        }
+        assertThat(LinksElsewhere.machine("\\\\.\\UNC\\evil.example\\s")).isEqualTo("evil.example");
+        for (String here : new String[]{"\\\\?\\Volume{1}\\a", "\\??\\C:\\a", "globals\\a", "devices\\a", "\\\\?\\C:\\a", "C:\\a", "..\\a", "a", "\\a", "/a", ""}) {
             assertThat(LinksElsewhere.machine(here)).as(here).isNull();
         }
     }
@@ -114,5 +120,24 @@ class LinksElsewhereTest {
         Path tmp = Files.createDirectories(above.resolve("project"));
         Files.createSymbolicLink(tmp.resolve("far"), Path.of("\\\\nobody.invalid\\share\\o.d.ts"));
         assertThat(LinksElsewhere.mayLead(tmp.toFile())).isTrue();
+        Files.delete(tmp.resolve("far"));
+        assertThat(LinksElsewhere.mayLead(tmp.toFile())).isFalse();
+        Process mklink = new ProcessBuilder("cmd", "/c", "mklink", "/D", "far", "\\\\?\\GLOBALROOT\\Device\\Mup\\nobody.invalid\\share")
+                .directory(tmp.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        assertThat(mklink.waitFor()).isZero();
+        assertThat(LinksElsewhere.mayLead(tmp.toFile())).as("by the system's own name").isTrue();
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "LAW_DOES_NOT_APPLY: only Windows has junctions")
+    @DisplayName("a junction that goes in a circle, as pnpm makes them, is not entered")
+    void junctions(@TempDir Path above) throws Exception {
+        Path tmp = Files.createDirectories(above.resolve("project"));
+        Process mklink = new ProcessBuilder("cmd", "/c", "mklink", "/J", "round", tmp.toString())
+                .directory(tmp.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        assertThat(mklink.waitFor()).isZero();
+        LinksElsewhere.most = 20;
+        assertThat(LinksElsewhere.mayLead(tmp.toFile())).isFalse();
+        Files.delete(tmp.resolve("round"));
     }
 }

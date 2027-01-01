@@ -6,8 +6,8 @@ All notable changes to NMOX Studio are documented here. The format follows
 
 ## [3.24.25] - 2027-01-01
 
-**On Windows, a link in a folder you do not trust leads no language server to
-another computer.** Two messages about a rack file say more, and the guides say
+**On Windows, a link in a folder you do not trust no longer leads a language
+server to another computer.** Two messages about a rack file say more, and the guides say
 what is true about quitting and about secrets.
 
 ### Security
@@ -17,7 +17,8 @@ what is true about quitting and about secrets.
   Since 3.24.11 the language servers that start without trust open no path that
   names another computer, and a link in the folder still led them there under a
   name that says nothing of it. An archive can hold such a link. Nearly every
-  one of them followed it when we tried it. They read no such link now.
+  one of them followed it when we tried it. They read no such link now, however
+  Windows spells its target.
 - **TypeScript 7 waits for trust where a folder holds such a link.** Nothing can
   keep it from following one, so NMOX Studio looks through the folder before it
   starts it on Windows, and the notification says why it waits. A folder with

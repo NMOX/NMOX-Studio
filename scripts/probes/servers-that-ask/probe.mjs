@@ -170,7 +170,7 @@ if (windows) {
 
 async function run(name, mode, host) {
   const [command, lang, file, text, others = {}] = CASES[name](`http://${host}:${PORT}/s.json`, `https://${host}/s.json`, host);
-  // a folder above it that is its own: TypeScript 7 watches that one too, and opens what comes up beside its project
+  // a folder above it that is its own: TypeScript 7 was seen to open links beside its project
   const own = path.join(work, host.split('.')[0]), dir = path.join(own, 'project');
   fs.rmSync(own, { recursive: true, force: true });
   put(dir, file, text);

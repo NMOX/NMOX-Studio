@@ -181,19 +181,24 @@ From package H2, which measured every server that starts without trust.
 - A link in the project whose target is another computer's folder, tried on
   Windows for 3.24.25: nearly every server followed it. `no-shares.cjs` reads
   each link on the way now and refuses such a one, and it covers `require()`,
-  a list of patterns to `glob`, the folder a child is started in and a worker
-  with an environment of its own. It does not cover `import()` or the `main`
-  of a package; no server was seen to use one with a path from a file.
+  patterns, folders read or copied to the bottom, the program and the folder a
+  child is started with, and children and workers with an environment of their
+  own. It does not cover `import()`, the `main` of a package or a command line
+  given to a shell; no server was seen to use one with a path from a file.
 - TypeScript 7 is no program of Node's, so nothing keeps it from a link. The
   folder is looked through before it starts (`LinksElsewhere`), and one with
-  such a link waits for trust. It also watches the folder above the project
-  by itself, for our client has no file watching to offer it, and opens what
-  comes up there: on Windows two of five folders with such a link, made beside
-  its project while it ran, were opened in each of four runs, and none that
-  lay there before. So a link that arrives while it runs, in the project or
-  beside it, is followed. Waiting for trust everywhere, as Go's server does,
-  would end that and take TypeScript from every folder without trust. A lone
-  file that belongs to no project is not looked around either.
+  such a link waits for trust. The look takes in the repository, or for a
+  project in none the folder above it, and no more: a file that leads two
+  folders up out of an unpacked archive finds what nobody looked at. And it
+  is a look before the start. A link that arrives in the project while the
+  server runs is opened by it (each of eight starts on Windows), and some in
+  other folders were, when they lay beside it in a folder of the temporary
+  ones (two of five, in each of four runs) and not when it lay in the home
+  folder (none in eight places around it). Why is not known. A client that
+  offers to watch the files for it changes nothing. Waiting for trust
+  everywhere, as Go's server does, would end all that and take TypeScript
+  from every folder without trust. A lone file that belongs to no project is
+  not looked around either.
 - The app's own code follows such a link too: the Explorer, the search and
   git ask the system about the files of a folder that is open. That is so for
   every program that shows a folder on Windows, and nobody has measured what
