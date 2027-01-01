@@ -391,7 +391,7 @@ class SpawnSiteTrustLedgerTest {
                 "org.nmox.studio.rack.service.WorkspaceTrust", "startAssuming startHereAssuming", // handed on
                 "org.nmox.studio.rack.model.RackDevice", "startAssuming startHereAssuming", // the yes to its own question
                 "org.nmox.studio.rack.service.CommitHooks", "startHereAssuming", // the yes for this one commit
-                "org.nmox.studio.rack.service.HookGate", "startHereAssuming")); // the yes for this one command
+                "org.nmox.studio.rack.service.GitQuestion", "startHereAssuming")); // the yes for this one command
     }
 
     /** The rule and what is stored. */
@@ -1001,7 +1001,7 @@ class SpawnSiteTrustLedgerTest {
                     + "constants: RAW_LEDGER's row says what it starts"),
             Map.entry("org.nmox.studio.rack.service.CommitHooks", "5: what a commit of the git window would run, asked and not run (3.25): the platform's own "
                     + "getRepositoryForWorkingDir, and JGit's getFS, findHook, getConfig and getString. Constants"),
-            Map.entry("org.nmox.studio.rack.service.HookGate", "1: which repository a command of the git window works on: the command's own "
+            Map.entry("org.nmox.studio.rack.service.GitCommand", "1: which repository a command of the git window works on: the command's own "
                     + "getRepositoryRoot. A constant"),
             Map.entry("org.nmox.studio.rack.service.GitStatusLine", "2: two doors of the platform's git module, constants: Show Annotations on an open editor "
                     + "and Search History at a repository. Both are its own windows and both read with its own "

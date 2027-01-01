@@ -62,7 +62,7 @@ class HookGateTest {
             return answer;
         };
         CommitHooks.look = (folder, hooks) -> new CommitHooks.Runs(hooks.stream().map(this::hook).toList(), null, true);
-        HookGate.who = () -> new GitCommand(command, repository, false);
+        GitCommand.who = () -> new GitCommand(command, repository, false);
     }
 
     @AfterEach
@@ -173,7 +173,7 @@ class HookGateTest {
     @Test
     @DisplayName("without a repository the question is about one hook and says it could not be told")
     void aRepositoryThatIsNotKnown() {
-        HookGate.who = () -> GitCommand.UNKNOWN;
+        GitCommand.who = () -> GitCommand.UNKNOWN;
         HookGate.somewhere = (hook, words) -> {
             askedOnce.add(hook + "|" + words);
             return answer;

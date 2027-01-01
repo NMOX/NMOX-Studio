@@ -66,7 +66,7 @@ final class FilterGate {
     private static boolean decide(String line) {
         GitCommand command = GitCommand.whose();
         GitAnswer answer = GitAnswer.about(command);
-        if (FilterPrograms.make(answer.filters(), line) || FilterPrograms.make(answer.own(FilterPrograms::own), line)) {
+        if (FilterPrograms.make(answer.filters(), line) || FilterPrograms.make(own(answer), line)) {
             return true;
         }
         if (!answer.isNo() && ask(command.repository(), answer, line)) {
@@ -88,6 +88,11 @@ final class FilterGate {
         boolean yes = GitQuestion.ask(repository, words(filters) + (hooks.isEmpty() ? "" : Bundle.HookGate_runs(CommitHooks.named(hooks))));
         answer.said(yes, hooks.isEmpty() ? null : new CommitHooks.Runs(hooks, null, true), filters);
         return yes;
+    }
+
+    /** Read by a worker: on this thread, on its way to a hook, asking JGit for settings would ask {@link HookGate} again. */
+    private static List<String> own(GitAnswer answer) {
+        return answer.own(() -> GitQuestion.briefly(FilterPrograms::own, List.of()));
     }
 
     private static FilterPrograms.Named look(File repository) {
@@ -115,7 +120,7 @@ final class FilterGate {
         if (line != null) {
             show.add(named.commands().stream().filter(command -> FilterPrograms.makes(command, line)).findFirst().orElse(line));
         }
-        List<String> own = answer.own(FilterPrograms::own);
+        List<String> own = own(answer);
         named.commands().stream()
                 .filter(command -> !show.contains(command) && !own.contains(command) && !answer.filters().contains(command))
                 .limit(MOST - (long) show.size()).toList().forEach(show::add);
