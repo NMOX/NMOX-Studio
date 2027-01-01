@@ -69,20 +69,14 @@ The Dockerfile server still asks Docker Hub, and nobody else, for an image's tag
 On Windows a path can name another computer, and opening it signs in there as you: those servers open no such path, and the ones for Go and TOML, which cannot be kept from it, wait for trust.
   = ServerTrustLedgerTest, NoWayOutTest, NoSharesTest
 
-Every command of the git window asks before a repository's own hooks run, and before a program that its settings name for a remote or as a filter does.
+Every command of the git window asks before a repository's own hooks run, before a program that its settings name for a remote does, and before any filter program does, one that your own git settings name included.
   = CommitHooksTest, CommitHooksPlatformTest, HookGateTest, GitHooksPlatformTest, FilterGateTest, GitFiltersPlatformTest
-
-A filter that your own git settings name runs without a question.
-  = FilterProgramsTest, FilterGateTest, GitFiltersPlatformTest
-
-One gap is known and open: Git LFS, where your settings name it, also reads the repository's settings, and those can name a program that it starts.
-  = ledger 188
 
 Opening the folder runs none of these.
   = GitHooksPlatformTest, GitFiltersPlatformTest
 
 A clone brings neither hooks nor settings; an archive unpacked with its .git folder can.
-  = ledger 188
+  = ledger 135
 
 Anything else that makes a tool run in, or read its configuration from, an untrusted folder is in scope.
   = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitDeviceTrustTest

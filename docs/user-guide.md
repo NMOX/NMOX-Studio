@@ -1541,19 +1541,20 @@ a push and the list of its branches start that program. They ask first in the
 same way, and after **Keep Safe** the command stops before it reaches the
 remote.
 
-Git can also send files through filter programs that a repository's own
-settings name. Commands that write or compare files run those: a checkout, a
-merge, a pull, a rebase, a cherry-pick, a reset, a stash, a diff and the
-annotations. They ask first as well, once for each command, and the question
-names the programs, with the hooks where the command runs both. After **Keep
-Safe** the command goes on without them: files are read and written as they
-are stored, and git may then take some of them for changed. The status line
-says so. Opening the folder runs none of them.
+Git can also send files through filter programs that git's settings name,
+the repository's or your own. Git LFS is one. Commands that write or compare
+files run those: a checkout, a merge, a pull, a rebase, a cherry-pick, a
+reset, a stash, a diff and the annotations. In a repository you have not
+trusted they ask first as well, once for each command, and the question names
+the programs, with the hooks where the command runs both. Your own filters are
+asked about too, because a program like Git LFS starts what the repository's
+settings name. **Trust Folder** ends the questions for that folder.
 
-A filter that your own git settings name, such as Git LFS, runs without a
-question. Git LFS reads the repository's settings too, and those can name a
-program that it starts. If you use Git LFS, leave these commands alone in a
-repository that came as an archive and that you do not trust.
+After **Keep Safe** the command goes on without the filters: files are read and
+written as they are stored, and git may then take some of them for changed. The
+status line says so. A stash is the exception. It would keep your files in the
+wrong form, so nothing is stashed and they stay as they are. Opening the folder
+runs no filter, and neither does deleting, renaming or making a file there.
 
 ![The platform's Show History window opened from the git chip, with the branch and dirty count in the status line](images/git-history.png)
 
@@ -2859,10 +2860,8 @@ keeps a chord in that profile too.
 
 - **A folder you have not trusted starts nothing.** Open a repository
   somebody else wrote and none of its code runs: no language server that
-  executes the project, no git hook, no task. ([The one gap](../SECURITY.md)
-  is a git command that you start there yourself where your own git settings
-  turn on Git LFS: it can run a program that the repository's settings name.) That covers the folder's
-  own saved rack too. A `.nmoxrack.json` that came with the clone mounts
+  executes the project, no git hook, no filter of git's, no task. That covers
+  the folder's own saved rack too. A `.nmoxrack.json` that came with the clone mounts
   **at rest**: every switch that starts something by itself (TEMPO's
   clock, REFLEX armed to fire on save, TAIL following a log, a drop-in
   device's own toggle) is left off, and the status line says how many

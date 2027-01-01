@@ -23,20 +23,26 @@ lessons are here, under 2026-07-13.
 ## 2026-12-31: v3.24.21
 
 The question before a filter program, for every command of the git window
-(ledger 187).
+(ledgers 187 and 188).
 
-1. **Stopping is not always the safe answer.** Where a hook is refused the
-   command stops, and the same was the first plan for a filter. Measured, it left
-   half a branch on the disk and a merge that the next commit would have finished
-   without the other side. Letting the file through unchanged lost nothing.
-2. **"Theirs" is a statement about a program, not about what it does.** A filter of
-   the person's own settings runs unasked, and Git LFS, the one most people have,
-   takes a program's name from the repository. That is ledger 188.
-3. **A question on the way to another question.** Reading the person's settings on
-   the thread JGit is on came by the gate for hooks again, and one merge asked
-   three times. A worker reads them now. The tests of the release before found it.
-4. **A sentence that was true alone can be false beside another.** "Nothing else was
-   left out" stood under a hook, and with a filter left out as well it was wrong.
+1. **Stopping is not always the safe answer, and neither is going on.** A
+   checkout that is stopped leaves half a branch on the disk, so the file
+   passes unchanged. A stash that goes on keeps the wrong form of the file, and
+   the yes of the next day spoils it, so a stash stops. Each command was asked
+   what it leaves behind, and what the next one makes of that.
+2. **"It is your own" says who chose a program, not what it runs.** The first
+   build let a person's own filters run. Git LFS takes names from the
+   repository, and `python3 -m` loads what lies in the folder. The exception was
+   the whole hole, and a list of its bad cases would never have been whole.
+3. **A table measured on one state is a table of that state.** "Commit and stage
+   run no filter" was true of a settled index and false of one written in the
+   same second as its files. In a trusted folder a file deleted in the IDE would
+   have asked, once for each file. The reviewer made the other state.
+4. **A question on the way to another question.** Reading the person's settings
+   on the thread JGit is on came by the gate for hooks again, and one merge
+   asked three times. The tests of the release before found it.
+5. **What a question leaves out is part of it.** A command cut at 300 letters
+   asked for a yes to its beginning.
 
 ## 2026-12-31: v3.24.20
 

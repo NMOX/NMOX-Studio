@@ -32,12 +32,10 @@ These are the product's own promises. Breaking one is a vulnerability.
   computer, and opening it signs in there as you: those servers open no such
   path, and the ones for Go and TOML, which cannot be kept from it, wait for
   trust. Every command of the git window asks before a repository's own hooks
-  run, and before a program that its settings name for a remote or as a
-  filter does. A filter that your own git settings name runs without a
-  question. One gap is known and open: Git LFS, where your settings name it,
-  also reads the repository's settings, and those can name a program that it
-  starts. Opening the folder runs none of these. A clone brings neither hooks
-  nor settings; an archive unpacked with its `.git` folder can.
+  run, before a program that its settings name for a remote does, and before
+  any filter program does, one that your own git settings name included.
+  Opening the folder runs none of these. A clone brings neither hooks nor
+  settings; an archive unpacked with its `.git` folder can.
   Anything else that makes a tool run in, or read its
   configuration from, an untrusted folder is in scope. So is a file in a
   folder above a trusted project that a tool the IDE starts would run, or

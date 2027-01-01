@@ -78,23 +78,63 @@ and each looks in that map first, on the same thread.
 - **One command is one question.** It names the filters of the repository's
   settings, ten at the most, and the hooks with them where the command runs
   both. A filter that was not named is a question of its own.
-- **Whose a filter is** is told by the line JGit is about to run. It has to be
-  a line that one of the person's own settings makes, with the file's name in
-  it quoted as JGit quotes it. `git-lfs smudge -- 'x'; other` is not.
+- **Whose a filter is makes no difference.** The first build let the person's
+  own run unasked. The review showed what that lets in (item 188).
 - **After a No the file passes through unchanged.** Stopping was measured
   beside it, over fifteen commands. It left half of each branch on the disk in
   a checkout and a rebase, and a merge and a pull that the next commit would
   have finished without the other side. Passing through left no half-written
-  tree and lost nothing. `required` makes no difference, because JGit does not
-  read it.
-- **The commit, staging and the status run none**, as the table says. With a No
-  a file can look changed, because git compares it without its filter. The
-  status line says so.
-- **What is left** is item 188: a filter of the person's own that itself starts
-  what the repository names.
+  tree. `required` makes no difference, because JGit does not read it.
+- **A stash stops after a No.** It would keep the file as it lies on the disk,
+  and a later apply with a yes sends that through the filter a second time. JGit
+  reads the files into the stash before it changes one, so stopping is safe.
+- **The right column is true of an index that is settled.** An entry can say
+  that its file has to be compared again (a length of 0, which git writes when
+  file and index are of the same second), and then whatever writes the index
+  runs `clean`: staging one file, a commit, and a delete, a rename or a new file
+  in the IDE. A press asks. What the platform does by itself never does: what is
+  trusted runs, the rest does not.
+- **Where the repository is known.** JGit does not say at the map which
+  repository it works in, and hands it over one step later, when it makes the
+  filter. So a submodule, and what runs without a command of the window, are
+  decided there, and a trusted one's program is started by `FilterPasses`.
 
 Each row of the table is a case of `GitFiltersPlatformTest`, with a yes, with a
 No, and without the gate, where the filter runs.
+
+### 188. A person's own Git LFS starts a program that the repository's settings name
+Status: closed v3.24.21
+
+Found while item 187 was closed. A filter of the person's own git settings is
+not asked about, because it is theirs. Git LFS, though, reads the settings of
+the repository it works in.
+
+- **Measured on 2026-12-31** with git-lfs 3.8.1, a throwaway home and no
+  network. Each was named in the repository's settings, and the person's own
+  `git-lfs clean` or `smudge` was called, as JGit calls it:
+
+  | Setting | in `.git/config` | in `.lfsconfig` |
+  |---|---|---|
+  | `lfs.extension.<name>.clean` | runs | does not |
+  | `lfs.customtransfer.<name>.path` | runs | does not |
+  | `core.sshCommand` | runs | does not |
+  | `credential.helper` | runs | does not |
+  | `core.askPass` | runs | does not |
+  | `core.fsmonitor` | runs | does not |
+
+  A file `.lfsconfig` comes with a clone. `.git/config` does not.
+- **Not settled, and it does not matter any more**: `lfs.extension.<name>.smudge`.
+  It was not seen to run, and the probe has no control that shows it could.
+- **How far it reached.** As with item 187: an archive unpacked with its `.git`
+  folder, and a command that runs a filter.
+
+**2026-12-31, 3.24.21.** Closed in the release that found it. In a folder that
+is not trusted every filter asks, whoever named it. The review of item 187
+showed why a list would not do: `python3 -m nbstripout`, a usual filter, loads
+an `nbstripout.py` that lies beside the files, and that comes with a clone. A
+program of the person's own that works in a stranger's folder can start what
+it finds there, and no list of settings says so. The price is one question for
+each folder that a person with Git LFS has not trusted.
 
 ## Closed by 3.24.20 (2026-12-31)
 
