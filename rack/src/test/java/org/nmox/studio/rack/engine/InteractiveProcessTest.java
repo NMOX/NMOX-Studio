@@ -368,4 +368,22 @@ class InteractiveProcessTest {
                 .as("nothing of the trapper survives stop()").isTrue();
         assertThat(repl.isAlive()).isFalse();
     }
+
+    @Test
+    @DisplayName("quitting the app ends a session that nobody in the rack holds any more")
+    void endsWithTheApp() throws Exception {
+        InteractiveProcess session = InteractiveProcess.start(
+                org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Waits.class, "up"),
+                org.nmox.studio.rack.TrustedTempFolders.root(), line -> {
+                }, line -> {
+                }, code -> {
+                });
+        try {
+            assertThat(session.isAlive()).isTrue();
+            CommandExecutor.reapLiveNow();
+            assertThat(session.isAlive()).isFalse();
+        } finally {
+            session.stop();
+        }
+    }
 }

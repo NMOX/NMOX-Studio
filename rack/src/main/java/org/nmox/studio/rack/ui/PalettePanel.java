@@ -42,6 +42,28 @@ import org.nmox.studio.rack.ui.controls.RackStyle;
 })
 public class PalettePanel extends JPanel {
 
+    /** Where the drop-in folder is looked at again: a letter typed over the shelf does not wait for the disk. */
+    static final org.openide.util.RequestProcessor READ_AGAIN = new org.openide.util.RequestProcessor("nmox-shelf", 1);
+
+    /** What the shelf holds, as last read. Event thread only. */
+    private java.util.List<DeviceCatalog.Entry> shelf;
+    private final Runnable refilter;
+
+    private void readAgain() {
+        java.util.List<DeviceCatalog.Entry> now = DeviceCatalog.all();
+        java.awt.EventQueue.invokeLater(() -> {
+            if (!words(now).equals(words(shelf))) {
+                shelf = now;
+                refilter.run();
+            }
+        });
+    }
+
+    /** What is shown of the entries: two readings that say the same leave the list, and what is selected in it, alone. */
+    private static java.util.List<java.util.List<Object>> words(java.util.List<DeviceCatalog.Entry> entries) {
+        return entries.stream().map(t -> java.util.Arrays.<Object>asList(t.id(), t.title(), t.description(), t.usage(), t.keywords(), t.category(), t.accent())).toList();
+    }
+
     public PalettePanel(Rack rack) {
         super(new BorderLayout());
         setBackground(RackStyle.RACK_BG);
@@ -69,10 +91,11 @@ public class PalettePanel extends JPanel {
         add(north, BorderLayout.NORTH);
 
         DefaultListModel<Object> model = new DefaultListModel<>();
-        Runnable refilter = () -> {
+        shelf = DeviceCatalog.all();
+        refilter = () -> {
             String query = search.getText().trim();
             model.clear();
-            java.util.List<DeviceCatalog.Entry> catalog = DeviceCatalog.all();
+            java.util.List<DeviceCatalog.Entry> catalog = shelf;
             for (DeviceType.PaletteCategory category : DeviceType.PaletteCategory.values()) {
                 java.util.List<DeviceCatalog.Entry> matches = new java.util.ArrayList<>();
                 for (DeviceCatalog.Entry t : catalog) {
@@ -98,20 +121,24 @@ public class PalettePanel extends JPanel {
             }
         };
         refilter.run();
+        Runnable typed = () -> {
+            refilter.run();
+            READ_AGAIN.post(this::readAgain);
+        };
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override
             public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                refilter.run();
+                typed.run();
             }
 
             @Override
             public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                refilter.run();
+                typed.run();
             }
 
             @Override
             public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                refilter.run();
+                typed.run();
             }
         });
         JList<Object> list = new JList<>(model);

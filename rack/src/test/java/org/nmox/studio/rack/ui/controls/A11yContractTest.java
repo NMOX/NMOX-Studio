@@ -356,4 +356,21 @@ class A11yContractTest {
             assertThat(e.getNewValue()).isEqualTo(70);
         });
     }
+
+    @Test
+    @DisplayName("assistive technology turns a switch as a click does, and every listener hears it")
+    void aSwitchCanBeTurned() {
+        ToggleSwitch power = new ToggleSwitch("POWER", false);
+        int[] heard = {0};
+        power.addChangeListener(() -> heard[0]++);
+        var action = power.getAccessibleContext().getAccessibleAction();
+        assertThat(action.getAccessibleActionCount()).isEqualTo(1);
+        assertThat(action.getAccessibleActionDescription(0)).isEqualTo(javax.accessibility.AccessibleAction.CLICK);
+        assertThat(action.doAccessibleAction(0)).isTrue();
+        assertThat(power.isOn()).isTrue();
+        assertThat(action.doAccessibleAction(0)).isTrue();
+        assertThat(power.isOn()).isFalse();
+        assertThat(action.doAccessibleAction(1)).isFalse();
+        assertThat(heard[0]).isEqualTo(2);
+    }
 }

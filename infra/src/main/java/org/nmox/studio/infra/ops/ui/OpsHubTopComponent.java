@@ -308,10 +308,11 @@ public final class OpsHubTopComponent extends TopComponent {
     /** Asks the two slow questions once, on a worker: is there a token (the keychain), is mosh here (the PATH). */
     private void primeOffEdt(Runnable then) {
         DIALOG_PREP.post(() -> {
+            hub.moshOnPath(); // the quick one first: a keychain can wait for a person
+            javax.swing.SwingUtilities.invokeLater(this::showSelected);
             for (OpsProvider p : hub.providers()) {
                 p.configured();
             }
-            hub.moshOnPath();
             primed = true;
             javax.swing.SwingUtilities.invokeLater(then);
         });

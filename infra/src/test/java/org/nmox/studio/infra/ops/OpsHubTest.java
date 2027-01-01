@@ -999,4 +999,23 @@ class OpsHubTest {
         assertThat(again.id).as("a manual host's id is its address").isEqualTo(host.id);
         assertThat(hub.deployOf(again.id)).as("and the run did not outlive the host it ran on").isNull();
     }
+
+    @Test
+    @DisplayName("the event thread never searches the PATH for mosh: it hears no until a worker has looked, and then the answer")
+    void moshIsLookedForElsewhere() throws Exception {
+        OpsHub hub = new OpsHubFixture().hub;
+        hub.moshOnPath(null);
+        List<Boolean> looked = new ArrayList<>();
+        hub.lookForMosh = () -> {
+            looked.add(java.awt.EventQueue.isDispatchThread());
+            return true;
+        };
+        boolean[] heard = new boolean[2];
+        java.awt.EventQueue.invokeAndWait(() -> heard[0] = hub.moshOnPath());
+        assertThat(looked).isEmpty();
+        assertThat(hub.moshOnPath()).isTrue();
+        java.awt.EventQueue.invokeAndWait(() -> heard[1] = hub.moshOnPath());
+        assertThat(heard).containsExactly(false, true);
+        assertThat(looked).containsExactly(false);
+    }
 }

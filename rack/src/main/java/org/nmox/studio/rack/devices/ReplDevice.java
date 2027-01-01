@@ -639,7 +639,10 @@ public class ReplDevice extends RackDevice {
 
     @Override
     public void dispose() {
-        stopRepl();
+        InteractiveProcess left = session;
+        if (left != null) {
+            stopLane.execute(left::stop); // the window does not wait for it, and quitting ends it (CommandExecutor)
+        }
         super.dispose();
     }
 }

@@ -342,7 +342,10 @@ public final class OpsHub {
     private final AtomicBoolean polling = new AtomicBoolean();
     private Runnable pollCancel;
     private SimulatedOps simulation;
-    private Boolean moshOnPath;
+    /** Null until somebody has looked. */
+    private volatile Boolean moshOnPath;
+    /** A test looks nowhere. */
+    java.util.function.BooleanSupplier lookForMosh = () -> org.nmox.studio.core.process.ToolLocator.resolve("mosh") != null;
 
     OpsHub(java.util.function.LongSupplier clock, Consumer<Runnable> edt, RemoteRunner sshRunner, Preferences prefs,
             Lane cloud, Lane ssh) {
@@ -473,16 +476,25 @@ public final class OpsHub {
         return ConnectPlan.choose(moshOnPath(), remote);
     }
 
-    /** Whether {@code mosh} resolves on this machine, asked once. */
-    public synchronized boolean moshOnPath() {
-        if (moshOnPath == null) {
-            moshOnPath = org.nmox.studio.core.process.ToolLocator.resolve("mosh") != null;
+    /**
+     * Whether {@code mosh} resolves on this machine, looked for once. That
+     * searches the PATH, so the event thread never does: until a worker has,
+     * it hears no, and the window shows itself again when one has.
+     */
+    public boolean moshOnPath() {
+        Boolean known = moshOnPath;
+        if (known == null) {
+            if (java.awt.EventQueue.isDispatchThread()) {
+                return false;
+            }
+            known = lookForMosh.getAsBoolean();
+            moshOnPath = known;
         }
-        return moshOnPath;
+        return known;
     }
 
     /** Test seam. */
-    synchronized void moshOnPath(boolean present) {
+    void moshOnPath(Boolean present) {
         moshOnPath = present;
     }
 

@@ -95,6 +95,8 @@ public final class InteractiveProcess {
             ProcessSupport.startIn(pb, dir);
         }
         Process process = org.nmox.studio.core.process.StartedIn.start(dir, pb);
+        // a REPL that was taken out of the rack is still ending when nobody in the rack knows it
+        CommandExecutor.endsWithTheApp(process);
         InteractiveProcess session = new InteractiveProcess(process);
         session.pump(process.getInputStream(), onOut);
         session.pump(process.getErrorStream(), onErr);

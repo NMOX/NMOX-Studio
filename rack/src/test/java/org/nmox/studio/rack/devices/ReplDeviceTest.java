@@ -607,4 +607,23 @@ class ReplDeviceTest {
         assertThat(ReplDevice.engineLabel("python")).isEqualTo("python");
         assertThat(ReplDevice.engineLabel("r")).isEqualTo("r");
     }
+
+    @Test
+    @DisplayName("taking a REPL out of the rack does not wait for its interpreter to end, and ends it")
+    void outOfTheRack() throws Exception {
+        java.util.concurrent.Executor real = ReplDevice.stopLane;
+        java.util.List<Runnable> elsewhere = new java.util.concurrent.CopyOnWriteArrayList<>();
+        ReplDevice.stopLane = elsewhere::add;
+        ReplDevice repl = running(org.nmox.studio.rack.JavaChild.Waits.class, "up");
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(() -> rack.removeDevice(repl));
+            assertThat(elsewhere).as("handed over").hasSize(1);
+            assertThat(repl.isLive()).as("and not done on the way").isTrue();
+            elsewhere.get(0).run();
+            assertThat(repl.isLive()).isFalse();
+        } finally {
+            ReplDevice.stopLane = real;
+            end(repl);
+        }
+    }
 }
