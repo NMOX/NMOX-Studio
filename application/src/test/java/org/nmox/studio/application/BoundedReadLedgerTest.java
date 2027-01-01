@@ -155,8 +155,6 @@ class BoundedReadLedgerTest {
             Map.entry("ImportExport.java",
                 "CHOSEN: every one of these reads is an Import… the user just picked in a "
                 + "file chooser — curl, .http, OpenAPI, Postman, HAR, Insomnia"),
-            Map.entry("BlockStudioTopComponent.java",
-                "CHOSEN: Open Component… reads the file the user just picked in a chooser"),
             Map.entry("NgSwitchActions.java",
                 "CHOSEN: the component ↔ template switcher reads the one sibling the "
                 + "gesture names, to answer where it should jump"),

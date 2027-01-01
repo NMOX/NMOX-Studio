@@ -20,6 +20,32 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.23
+
+Ledger 185 (`nmox` in PowerShell), 181 (what the questions left) and 189 (the
+lines that still doubled).
+
+1. **"Found by reading only" can be the worst line of an item.** The ledger said
+   that a new project without a rack file could get the rack of the one before.
+   The test written for it showed more: the file was there, and it was written
+   over. A guess in the ledger is a test that nobody has written yet.
+2. **Refusing is half of it.** A late answer must not change the wrong board, and
+   since 3.24.13 it does not. The person's words went with it. What a refusal
+   throws away has to be looked at as well.
+3. **A list of cases finds cases of that list.** `nothingDoubles` began each line
+   with `x = ` and stayed green over six more doublings. Pairs of characters,
+   made by a loop, found what nobody had thought of.
+   The review then found two more, one of them in PHP with plain letters: a
+   list of beginnings and pieces is never whole, and a grammar put back to its
+   old form shows at once which rule the gate does not reach.
+4. **The second press is another case.** Save Patch, pressed once before the
+   project changed, was mended and tested. Pressed twice, the second save took
+   the first one's bytes for somebody else's. After each write, whoever keeps
+   the stamp has to hear of it, the project that was left included.
+5. **The check can be the thing that fails.** The installed command was right and
+   its check was red: Windows PowerShell wraps each line a program writes to its
+   error stream in a record. Read what it printed before mending the program.
+
 ## 2027-01-01: v3.24.22
 
 Four small items of the ledger: the window and the disk (173, 184), the

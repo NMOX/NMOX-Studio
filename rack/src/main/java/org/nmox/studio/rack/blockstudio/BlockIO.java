@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.json.JSONObject;
 import org.nmox.studio.core.util.AtomicFiles;
+import org.nmox.studio.core.util.Containment;
 
 /**
  * Block Studio persistence: the block tree lives in
@@ -118,6 +119,16 @@ public final class BlockIO {
     /** Where the generated component goes: src/components/&lt;tag&gt;.js. */
     public static File componentFile(File projectDir, String tag) {
         return new File(new File(new File(projectDir, "src"), "components"), tag + ".js");
+    }
+
+    /**
+     * The folder a saved component really lands in, when it is another one
+     * than {@code src/components} says: a link leads there, often to a
+     * shared package of the same repository. Null when it is where it says.
+     */
+    static Path behindALink(File projectDir, String tag) throws IOException {
+        return Containment.resolve(projectDir, "src/components") != null ? null
+                : componentFile(projectDir, tag).toPath().getParent().toRealPath();
     }
 
     /**

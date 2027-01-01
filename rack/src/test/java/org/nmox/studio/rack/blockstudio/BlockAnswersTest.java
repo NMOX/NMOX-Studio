@@ -316,6 +316,199 @@ class BlockAnswersTest {
         assertThat(refused).isEmpty();
     }
 
+    // ---- what the disk refused, and where a component goes (3.24.23) ------
+
+    @Test
+    @DisplayName("an edit the disk refused is there when the window was closed and opened, and is written when the disk takes it")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
+    void aRefusedEditAndTheNextLook() throws Exception {
+        assertThat(shop.toFile().setWritable(false)).isTrue();
+        try {
+            person.typed = "shop-basket";
+            edt(this::editRoot);
+            savesNow();
+            assertThat(refused).as("the control: the refusal was said").hasSize(1);
+            closedAndOpened();
+            assertThat(tags()).containsExactly("shop-basket", "shop-list");
+            assertThat(components(shop)).doesNotContain("shop-basket");
+        } finally {
+            shop.toFile().setWritable(true);
+        }
+        closedAndOpened();
+        assertThat(tags()).containsExactly("shop-basket", "shop-list");
+        assertThat(components(shop)).contains("shop-basket");
+
+        // and from here on the file is read again as ever
+        Files.writeString(shop.resolve(BlockIO.WORKSPACE_FILE), components(blog));
+        closedAndOpened();
+        assertThat(tags()).containsExactly("blog-post", "blog-list");
+    }
+
+    @Test
+    @DisplayName("an edit the disk refused is tried once more when another project is opened, and does not go along")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
+    void aRefusedEditAndAnotherProject() throws Exception {
+        String blogBefore = components(blog);
+        assertThat(shop.toFile().setWritable(false)).isTrue();
+        try {
+            person.typed = "shop-basket";
+            edt(this::editRoot);
+            savesNow();
+        } finally {
+            shop.toFile().setWritable(true);
+        }
+        aim(blog);
+        settle();
+        assertThat(tags()).containsExactly("blog-post", "blog-list");
+        assertThat(components(blog)).isEqualTo(blogBefore);
+        assertThat(components(shop)).contains("shop-basket");
+    }
+
+    @Test
+    @DisplayName("a pull that lands over a refused edit wins, as over any other, and that is said")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
+    void aRefusedEditAndAPull() throws Exception {
+        assertThat(shop.toFile().setWritable(false)).isTrue();
+        try {
+            person.typed = "shop-basket";
+            edt(this::editRoot);
+            savesNow();
+        } finally {
+            shop.toFile().setWritable(true);
+        }
+        refused.clear();
+        String pulled = components(blog);
+        Files.writeString(shop.resolve(BlockIO.WORKSPACE_FILE), pulled);
+        closedAndOpened();
+        assertThat(tags()).containsExactly("blog-post", "blog-list");
+        assertThat(components(shop)).isEqualTo(pulled);
+        assertThat(refused).as("said where it is read with the window closed")
+                .containsExactly(Bundle.BlockStudioTopComponent_editNotSavedChanged("shop", BlockIO.WORKSPACE_FILE));
+    }
+
+    private void closedAndOpened() throws Exception {
+        edt(studio::componentClosed);
+        settle();
+        edt(studio::componentOpened);
+        edt(studio::componentShowing);
+        settle();
+    }
+
+    @Test
+    @DisplayName("an edit the disk refuses while the file is read again behind it stays on the canvas")
+    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
+            disabledReason = "LAW_DOES_NOT_APPLY: a folder on Windows has no write bit that Java can take away")
+    void aRefusedEditInFrontOfARead() throws Exception {
+        assertThat(shop.toFile().setWritable(false)).isTrue();
+        try {
+            person.typed = "shop-basket";
+            edt(() -> {
+                editRoot();
+                reload("read again"); // the edit is still waiting, so the save goes first and the read right behind it
+            });
+            settle();
+            assertThat(refused).hasSize(1);
+            assertThat(tags()).containsExactly("shop-basket", "shop-list");
+        } finally {
+            shop.toFile().setWritable(true);
+        }
+    }
+
+    @Test
+    @DisplayName("a pull seen, or a project change announced, just before the window is closed: nothing watches after it")
+    void nothingWatchesAfterTheWindow() throws Exception {
+        Files.writeString(shop.resolve(BlockIO.WORKSPACE_FILE), components(blog) + "\n\n");
+        File f = BlockIO.workspaceFile(shop.toFile());
+        Runnable go = holdLane();
+        studio.onWorkspaceFileChanged(f.lastModified(), f.length()); // the watcher's own call
+        edt(studio::componentClosed);
+        go.run();
+        settle();
+        assertThat(field("pulse")).isNull();
+
+        edt(studio::componentOpened);
+        edt(studio::componentShowing);
+        settle();
+        assertThat(field("pulse")).as("the control: an open window is watched").isNotNull();
+        edt(() -> {
+            aim(blog); // the listener posts the load
+            studio.componentClosed();
+        });
+        settle();
+        assertThat(field("pulse")).isNull();
+    }
+
+    @Test
+    @DisplayName("an edit made while a pulled file is read, and the window closed: the lost edit is said where it is read")
+    void anEditDuringAReloadThenClosed() throws Exception {
+        Runnable go = holdLane();
+        edt(() -> reload("pulled"));
+        person.typed = "shop-basket";
+        edt(this::editRoot);
+        java.util.concurrent.CompletableFuture<Void> lane = java.util.concurrent.CompletableFuture.runAsync(() -> {
+            while (!(boolean) field("closed")) {
+                Thread.onSpinWait(); // the window is being closed, and waits for the lane
+            }
+            go.run();
+        });
+        edt(studio::componentClosed);
+        lane.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        settle();
+        assertThat(components(shop)).doesNotContain("shop-basket");
+        assertThat(refused).containsExactly(Bundle.BlockStudioTopComponent_editNotSavedChanged("shop", BlockIO.WORKSPACE_FILE));
+    }
+
+    @Test
+    @DisplayName("a component that went through a link out of the project: the folder it really went to is said")
+    void savedThroughALink() throws Exception {
+        edt(() -> call("saveComponent"));
+        settle();
+        edt(() -> assertThat(studio.statusText()).as("the control").isEqualTo(Bundle.BlockStudioTopComponent_savedComponent("shop-cart")));
+
+        Path shared = Files.createDirectories(tmp.resolve("shared").resolve("components"));
+        Files.createDirectories(blog.resolve("src"));
+        try {
+            Files.createSymbolicLink(blog.resolve("src").resolve("components"), shared);
+        } catch (java.io.IOException | UnsupportedOperationException noLinks) {
+            org.junit.jupiter.api.Assumptions.abort("this computer's user may not make links");
+        }
+        aim(blog);
+        settle();
+        edt(() -> call("saveComponent"));
+        settle();
+        assertThat(shared.resolve("blog-post.js")).exists();
+        edt(studio::saveAllComponents);
+        settle();
+        Path real = shared.toRealPath();
+        edt(() -> assertThat(studio.statusText()).contains(Bundle.BlockStudioTopComponent_linkedSuffix(real).strip()));
+        edt(() -> call("saveComponent"));
+        settle();
+        edt(() -> {
+            try {
+                assertThat(studio.statusText()).isEqualTo(Bundle.BlockStudioTopComponent_savedThroughLink("blog-post", shared.toRealPath()));
+            } catch (java.io.IOException ex) {
+                throw new java.io.UncheckedIOException(ex);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("Open Component does not read a file without end")
+    void aFileWithoutEnd() throws Exception {
+        Path big = tmp.resolve("big.js");
+        try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(big.toFile(), "rw")) {
+            f.setLength(org.nmox.studio.core.util.BoundedReads.DEFAULT_MAX_BYTES + 1);
+        }
+        choose(big);
+        edt(() -> call("openComponent"));
+        settle();
+        assertThat(tags()).containsExactly("shop-cart", "shop-list");
+        edt(() -> assertThat(studio.statusText()).contains("big.js").contains("MiB"));
+    }
+
     // ---- what the review of 3.24.13 tried ----
 
     /** One TEXT-taking piece in the first component of each project, ids as Block Studio hands them out. */

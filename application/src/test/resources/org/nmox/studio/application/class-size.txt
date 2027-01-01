@@ -35,9 +35,9 @@ infra/src/main/java/org/nmox/studio/infra/ui/FlowCanvas.java 1091 +14 a wire is 
 
 project/src/main/java/org/nmox/studio/project/ProjectExplorerTopComponent.java 1033
 
-rack/src/main/java/org/nmox/studio/rack/RackTopComponent.java 1175 +69 a save knows which read its rack is from; each answer is compared with the project it was asked in, and Export CI asks before it replaces a file
+rack/src/main/java/org/nmox/studio/rack/RackTopComponent.java 1175 +76 a save knows which read its rack is from; each answer is compared with the project it was asked in, and Export CI asks before it replaces a file; a save pressed while a project is being opened says so
 
-rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +116 what a question answers belongs to the components it was asked over, and nothing is saved while they are being read; the sentence that an edit was not written is not replaced by a plain reload; an edit lost at a project change is said, and a file that says the same keeps the pieces; closing the window writes the edit that still waits; the code of the chosen piece is lit where the platform paints it
+rack/src/main/java/org/nmox/studio/rack/blockstudio/BlockStudioTopComponent.java 1227 +175 what a question answers belongs to the components it was asked over, and nothing is saved while they are being read; the sentence that an edit was not written is not replaced by a plain reload; an edit lost at a project change is said, and a file that says the same keeps the pieces; closing the window writes the edit that still waits; the code of the chosen piece is lit where the platform paints it; an edit the disk refused outlives the window, and a folder that is a link is named
 
 rack/src/main/java/org/nmox/studio/rack/devices/KvasirDevice.java 1023 +21 the failure that is sent is the one that was shown; what failed is read once for each end of a run
 
@@ -51,7 +51,7 @@ rack/src/main/java/org/nmox/studio/rack/projectstudio/ContractKit.java 1074
 
 rack/src/main/java/org/nmox/studio/rack/projectstudio/ProjectTemplates.java 2030
 
-rack/src/main/java/org/nmox/studio/rack/service/RackService.java 1750 +45 a pull read between the press of Save Patch and the write is not written over; a pulled rack file that cannot be read leaves the rack on screen and says so; Resume is for the project whose session it was
+rack/src/main/java/org/nmox/studio/rack/service/RackService.java 1750 +158 a pull read between the press of Save Patch and the write is not written over; a pulled rack file that cannot be read leaves the rack on screen and says so; Resume is for the project whose session it was; a save goes to the project its rack is of
 
 
 rack/src/main/java/org/nmox/studio/rack/ui/RackPanel.java 1163
@@ -66,6 +66,8 @@ ui/src/main/java/org/nmox/studio/ui/browser/fx/DevToolsPanel.java 1543
 
 ui/src/main/java/org/nmox/studio/ui/irc/IrcTopComponent.java 2372
 
-ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +100 what a dialog or a menu answers belongs to the board it was asked over, and a change made during a load is kept; the file is noted before it is read, so a pull during the load is not written over; a card the disk refused is tried again, not read away
+ui/src/main/java/org/nmox/studio/ui/tasks/TaskBoard.java 1000 +9 a card without an id gets one from its place, so a file that is read again is the same board
+
+ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +173 what a dialog or a menu answers belongs to the board it was asked over, and a change made during a load is kept; the file is noted before it is read, so a pull during the load is not written over; a card the disk refused is tried again, not read away; what was typed in an answer that came too late is given back, and a board that is only read is not asked about
 
 web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +108 what a question, a scan, a gas report or a receipt answers belongs to the project that asked, and Deploy sends what was built last; a secret address is one project's

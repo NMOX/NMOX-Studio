@@ -366,6 +366,7 @@ class SlowAndAbsentGitTest {
         } finally {
             assertThat(Thread.interrupted()).as("the interrupt is kept for whoever asked").isTrue();
         }
-        assertThat(kind).isEqualTo(Kind.SILENT);
+        // a git that had answered before anybody waited for it is believed, in full or not at all
+        assertThat(kind).isIn(Kind.SILENT, Kind.LOCATED, Kind.UNREADABLE);
     }
 }

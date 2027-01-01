@@ -478,6 +478,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "rcedit failed on $($exe.Name)" }
             Write-Host "branded $($exe.Name)"
           }
+      # What cmd and PowerShell run as nmox, made with the compiler that is part
+      # of Windows. Keep in sync with the same step in windows-installer-check.yml.
+      - name: Build the nmox command
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /warnaserror /optimize /win32icon:packaging\icons\nmox-studio.ico /out:packaging\windows\nmox.exe packaging\windows\nmox.cs
+          if ($LASTEXITCODE -ne 0) { throw "nmox.cs does not compile" }
       - name: Sign launcher executables (optional)
         # AFTER rcedit (it rewrites resources, which would break a signature)
         # and BEFORE Inno Setup packages them, so the installed launchers are
@@ -486,6 +493,7 @@ jobs:
         run: |
           $launchers = Get-ChildItem application\target\nmoxstudio\bin\*.exe | ForEach-Object { $_.FullName }
           if (-not $launchers) { throw "no launcher exes found to sign" }
+          $launchers = @($launchers) + (Resolve-Path packaging\windows\nmox.exe).Path
           ./packaging/windows/authenticode-sign.ps1 @launchers
       # 6.7.1 is the newest that Chocolatey carries (2026-12-31). Inno Setup 7
       # is a new major with nothing in it that this installer needs; take it

@@ -104,6 +104,7 @@ public class RackService {
         loadDefaultRack();
         // the starter patch is not undoable; interactive edits from here are
         rack.enableUndoCapture();
+        rackOf = rack.getProjectDir();
         rack.addListener(new Rack.Listener() {
             @Override
             public void projectChanged() {
@@ -839,13 +840,26 @@ public class RackService {
      * Patch replaced both people's racks with the one on screen.
      */
     private org.nmox.studio.core.util.FilePulse patchPulse;
-    /** How often a file somebody else changed has replaced the rack on screen. */
+    /** How often a file has replaced the rack on screen: one somebody else changed, or another project's. */
     private final java.util.concurrent.atomic.AtomicLong foreignReads = new java.util.concurrent.atomic.AtomicLong();
     /** The patch {@link #patchPulse} watches and {@link #patchStamp} describes. */
     private volatile File watchedPatch;
     /** The bytes this session last read from or wrote to {@link #watchedPatch}. */
-    private final org.nmox.studio.core.util.SelfWriteTracker patchStamp =
+    private volatile org.nmox.studio.core.util.SelfWriteTracker patchStamp =
             new org.nmox.studio.core.util.SelfWriteTracker();
+    /**
+     * The patch of a project that was open before this one, as it was left:
+     * a Save pressed there may still be on its way ({@link #writePatch}).
+     */
+    private record Left(File patch, org.nmox.studio.core.util.SelfWriteTracker stamp, long read) {
+    }
+    private final java.util.Map<File, Left> left = new java.util.HashMap<>();
+    /** The project whose rack is on screen: behind {@code rack.getProjectDir()} while that one's is being read. */
+    private volatile File rackOf;
+    private volatile boolean rackFileGone;
+    /** How many projects are being opened just now, and whether two were at the same time. Guarded by this. */
+    private int opening;
+    private boolean openedTogether;
     /** The rack as last read or written — what "unsaved work on screen" is measured against. EDT-confined. */
     private volatile String syncedJson;
     /**
@@ -874,8 +888,20 @@ public class RackService {
         patchLock = new PatchLock(patch, reason, kind);
     }
 
+    /** The same while {@code patch} is still the one on screen: a late answer about another project locks nothing. */
+    private synchronized void bindLockOnScreen(File patch, LockKind kind) {
+        if (patch.equals(watchedPatch)) {
+            bindLock(patch, kind);
+        }
+    }
+
     private synchronized void unbindPatch() {
         patchLock = null;
+        if (watchedPatch != null) {
+            left.put(watchedPatch.getAbsoluteFile(), new Left(watchedPatch.getAbsoluteFile(), patchStamp, foreignReads.get()));
+        }
+        patchStamp = new org.nmox.studio.core.util.SelfWriteTracker();
+        foreignReads.incrementAndGet(); // the rack on screen is about to be another one
         watchedPatch = null;
         reloadSeq.incrementAndGet(); // a reload still in flight belongs to the old aim
         if (patchPulse != null) {
@@ -900,6 +926,7 @@ public class RackService {
 
     /** Records the bytes on disk as this session's own — after a load or a write. */
     private void noteSynced(File patch, long mtime, long size) {
+        rackFileGone = false;
         patchStamp.noteSync(mtime, size);
     }
 
@@ -931,6 +958,7 @@ public class RackService {
                 // gone (a checkout of a branch without it): nothing of anyone's
                 // is on disk to overwrite, and the rack on screen stays
                 noteSynced(patch, -1, -1);
+                rackFileGone = true;
                 return;
             }
             outcome = JSONOutcome.read(patch, now);
@@ -978,7 +1006,7 @@ public class RackService {
             return;
         }
         if (unsavedOnScreen()) {
-            bindLock(patch, LockKind.CHANGED);
+            bindLockOnScreen(patch, LockKind.CHANGED);
             statusThatLingers(Bundle.RackService_patchChangedKept(patch.getName()));
             return;
         }
@@ -991,7 +1019,7 @@ public class RackService {
             java.util.logging.Logger.getLogger(RackService.class.getName())
                     .warning("Rack patch changed on disk and is not a patch: " + notAPatch);
             // the rack on screen was not touched; the file is not written over
-            bindLock(patch, LockKind.UNREAD);
+            bindLockOnScreen(patch, LockKind.UNREAD);
             statusThatLingers(Bundle.RackService_patchNowUnreadable(patch.getName()));
             return;
         }
@@ -1279,6 +1307,20 @@ public class RackService {
         }
     }
 
+    /**
+     * EDT: the rack on screen is the one this project's file holds, or the
+     * one that stands for a file that is not there. False also where nothing
+     * was read, as in the default workspace of a first launch.
+     */
+    public boolean showsWhatWasRead() {
+        return syncedJson != null && !unsavedOnScreen();
+    }
+
+    /** The file this rack was read from was deleted since, as by a checkout: the rack on screen is the only copy. */
+    public boolean rackFileGone() {
+        return rackFileGone;
+    }
+
     /** EDT: the rack differs from what was last read or written. */
     private boolean unsavedOnScreen() {
         return syncedJson != null && !syncedJson.equals(RackIO.toJson(rack).toString());
@@ -1327,9 +1369,39 @@ public class RackService {
         }
     }
 
-    /** Taken with the snapshot a save writes, on the event thread; {@link #writePatch} wants it. */
-    public long foreignReads() {
+    /** What Save Patch writes: a rack, the file of the project it is of, and which read it came from. */
+    public record ToSave(File target, org.json.JSONObject rack, long read) {
+    }
+
+    /**
+     * EDT: the rack on screen with the project it belongs to, or null while
+     * another project is being opened. The platform opens one on a thread of
+     * its own, which names the new folder first and changes the rack after:
+     * read one after the other, the two made a file of the new project out of
+     * the rack of the one before (3.24.23).
+     */
+    public ToSave toSave() {
+        long read = foreignReads.get();
+        File of = rackOf;
+        if (!java.util.Objects.equals(of, rack.getProjectDir()) || isOpening()) {
+            return null;
+        }
+        org.json.JSONObject now = RackIO.toJson(rack);
+        return of == rackOf && of.equals(rack.getProjectDir()) && read == foreignReads.get()
+                ? new ToSave(new File(of, RackIO.DEFAULT_FILENAME), now, read) : null;
+    }
+
+    /** Test seam: the read the rack on screen came from, as {@link #toSave()} takes it. */
+    long foreignReads() {
         return foreignReads.get();
+    }
+
+    /** What this session knows of {@code target}: this project's patch, or the one of a project that was left. */
+    private synchronized Left knownAs(File target) {
+        if (target.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile())) {
+            return new Left(watchedPatch, patchStamp, foreignReads.get());
+        }
+        return left.get(target.getAbsoluteFile());
     }
 
     /**
@@ -1339,8 +1411,11 @@ public class RackService {
      * since it was read refuses the write and locks Save, and a conflict git
      * left behind refuses it by name. Nothing is written in either case.
      *
-     * @param read {@link #foreignReads()} from when {@code snapshot} was
-     *        taken. A pull may be read between the press of Save and this:
+     * <p>The project may have been left between the press of Save and this.
+     * The rack is then written where it belongs, over the bytes that were
+     * known when it was left, and the new project's lock is not touched.
+     *
+     * @param read from {@link #toSave()}, with the snapshot. A pull may be read between the press of Save and this:
      *        its bytes then count as this session's own, and the snapshot is
      *        the rack from before it. It had nothing unsaved in it, or the
      *        pull would not have been taken, so nothing is written
@@ -1351,25 +1426,25 @@ public class RackService {
             if (locked != null) {
                 throw new PatchWriteRefusedException(locked);
             }
-            if (!target.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile())) {
-                // not the patch this session read (the aim moved under the click):
-                // anything already there is somebody's, never ours to replace
+            Left known = knownAs(target);
+            if (known == null) {
+                // not a patch this session read: anything already there is somebody's, never ours to replace
                 if (target.exists()) {
                     throw new PatchWriteRefusedException(Bundle.RackService_saveRefusedUnread(target.getName()));
                 }
             } else {
-                switch (patchStamp.beforeWrite(target, RackIO.MAX_PATCH_BYTES)) {
+                switch (known.stamp().beforeWrite(target, RackIO.MAX_PATCH_BYTES)) {
                     case CONFLICTED -> {
-                        bindLock(target, LockKind.CONFLICTED);
+                        bindLockOnScreen(target, LockKind.CONFLICTED);
                         throw new PatchWriteRefusedException(Bundle.RackService_saveRefusedConflicted(target.getName()));
                     }
                     case CHANGED -> {
-                        bindLock(target, LockKind.CHANGED);
+                        bindLockOnScreen(target, LockKind.CHANGED);
                         throw new PatchWriteRefusedException(Bundle.RackService_saveRefusedChanged(target.getName()));
                     }
                     case OURS -> {
                         // the bytes on disk are the ones this session read or wrote
-                        if (read != foreignReads.get()) {
+                        if (read != known.read()) {
                             throw new PatchWriteRefusedException(Bundle.RackService_patchReloaded(target.getName()));
                         }
                     }
@@ -1378,8 +1453,11 @@ public class RackService {
             String text = snapshot.toString(2);
             org.nmox.studio.core.util.AtomicFiles.writeString(target.toPath(), text);
             boolean watched = target.getAbsoluteFile().equals(watchedPatch == null ? null : watchedPatch.getAbsoluteFile());
+            long[] now = stampOf(target);
+            if (known != null) { // also of a project that was left: a second Save may be on its way there
+                known.stamp().noteSync(now[0], now[1]);
+            }
             if (watched) {
-                long[] now = stampOf(target);
                 noteSynced(target, now[0], now[1]);
             }
             // The person saved it: in the two folders that are never
@@ -1390,6 +1468,8 @@ public class RackService {
             if (watched || target.getAbsoluteFile().equals(aimedPatch())) {
                 recordOwn(target, text);
                 rack.setPatchVouched(true);
+            } else if (known != null) {
+                recordOwn(target, text);
             }
         }
         String synced = snapshot.toString();
@@ -1642,8 +1722,40 @@ public class RackService {
 
     // ---- patch handling ----
 
+    /**
+     * The platform opens a project on a thread of its own and a person on
+     * the event thread. Two at once mounted one's rack over the other's, and
+     * Save Patch refused from then on: whoever ends last reads once more, for
+     * the project that is open now (3.24.23).
+     */
     private void autoLoadPatch() {
-        File patch = new File(rack.getProjectDir(), RackIO.DEFAULT_FILENAME);
+        do {
+            synchronized (this) {
+                openedTogether |= opening++ > 0;
+            }
+            try {
+                readOwnPatch();
+            } finally {
+                synchronized (this) {
+                    opening--;
+                }
+            }
+        } while (openedTwice());
+    }
+
+    private synchronized boolean openedTwice() {
+        boolean again = opening == 0 && openedTogether;
+        openedTogether &= !again;
+        return again;
+    }
+
+    private synchronized boolean isOpening() {
+        return opening > 0;
+    }
+
+    private void readOwnPatch() {
+        File dir = rack.getProjectDir();
+        File patch = new File(dir, RackIO.DEFAULT_FILENAME);
         unbindPatch();
         if (patch.exists()) {
             // the stamp BEFORE the read: a change landing during the read is
@@ -1703,6 +1815,7 @@ public class RackService {
         // switching projects loads a different rack; undo starts fresh, and
         // must never peel a just-loaded patch apart device by device
         rack.clearUndoHistory();
+        rackOf = dir;
         // watched from every aim, not only after a refusal (3.4): a pull with
         // the IDE open must reach the rack before a Save can overwrite it
         watchPatch(patch);

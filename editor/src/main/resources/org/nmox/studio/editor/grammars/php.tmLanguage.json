@@ -14,7 +14,7 @@
 			"include": "#comments"
 		},
 		{
-			"match": "(?i)(?:^|(?<=<\\?php))\\s*(namespace)\\s+([a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)(?=\\s*;)",
+			"match": "(?i)(?:^|(?<=<\\?php))\\s*(namespace)\\s+((?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)(?=\\s*;)",
 			"name": "meta.namespace.php",
 			"captures": {
 				"1": {
@@ -45,7 +45,7 @@
 					"include": "#comments"
 				},
 				{
-					"match": "(?i)[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+",
+					"match": "(?i)(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+",
 					"name": "entity.name.type.namespace.php",
 					"captures": {
 						"0": {
@@ -118,7 +118,7 @@
 							"include": "#scope-resolution"
 						},
 						{
-							"match": "(?xi)\n\\b(as)\n\\s+(\n  (final|abstract)\n  |(public|private|protected)\n  |(static)\n)\n\\s+([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)",
+							"match": "(?xi)\n\\b(as)\n\\s+(\n  (final|abstract)\n  |(public|private|protected)\n  |(static)\n)\n\\s+((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)",
 							"captures": {
 								"1": {
 									"name": "keyword.other.use-as.php"
@@ -141,7 +141,7 @@
 							}
 						},
 						{
-							"match": "(?xi)\n\\b(as)\n\\s+([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)",
+							"match": "(?xi)\n\\b(as)\n\\s+((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)",
 							"captures": {
 								"1": {
 									"name": "keyword.other.use-as.php"
@@ -172,7 +172,7 @@
 							}
 						},
 						{
-							"match": "(?i)\\b(insteadof)\\s+([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)",
+							"match": "(?i)\\b(insteadof)\\s+((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)",
 							"captures": {
 								"1": {
 									"name": "keyword.other.use-insteadof.php"
@@ -197,7 +197,7 @@
 			]
 		},
 		{
-			"begin": "(?ix)\n\\b(trait)\\s+([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)",
+			"begin": "(?ix)\n\\b(trait)\\s+((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)",
 			"beginCaptures": {
 				"1": {
 					"name": "storage.type.trait.php"
@@ -235,7 +235,7 @@
 			]
 		},
 		{
-			"begin": "(?ix)\n\\b(interface)\\s+([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)",
+			"begin": "(?ix)\n\\b(interface)\\s+((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)",
 			"beginCaptures": {
 				"1": {
 					"name": "storage.type.interface.php"
@@ -279,7 +279,7 @@
 			]
 		},
 		{
-			"begin": "(?ix)\n\\b(enum)\\s+([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)\n(?: \\s* (:) \\s* (int | string) \\b )?",
+			"begin": "(?ix)\n\\b(enum)\\s+((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\n(?: \\s* (:) \\s* (int | string) \\b )?",
 			"beginCaptures": {
 				"1": {
 					"name": "storage.type.enum.php"
@@ -319,7 +319,7 @@
 					"contentName": "meta.enum.body.php",
 					"patterns": [
 						{
-							"match": "(?i)\\b((case))\\s*([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)",
+							"match": "(?i)\\b((case))\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)",
 							"captures": {
 								"1": {
 									"name": "storage.modifier.php"
@@ -343,7 +343,7 @@
 			]
 		},
 		{
-			"begin": "(?ix)\n(?:\n  \\b((?:(?:final|abstract|readonly)\\s+)*)(class)\\s+([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)\n  |\\b(new)\\b\\s*(\\#\\[.*\\])?\\s*(?:((readonly))\\s+)?\\b(class)\\b # anonymous class\n)",
+			"begin": "(?ix)\n(?:\n  \\b((?:(?:final|abstract|readonly)\\s+)*)(class)\\s+((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\n  |\\b(new)\\b\\s*(\\#\\[.*\\])?\\s*(?:((readonly))\\s+)?\\b(class)\\b # anonymous class\n)",
 			"beginCaptures": {
 				"1": {
 					"patterns": [
@@ -503,7 +503,7 @@
 			"name": "meta.catch.php",
 			"patterns": [
 				{
-					"match": "(?xi)\n([a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ (?: \\s*\\|\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)*) # union or single exception class\n\\s*\n((\\$+)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)?           # Variable",
+					"match": "(?xi)\n((?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ (?: \\s*\\|\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)*) # union or single exception class\n\\s*\n((\\$+)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)?           # Variable",
 					"captures": {
 						"1": {
 							"patterns": [
@@ -512,8 +512,8 @@
 									"name": "punctuation.separator.delimiter.php"
 								},
 								{
-									"begin": "(?i)(?=[\\\\a-z_\\x{7f}-\\x{10ffff}])",
-									"end": "(?xi)\n( [a-z_\\x{7f}-\\x{10ffff}] [a-z0-9_\\x{7f}-\\x{10ffff}]* )\n(?![a-z0-9_\\x{7f}-\\x{10ffff}\\\\])",
+									"begin": "(?i)(?=(?-i:[\\\\A-Za-z_\\x{7f}-\\x{10ffff}]))",
+									"end": "(?xi)\n( (?-i:[A-Za-z_\\x{7f}-\\x{10ffff}]) (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])* )\n(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\]))",
 									"endCaptures": {
 										"1": {
 											"name": "support.class.exception.php"
@@ -611,12 +611,12 @@
 									"name": "punctuation.definition.variable.php"
 								}
 							},
-							"match": "(?i)((?:(&)\\s*)?(\\$+)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)\\s*(?=,|\\))"
+							"match": "(?i)((?:(&)\\s*)?(\\$+)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\\s*(?=,|\\))"
 						}
 					]
 				},
 				{
-					"match": "(?xi)\n(:)\\s*\n(\n  # nullable type\n  (?:\\?\\s*)? [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ |\n  # union, intersection or DNF type\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  )+\n)\n(?=\\s*(?:{|/[/*]|\\#|$))",
+					"match": "(?xi)\n(:)\\s*\n(\n  # nullable type\n  (?:\\?\\s*)? (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ |\n  # union, intersection or DNF type\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  )+\n)\n(?=\\s*(?:{|/[/*]|\\#|$))",
 					"captures": {
 						"1": {
 							"name": "keyword.operator.return-value.php"
@@ -671,7 +671,7 @@
 					]
 				},
 				{
-					"match": "(?xi)\n(:)\\s*\n(\n  # nullable type\n  (?:\\?\\s*)? [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ |\n  # union, intersection or DNF type\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  )+\n)\n(?=\\s*(?:=>|/[/*]|\\#|$))",
+					"match": "(?xi)\n(:)\\s*\n(\n  # nullable type\n  (?:\\?\\s*)? (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ |\n  # union, intersection or DNF type\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  )+\n)\n(?=\\s*(?:=>|/[/*]|\\#|$))",
 					"captures": {
 						"1": {
 							"name": "keyword.operator.return-value.php"
@@ -717,7 +717,7 @@
 				}
 			},
 			"contentName": "meta.function.parameters.php",
-			"end": "(?xi)\n(\\)) \\s* ( : \\s*\n  (?:\\?\\s*)? (?!\\s) [a-z0-9_\\x{7f}-\\x{10ffff}\\\\\\s\\|&()]+ (?<!\\s)\n)?\n(?=\\s*(?:{|/[/*]|\\#|$|;))",
+			"end": "(?xi)\n(\\)) \\s* ( : \\s*\n  (?:\\?\\s*)? (?!\\s) (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\\\s\\|&()])+ (?<!\\s)\n)?\n(?=\\s*(?:{|/[/*]|\\#|$|;))",
 			"endCaptures": {
 				"1": {
 					"name": "punctuation.definition.parameters.end.bracket.round.php"
@@ -736,7 +736,7 @@
 					"name": "punctuation.separator.delimiter.php"
 				},
 				{
-					"begin": "(?xi)\n((?:(?:(?:public|private|protected)(?:\\(set\\))?|readonly)(?:\\s+|(?=\\?)))++)\n(?: (\n  # nullable type\n  (?:\\?\\s*)? [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ |\n  # union, intersection or DNF type\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  )+\n) \\s+ )?\n((?:(&)\\s*)?(\\$)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*) # Variable name with possible reference",
+					"begin": "(?xi)\n((?:(?:(?:public|private|protected)(?:\\(set\\))?|readonly)(?:\\s+|(?=\\?)))++)\n(?: (\n  # nullable type\n  (?:\\?\\s*)? (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ |\n  # union, intersection or DNF type\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  )+\n) \\s+ )?\n((?:(&)\\s*)?(\\$)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*) # Variable name with possible reference",
 					"beginCaptures": {
 						"1": {
 							"patterns": [
@@ -799,7 +799,7 @@
 			]
 		},
 		{
-			"begin": "(?x)\n((?:(?:final|abstract|public|private|protected|static)\\s+)*)\n(function)\\s+\n(?i:\n  (__(?:call|construct|debugInfo|destruct|get|set|isset|unset|toString|\n        clone|set_state|sleep|wakeup|autoload|invoke|callStatic|serialize|unserialize))\n  |(?:(&)?\\s*([a-zA-Z_\\x{7f}-\\x{10ffff}][a-zA-Z0-9_\\x{7f}-\\x{10ffff}]*))\n)\n\\s*(\\()",
+			"begin": "(?x)\n((?:(?:final|abstract|public|private|protected|static)\\s+)*)\n(function)\\s+\n(?i:\n  (__(?:call|construct|debugInfo|destruct|get|set|isset|unset|toString|\n        clone|set_state|sleep|wakeup|autoload|invoke|callStatic|serialize|unserialize))\n  |(?:(&)?\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*))\n)\n\\s*(\\()",
 			"beginCaptures": {
 				"1": {
 					"patterns": [
@@ -837,7 +837,7 @@
 				}
 			},
 			"contentName": "meta.function.parameters.php",
-			"end": "(?xi)\n(\\)) (?: \\s* (:) \\s* (\n  # nullable type\n  (?:\\?\\s*)? [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ |\n  # union, intersection or DNF type\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  )+\n) )?\n(?=\\s*(?:{|/[/*]|\\#|$|;))",
+			"end": "(?xi)\n(\\)) (?: \\s* (:) \\s* (\n  # nullable type\n  (?:\\?\\s*)? (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ |\n  # union, intersection or DNF type\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  )+\n) )?\n(?=\\s*(?:{|/[/*]|\\#|$|;))",
 			"endCaptures": {
 				"1": {
 					"name": "punctuation.definition.parameters.end.bracket.round.php"
@@ -869,7 +869,7 @@
 			]
 		},
 		{
-			"match": "(?xi)\n((?:(?:(?:public|private|protected)(?:\\(set\\))?|static|readonly)(?:\\s+|(?=\\?)))++)                     # At least one modifier\n(\n  # nullable type\n  (?:\\?\\s*)? [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ |\n  # union, intersection or DNF type\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  )+\n)?\n\\s+ ((\\$)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)          # Variable name",
+			"match": "(?xi)\n((?:(?:(?:public|private|protected)(?:\\(set\\))?|static|readonly)(?:\\s+|(?=\\?)))++)                     # At least one modifier\n(\n  # nullable type\n  (?:\\?\\s*)? (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ |\n  # union, intersection or DNF type\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  )+\n)?\n\\s+ ((\\$)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)          # Variable name",
 			"captures": {
 				"1": {
 					"patterns": [
@@ -1113,7 +1113,7 @@
 					"name": "support.other.php"
 				}
 			},
-			"match": "(?i)(goto)\\s+([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)"
+			"match": "(?i)(goto)\\s+((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)"
 		},
 		{
 			"captures": {
@@ -1121,7 +1121,7 @@
 					"name": "entity.name.goto-label.php"
 				}
 			},
-			"match": "(?i)^\\s*([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*(?<!default|else))\\s*:(?!:)"
+			"match": "(?i)^\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*(?<!default|else))\\s*:(?!:)"
 		},
 		{
 			"include": "#string-backtick"
@@ -1204,8 +1204,8 @@
 		"attribute-name": {
 			"patterns": [
 				{
-					"begin": "(?i)(?=\\\\?[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*\\\\)",
-					"end": "(?xi)\n( [a-z_\\x{7f}-\\x{10ffff}] [a-z0-9_\\x{7f}-\\x{10ffff}]* )?\n(?![a-z0-9_\\x{7f}-\\x{10ffff}\\\\])",
+					"begin": "(?i)(?=\\\\?(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*\\\\)",
+					"end": "(?xi)\n( (?-i:[A-Za-z_\\x{7f}-\\x{10ffff}]) (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])* )?\n(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\]))",
 					"endCaptures": {
 						"1": {
 							"name": "support.attribute.php"
@@ -1227,8 +1227,8 @@
 					}
 				},
 				{
-					"begin": "(?i)(?=[\\\\a-z_\\x{7f}-\\x{10ffff}])",
-					"end": "(?xi)\n( [a-z_\\x{7f}-\\x{10ffff}] [a-z0-9_\\x{7f}-\\x{10ffff}]* )?\n(?![a-z0-9_\\x{7f}-\\x{10ffff}\\\\])",
+					"begin": "(?i)(?=(?-i:[\\\\A-Za-z_\\x{7f}-\\x{10ffff}]))",
+					"end": "(?xi)\n( (?-i:[A-Za-z_\\x{7f}-\\x{10ffff}]) (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])* )?\n(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\]))",
 					"endCaptures": {
 						"1": {
 							"name": "support.attribute.php"
@@ -1301,8 +1301,8 @@
 		"class-name": {
 			"patterns": [
 				{
-					"begin": "(?i)(?=\\\\?[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*\\\\)",
-					"end": "(?xi)\n( [a-z_\\x{7f}-\\x{10ffff}] [a-z0-9_\\x{7f}-\\x{10ffff}]* )?\n(?![a-z0-9_\\x{7f}-\\x{10ffff}\\\\])",
+					"begin": "(?i)(?=\\\\?(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*\\\\)",
+					"end": "(?xi)\n( (?-i:[A-Za-z_\\x{7f}-\\x{10ffff}]) (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])* )?\n(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\]))",
 					"endCaptures": {
 						"1": {
 							"name": "support.class.php"
@@ -1318,8 +1318,8 @@
 					"include": "#class-builtin"
 				},
 				{
-					"begin": "(?i)(?=[\\\\a-z_\\x{7f}-\\x{10ffff}])",
-					"end": "(?xi)\n( [a-z_\\x{7f}-\\x{10ffff}] [a-z0-9_\\x{7f}-\\x{10ffff}]* )?\n(?![a-z0-9_\\x{7f}-\\x{10ffff}\\\\])",
+					"begin": "(?i)(?=(?-i:[\\\\A-Za-z_\\x{7f}-\\x{10ffff}]))",
+					"end": "(?xi)\n( (?-i:[A-Za-z_\\x{7f}-\\x{10ffff}]) (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])* )?\n(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\]))",
 					"endCaptures": {
 						"1": {
 							"name": "support.class.php"
@@ -1336,8 +1336,8 @@
 		"inheritance-single": {
 			"patterns": [
 				{
-					"begin": "(?i)(?=\\\\?[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*\\\\)",
-					"end": "(?i)([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)?(?=[^a-z0-9_\\x{7f}-\\x{10ffff}\\\\])",
+					"begin": "(?i)(?=\\\\?(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*\\\\)",
+					"end": "(?i)((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)?(?=[^a-z0-9_\\x{7f}-\\x{10ffff}\\\\])",
 					"endCaptures": {
 						"1": {
 							"name": "entity.other.inherited-class.php"
@@ -1356,7 +1356,7 @@
 					"include": "#namespace"
 				},
 				{
-					"match": "(?i)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*",
+					"match": "(?i)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*",
 					"name": "entity.other.inherited-class.php"
 				}
 			]
@@ -1435,7 +1435,7 @@
 		"class-constant": {
 			"patterns": [
 				{
-					"match": "(?xi)\n\\b (const) \\s+\n(?: (\n  # nullable type\n  (?:\\?\\s*)? [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ |\n  # union, intersection or DNF type\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  )+\n) \\s+ )?\n([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)",
+					"match": "(?xi)\n\\b (const) \\s+\n(?: (\n  # nullable type\n  (?:\\?\\s*)? (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ |\n  # union, intersection or DNF type\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  )+\n) \\s+ )?\n((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)",
 					"captures": {
 						"1": {
 							"name": "storage.type.const.php"
@@ -1573,7 +1573,7 @@
 					}
 				},
 				{
-					"match": "(?i)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*",
+					"match": "(?i)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*",
 					"name": "constant.other.php"
 				}
 			]
@@ -1591,7 +1591,7 @@
 					"name": "punctuation.separator.delimiter.php"
 				},
 				{
-					"match": "(?xi)\n(?: (\n  # nullable type\n  (?:\\?\\s*)? [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ |\n  # union, intersection or DNF type\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  )+\n) \\s+ )?\n((?:(&)\\s*)?(\\.\\.\\.)(\\$)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*) # Variable name with possible reference\n(?=\\s*(?:,|\\)|/[/*]|\\#|$)) # A closing parentheses (end of argument list) or a comma or a comment",
+					"match": "(?xi)\n(?: (\n  # nullable type\n  (?:\\?\\s*)? (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ |\n  # union, intersection or DNF type\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  )+\n) \\s+ )?\n((?:(&)\\s*)?(\\.\\.\\.)(\\$)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*) # Variable name with possible reference\n(?=\\s*(?:,|\\)|/[/*]|\\#|$)) # A closing parentheses (end of argument list) or a comma or a comment",
 					"captures": {
 						"1": {
 							"patterns": [
@@ -1616,7 +1616,7 @@
 					"name": "meta.function.parameter.variadic.php"
 				},
 				{
-					"begin": "(?xi)\n(\n  # nullable type\n  (?:\\?\\s*)? [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ |\n  # union, intersection or DNF type\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+ | \\(\\s* [a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+(?:\\s*&\\s*[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)+ \\s*\\) )\n  )+\n)\n\\s+ ((?:(&)\\s*)?(\\$)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*) # Variable name with possible reference",
+					"begin": "(?xi)\n(\n  # nullable type\n  (?:\\?\\s*)? (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ |\n  # union, intersection or DNF type\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  (?: \\s*[|&]\\s*\n  (?: (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+ | \\(\\s* (?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+(?:\\s*&\\s*(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)+ \\s*\\) )\n  )+\n)\n\\s+ ((?:(&)\\s*)?(\\$)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*) # Variable name with possible reference",
 					"beginCaptures": {
 						"1": {
 							"patterns": [
@@ -1655,7 +1655,7 @@
 					]
 				},
 				{
-					"match": "(?xi)\n((?:(&)\\s*)?(\\$)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*) # Variable name with possible reference\n(?=\\s*(?:,|\\)|/[/*]|\\#|$)) # A closing parentheses (end of argument list) or a comma or a comment",
+					"match": "(?xi)\n((?:(&)\\s*)?(\\$)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*) # Variable name with possible reference\n(?=\\s*(?:,|\\)|/[/*]|\\#|$)) # A closing parentheses (end of argument list) or a comma or a comment",
 					"captures": {
 						"1": {
 							"name": "variable.other.php"
@@ -1670,7 +1670,7 @@
 					"name": "meta.function.parameter.no-default.php"
 				},
 				{
-					"begin": "(?xi)\n((?:(&)\\s*)?(\\$)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*) # Variable name with possible reference\n\\s*(=)\\s*",
+					"begin": "(?xi)\n((?:(&)\\s*)?(\\$)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*) # Variable name with possible reference\n\\s*(=)\\s*",
 					"beginCaptures": {
 						"1": {
 							"name": "variable.other.php"
@@ -1696,7 +1696,7 @@
 			]
 		},
 		"named-arguments": {
-			"match": "(?i)(?<=^|\\(|,)\\s*([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)\\s*(:)(?!:)",
+			"match": "(?i)(?<=^|\\(|,)\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\\s*(:)(?!:)",
 			"captures": {
 				"1": {
 					"name": "entity.name.variable.parameter.php"
@@ -1709,7 +1709,7 @@
 		"function-call": {
 			"patterns": [
 				{
-					"begin": "(?x)\n(\n  \\\\?(?<![a-zA-Z0-9_\\x{7f}-\\x{10ffff}])                            # Optional root namespace\n  [a-zA-Z_\\x{7f}-\\x{10ffff}][a-zA-Z0-9_\\x{7f}-\\x{10ffff}]*          # First namespace\n  (?:\\\\[a-zA-Z_\\x{7f}-\\x{10ffff}][a-zA-Z0-9_\\x{7f}-\\x{10ffff}]*)+ # Additional namespaces\n)\\s*(\\()",
+					"begin": "(?x)\n(\n  \\\\?(?<!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}]))                            # Optional root namespace\n  (?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*          # First namespace\n  (?:\\\\(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)+ # Additional namespaces\n)\\s*(\\()",
 					"beginCaptures": {
 						"1": {
 							"patterns": [
@@ -1717,7 +1717,7 @@
 									"include": "#namespace"
 								},
 								{
-									"match": "(?i)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*",
+									"match": "(?i)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*",
 									"name": "entity.name.function.php"
 								}
 							]
@@ -1743,7 +1743,7 @@
 					]
 				},
 				{
-					"begin": "(\\\\)?(?<![a-zA-Z0-9_\\x{7f}-\\x{10ffff}])([a-zA-Z_\\x{7f}-\\x{10ffff}][a-zA-Z0-9_\\x{7f}-\\x{10ffff}]*)\\s*(\\()",
+					"begin": "(\\\\)?(?<!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}]))((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\\s*(\\()",
 					"beginCaptures": {
 						"1": {
 							"patterns": [
@@ -1758,7 +1758,7 @@
 									"include": "#support"
 								},
 								{
-									"match": "(?i)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*",
+									"match": "(?i)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*",
 									"name": "entity.name.function.php"
 								}
 							]
@@ -1792,7 +1792,7 @@
 		"heredoc": {
 			"patterns": [
 				{
-					"begin": "(?i)(?=<<<\\s*(\"?)([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)(\\1)\\s*$)",
+					"begin": "(?i)(?=<<<\\s*(\"?)((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)(\\1)\\s*$)",
 					"end": "(?!\\G)",
 					"name": "string.unquoted.heredoc.php",
 					"patterns": [
@@ -1802,7 +1802,7 @@
 					]
 				},
 				{
-					"begin": "(?i)(?=<<<\\s*'([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)'\\s*$)",
+					"begin": "(?i)(?=<<<\\s*'((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)'\\s*$)",
 					"end": "(?!\\G)",
 					"name": "string.unquoted.nowdoc.php",
 					"patterns": [
@@ -2098,7 +2098,7 @@
 							"name": "keyword.operator.regexp.php"
 						},
 						{
-							"begin": "(?i)(?<=^|\\s)(#)\\s(?=[[a-z0-9_\\x{7f}-\\x{10ffff},. \\t?!-][^\\x{00}-\\x{7f}]]*$)",
+							"begin": "(?i)(?<=^|\\s)(#)\\s(?=(?-i:[[A-Za-z0-9_\\x{7f}-\\x{10ffff},. \\t?!-][^\\x{00}-\\x{7f}]])*$)",
 							"beginCaptures": {
 								"1": {
 									"name": "punctuation.definition.comment.php"
@@ -2148,7 +2148,7 @@
 					]
 				},
 				{
-					"begin": "(?i)(<<<)\\s*(\"?)([a-z_\\x{7f}-\\x{10ffff}]+[a-z0-9_\\x{7f}-\\x{10ffff}]*)(\\2)(\\s*)",
+					"begin": "(?i)(<<<)\\s*(\"?)((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])+(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)(\\2)(\\s*)",
 					"beginCaptures": {
 						"1": {
 							"name": "punctuation.definition.string.php"
@@ -2438,7 +2438,7 @@
 							"name": "keyword.operator.regexp.php"
 						},
 						{
-							"begin": "(?i)(?<=^|\\s)(#)\\s(?=[[a-z0-9_\\x{7f}-\\x{10ffff},. \\t?!-][^\\x{00}-\\x{7f}]]*$)",
+							"begin": "(?i)(?<=^|\\s)(#)\\s(?=(?-i:[[A-Za-z0-9_\\x{7f}-\\x{10ffff},. \\t?!-][^\\x{00}-\\x{7f}]])*$)",
 							"beginCaptures": {
 								"1": {
 									"name": "punctuation.definition.comment.php"
@@ -2483,7 +2483,7 @@
 					"name": "meta.embedded.php.blade"
 				},
 				{
-					"begin": "(?i)(<<<)\\s*'([a-z_\\x{7f}-\\x{10ffff}]+[a-z0-9_\\x{7f}-\\x{10ffff}]*)'(\\s*)",
+					"begin": "(?i)(<<<)\\s*'((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])+(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)'(\\s*)",
 					"beginCaptures": {
 						"1": {
 							"name": "punctuation.definition.string.php"
@@ -2507,7 +2507,7 @@
 		"instantiation": {
 			"patterns": [
 				{
-					"match": "(?i)(new)\\s+(?!class\\b)([$a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)(?![a-z0-9_\\x{7f}-\\x{10ffff}\\\\(])",
+					"match": "(?i)(new)\\s+(?!class\\b)((?-i:[$A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\(]))",
 					"captures": {
 						"1": {
 							"name": "keyword.other.new.php"
@@ -2515,7 +2515,7 @@
 						"2": {
 							"patterns": [
 								{
-									"match": "(?i)(parent|static|self)(?![a-z0-9_\\x{7f}-\\x{10ffff}])",
+									"match": "(?i)(parent|static|self)(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}]))",
 									"name": "storage.type.php"
 								},
 								{
@@ -2529,7 +2529,7 @@
 					}
 				},
 				{
-					"begin": "(?i)(new)\\s+(?!class\\b)([$a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)\\s*(\\()",
+					"begin": "(?i)(new)\\s+(?!class\\b)((?-i:[$A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)\\s*(\\()",
 					"beginCaptures": {
 						"1": {
 							"name": "keyword.other.new.php"
@@ -2537,7 +2537,7 @@
 						"2": {
 							"patterns": [
 								{
-									"match": "(?i)(parent|static|self)(?![a-z0-9_\\x{7f}-\\x{10ffff}])",
+									"match": "(?i)(parent|static|self)(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}]))",
 									"name": "storage.type.php"
 								},
 								{
@@ -2624,7 +2624,7 @@
 			]
 		},
 		"invoke-call": {
-			"begin": "(?i)((\\$+)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)\\s*(\\()",
+			"begin": "(?i)((\\$+)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\\s*(\\()",
 			"beginCaptures": {
 				"1": {
 					"name": "variable.other.php"
@@ -2653,7 +2653,7 @@
 			]
 		},
 		"namespace": {
-			"begin": "(?i)(?:(namespace)|[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)?(\\\\)",
+			"begin": "(?i)(?:(namespace)|(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)?(\\\\)",
 			"beginCaptures": {
 				"1": {
 					"name": "variable.language.namespace.php"
@@ -2662,7 +2662,7 @@
 					"name": "punctuation.separator.inheritance.php"
 				}
 			},
-			"end": "(?i)(?![a-z0-9_\\x{7f}-\\x{10ffff}]*\\\\)",
+			"end": "(?i)(?!(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*\\\\)",
 			"name": "support.other.namespace.php",
 			"patterns": [
 				{
@@ -2732,7 +2732,7 @@
 					]
 				},
 				{
-					"begin": "(?i)(\\??->)\\s*([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)\\s*(\\()",
+					"begin": "(?i)(\\??->)\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\\s*(\\()",
 					"beginCaptures": {
 						"1": {
 							"name": "keyword.operator.class.php"
@@ -2772,7 +2772,7 @@
 							"name": "punctuation.definition.variable.php"
 						}
 					},
-					"match": "(?i)(\\??->)\\s*((\\$+)?[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)?"
+					"match": "(?i)(\\??->)\\s*((\\$+)?(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)?"
 				}
 			]
 		},
@@ -2879,8 +2879,8 @@
 					"include": "#instantiation"
 				},
 				{
-					"begin": "(?xi)\n(?=[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+\n  (::)\\s*([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)?\n)",
-					"end": "(?i)(::)\\s*([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)?",
+					"begin": "(?xi)\n(?=(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+\n  (::)\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)?\n)",
+					"end": "(?i)(::)\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)?",
 					"endCaptures": {
 						"1": {
 							"name": "keyword.operator.class.php"
@@ -2975,7 +2975,7 @@
 			]
 		},
 		"php_doc_types": {
-			"match": "(?i)\\??[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+([|&]\\??[a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)*",
+			"match": "(?i)\\??(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+([|&]\\??(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)*",
 			"captures": {
 				"0": {
 					"patterns": [
@@ -3031,7 +3031,7 @@
 			]
 		},
 		"php_doc_types_array_single": {
-			"match": "(?i)([a-z0-9_\\x{7f}-\\x{10ffff}\\\\]+)(\\[\\])",
+			"match": "(?i)((?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}\\\\])+)(\\[\\])",
 			"captures": {
 				"1": {
 					"patterns": [
@@ -3168,7 +3168,7 @@
 					}
 				},
 				{
-					"begin": "(?i)(::)\\s*([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)\\s*(\\()",
+					"begin": "(?i)(::)\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\\s*(\\()",
 					"beginCaptures": {
 						"1": {
 							"name": "keyword.operator.class.php"
@@ -3208,7 +3208,7 @@
 					}
 				},
 				{
-					"match": "(?xi)\n(::)\\s*\n(?:\n  ((\\$+)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*) # Variable\n  |\n  ([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)       # Constant\n)?",
+					"match": "(?xi)\n(::)\\s*\n(?:\n  ((\\$+)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*) # Variable\n  |\n  ((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)       # Constant\n)?",
 					"captures": {
 						"1": {
 							"name": "keyword.operator.class.php"
@@ -3999,7 +3999,7 @@
 							"name": "keyword.other.use-as.php"
 						}
 					},
-					"end": "(?i)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*",
+					"end": "(?i)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*",
 					"endCaptures": {
 						"0": {
 							"name": "entity.other.alias.php"
@@ -4018,7 +4018,7 @@
 		"var_basic": {
 			"patterns": [
 				{
-					"match": "(?i)(\\$+)[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*",
+					"match": "(?i)(\\$+)(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*",
 					"name": "variable.other.php",
 					"captures": {
 						"1": {
@@ -4096,7 +4096,7 @@
 							"name": "punctuation.section.array.end.php"
 						}
 					},
-					"match": "(?xi)\n((\\$)(?<name>[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*))\\s*\n(?:\n  (\\??->)\\s*(\\g<name>)\n  |\n  (\\[)(?:(\\d+)|((\\$)\\g<name>)|([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*))(\\])\n)?"
+					"match": "(?xi)\n((\\$)(?<name>(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*))\\s*\n(?:\n  (\\??->)\\s*(\\g<name>)\n  |\n  (\\[)(?:(\\d+)|((\\$)\\g<name>)|((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*))(\\])\n)?"
 				},
 				{
 					"captures": {
@@ -4110,7 +4110,7 @@
 							"name": "punctuation.definition.variable.php"
 						}
 					},
-					"match": "(?i)((\\${)(?<name>[a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)(}))"
+					"match": "(?i)((\\${)(?<name>(?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)(}))"
 				}
 			]
 		},
@@ -4168,7 +4168,7 @@
 			},
 			"patterns": [
 				{
-					"match": "(?i)^\\s*([a-z_\\x{7f}-\\x{10ffff}][a-z0-9_\\x{7f}-\\x{10ffff}]*)\\s*(?=:(?!:))",
+					"match": "(?i)^\\s*((?-i:[A-Za-z_\\x{7f}-\\x{10ffff}])(?-i:[A-Za-z0-9_\\x{7f}-\\x{10ffff}])*)\\s*(?=:(?!:))",
 					"captures": {
 						"1": {
 							"patterns": [
