@@ -45,7 +45,7 @@ nào chạm tới IDE**.
 
 - Việc gửi đi dùng **các tài khoản đã mở khóa** của mạng thử — IDE không giữ
   chút khóa nào và không có mã ký.
-- Địa chỉ RPC bí mật chỉ nằm trong chùm khóa và không bao giờ bị ghi ra tệp.
+- Địa chỉ RPC bí mật nằm trong chùm khóa và không bao giờ bị ghi vào tệp của dự án.
 - Một lời xác nhận canh mọi lần gửi tới điểm cuối **không phải loopback**,
   nên bạn không thể lỡ tay phát lên một chuỗi thật.
 

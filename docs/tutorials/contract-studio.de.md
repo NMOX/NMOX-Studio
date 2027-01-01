@@ -50,8 +50,8 @@ lassen — finden Sie in
 
 - Sendungen laufen über die **entsperrten Konten** eines Devnets — die IDE
   hält kein Schlüsselmaterial und hat keinen Signiercode.
-- Geheime RPC-URLs liegen allein im Schlüsselbund und werden nie
-  gespeichert.
+- Geheime RPC-URLs liegen im Schlüsselbund, nie in einer Datei des
+  Projekts.
 - Eine Bestätigung sichert jede Sendung an einen Endpunkt **außerhalb von
   Loopback** ab, damit Sie nicht versehentlich an eine echte Chain senden.
 

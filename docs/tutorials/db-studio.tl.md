@@ -60,7 +60,7 @@ SQLite ang gamit ng tutorial na ito dahil walang kailangang server.
 
 ## Ang iyong natutunan
 
-- Nasa keychain ng OS lamang ang mga password, hindi kailanman sa
+- Nasa keychain ng OS ang mga password, hindi kailanman sa
   `.nmoxdb.json`.
 - Kilala ng console ang uri: SQL para sa mga SQL engine, console ng JSON
   document para sa MongoDB/CouchDB.

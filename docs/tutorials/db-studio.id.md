@@ -54,7 +54,7 @@ Tutorial ini memakai SQLite karena tidak butuh server.
 
 ## Yang baru saja Anda pelajari
 
-- Kata sandi hanya di gantungan kunci sistem operasi, tidak pernah di `.nmoxdb.json`.
+- Kata sandi disimpan di gantungan kunci sistem operasi, tidak pernah di `.nmoxdb.json`.
 - Konsolnya mengenali jenis mesin: SQL untuk mesin SQL, konsol dokumen JSON untuk
   MongoDB/CouchDB.
 - Riwayat dan kueri tersimpan bertahan per proyek; berkas `.env` menawarkan

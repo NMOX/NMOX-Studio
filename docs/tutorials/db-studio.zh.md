@@ -36,7 +36,7 @@
 
 ## 你刚学到了什么
 
-- 密码只存在操作系统钥匙串里，从不写进 `.nmoxdb.json`。
+- 密码存在操作系统钥匙串里，从不写进 `.nmoxdb.json`。
 - 控制台了解引擎类型：SQL 引擎用 SQL，MongoDB/CouchDB 用 JSON 文档控制台。
 - 历史和保存的查询按项目保存；`.env` 文件里的 `DATABASE_URL`/`DB_*` 连接会自动提供给你。
 

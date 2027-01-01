@@ -29,7 +29,7 @@ Do all of this before the audience is watching. Two minutes, once.
       question for a wizard project (it is pre-trusted anyway — you
       just created it) and proves the port is free.
 - [ ] **KVASIR has a key and its consent.** In the Task Rack (⌘9),
-      mount KVASIR and press **KEY…** on its faceplate (keychain-only),
+      mount KVASIR and press **KEY…** on its faceplate (it goes to the keychain),
       or have the provider's key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`
       or `GEMINI_API_KEY`) in the environment the app was launched
       from. Then press **EXPLAIN** once and answer the consent

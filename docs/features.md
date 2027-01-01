@@ -369,7 +369,7 @@ the last failed run (command, exit code, the lines that say why), then keeps
 answering — EXPLAIN also reaches API Studio responses, DB Studio
 errors, the Browser's page errors and a failed Check My Work. Each flow
 earns its own one-time consent naming exactly what is sent and what is
-not; nothing leaves without a gesture; keys are keychain-only; Fast
+not; nothing leaves without a gesture; keys go to the OS keychain; Fast
 (Haiku) or Deep (Sonnet), remembered.
 
 ## 🅰️ Angular, first-class
@@ -568,8 +568,8 @@ in one never stops the rest), results land in per-statement grids with
 elapsed times and honest truncation flags, history keeps your last 50
 runs — persisted per project, next to named **saved queries** — and
 CANCEL actually cancels. Connection specs persist per project
-in `.nmoxdb.json`; **passwords live only in the OS keychain** via the
-platform Keyring. ⌘I finds your connections and tables like everything
+in `.nmoxdb.json`; **passwords are never in it**: they live in the OS keychain via the
+platform Keyring ([on Windows, encrypted in the settings](user-guide.md#where-your-secrets-are-kept)). ⌘I finds your connections and tables like everything
 else. And it speaks platform: connections configured in the NetBeans
 **Services** window appear under a Services branch and run in the same
 console — any database with a registered driver, Java DB and Kvasir
@@ -640,7 +640,7 @@ CLI manages its own identities.
 private keys — no key fields, no signing code. Deploys and sends go
 through the devnet's own unlocked accounts (`eth_sendTransaction` on
 anvil); remote networks are read-only in the Studio, and RPC URLs
-that embed API keys live only in the OS keychain, never on disk.
+that embed API keys live in the OS keychain, never in a project file.
 
 ## 🌐 Standards & PWA, supported with gusto
 `.editorconfig` is **honored, not just highlighted** — indentation

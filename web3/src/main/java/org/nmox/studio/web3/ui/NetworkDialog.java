@@ -56,7 +56,7 @@ import org.openide.NotifyDescriptor;
     "NetworkDialog_rowUrl=RPC URL:",
     "NetworkDialog_rowChainId=Chain id:",
     "NetworkDialog_detectTip=Ask the node (eth_chainId) and fill this in",
-    "NetworkDialog_secretTip=The URL goes to the OS keychain only \u2014 "
+    "NetworkDialog_secretTip=The URL goes to the OS keychain \u2014 "
         + ".nmoxweb3.json will carry no url field for this network",
     "NetworkDialog_enterUrlFirst=Enter the RPC URL first.",
     "NetworkDialog_asking=Asking the node\u2026",

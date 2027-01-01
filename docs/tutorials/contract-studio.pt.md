@@ -47,7 +47,7 @@ escrow, testá-lo e rodá-lo contra uma cadeia local — veja
 
 - Os envios passam pelas **contas destravadas** de uma devnet — a IDE não
   guarda material de chave nem tem código de assinatura.
-- As URLs de RPC secretas ficam só no chaveiro e nunca são serializadas.
+- As URLs de RPC secretas ficam no chaveiro, nunca em um arquivo do projeto.
 - Uma confirmação protege qualquer envio para um endpoint **fora da
   interface local**, então você não transmite para uma cadeia real por
   acidente.

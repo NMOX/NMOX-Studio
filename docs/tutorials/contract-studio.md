@@ -45,7 +45,7 @@ escrow contract, testing it, and running it against a local chain — see
 
 - Sends go through a devnet's **unlocked accounts** — the IDE holds no
   key material and has no signing code.
-- Secret RPC URLs are keychain-only and never serialized.
+- Secret RPC URLs live in the OS keychain, never in a project file.
 - A confirmation guards any send to a **non-loopback** endpoint, so you
   can't accidentally broadcast to a real chain.
 

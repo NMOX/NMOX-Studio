@@ -57,7 +57,7 @@ nie potrzebuje serwera.
 
 ## Czego się właśnie nauczyłeś
 
-- Hasła są tylko w pęku kluczy systemu, nigdy w `.nmoxdb.json`.
+- Hasła są w pęku kluczy systemu, nigdy w `.nmoxdb.json`.
 - Konsola zna rodzaj silnika: SQL dla silników SQL, konsola dokumentów
   JSON dla MongoDB/CouchDB.
 - Historia i zapisane zapytania zapisują się per projekt; pliki `.env`

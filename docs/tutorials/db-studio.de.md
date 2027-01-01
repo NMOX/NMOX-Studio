@@ -62,7 +62,7 @@ bearbeiten. Dieses Tutorial nutzt SQLite, weil es keinen Server braucht.
 
 ## Was Sie gerade gelernt haben
 
-- Kennwörter liegen allein im Schlüsselbund des Systems, nie in
+- Kennwörter liegen im Schlüsselbund des Systems, nie in
   `.nmoxdb.json`.
 - Die Konsole kennt die Maschine: SQL für SQL-Datenbanken, eine
   JSON-Dokumentkonsole für MongoDB/CouchDB.

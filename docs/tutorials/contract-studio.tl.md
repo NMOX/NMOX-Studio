@@ -50,8 +50,8 @@ tingnan ang [making-a-smart-contract.md](../making-a-smart-contract.md).
 
 - Dumadaan ang mga padala sa mga **account na hindi naka-lock** ng devnet
   — walang hawak na key ang IDE at walang code para pumirma.
-- Nasa keychain lamang ang mga lihim na RPC URL at hindi kailanman
-  isinusulat sa file.
+- Nasa keychain ang mga lihim na RPC URL at hindi kailanman
+  isinusulat sa file ng proyekto.
 - Nagtatanong ng kumpirmasyon bago ang anumang padala sa endpoint na
   **hindi loopback**, kaya hindi aksidenteng maibrodkast sa tunay na chain.
 

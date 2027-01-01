@@ -97,7 +97,7 @@ JSON into interfaces on your clipboard.
 ## 13:00 — the data
 
 Orders live in SQLite. DB Studio (⌥⌘7) connects with bundled
-drivers, keeps passwords in the OS keychain only, and its grid edits
+drivers, keeps passwords in the OS keychain and out of the project, and its grid edits
 rows for real — PK-gated, previewing the exact UPDATEs before
 anything runs:
 

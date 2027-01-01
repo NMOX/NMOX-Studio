@@ -53,7 +53,7 @@ no server.
 
 ## What you just learned
 
-- Passwords are OS-keychain only, never in `.nmoxdb.json`.
+- Passwords live in the OS keychain, never in `.nmoxdb.json`.
 - The console is kind-aware: SQL for SQL engines, a JSON document
   console for MongoDB/CouchDB.
 - History and saved queries persist per project; `.env` files offer

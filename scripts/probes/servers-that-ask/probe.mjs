@@ -147,7 +147,7 @@ const NO = { HTTP_PROXY: NOWHERE, HTTPS_PROXY: NOWHERE, ALL_PROXY: NOWHERE, NO_P
 const GUARD = path.resolve(process.env.NMOX_GUARD || path.join(import.meta.dirname, '../../../editor/src/main/release/lsp/no-shares.cjs')).replaceAll('\\', '/');
 const NO_SHARES = { NODE_OPTIONS: `--require "${GUARD}"`, SHELLCHECK_PATH: '' };
 
-const put = (dir, name, text) => { const f = path.join(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true }); if (text.link) fs.symlinkSync(text.link, f, text.kind); else fs.writeFileSync(f, text); };
+const put = (dir, name, text) => { const f = path.join(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true }); if (typeof text !== 'string') fs.symlinkSync(text.link, f, text.kind); else fs.writeFileSync(f, text); };
 const found = name => name === 'tsc-native' ? [process.env.NMOX_TSC].find(f => f && fs.existsSync(f)) : process.env.PATH.split(path.delimiter).flatMap(d => (windows && !path.extname(name) ? ['.exe', '.cmd'] : ['']).map(x => path.join(d, name + x))).find(f => fs.existsSync(f));
 /** The machines this one had a file connection to since the start: asked again and again, for an idle connection is soon given up. */
 let shares = '';

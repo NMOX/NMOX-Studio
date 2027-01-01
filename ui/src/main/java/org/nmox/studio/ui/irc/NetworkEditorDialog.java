@@ -47,7 +47,7 @@ import org.openide.util.RequestProcessor;
     "NetworkEditorDialog_saslLabel=SASL account:",
     "NetworkEditorDialog_passwordLabel=Password:",
     "NetworkEditorDialog_autojoinLabel=Autojoin:",
-    "NetworkEditorDialog_note=<html><i>Password goes to the OS keychain, never to disk.<br>"
+    "NetworkEditorDialog_note=<html><i>Password goes to the OS keychain, never in plain text.<br>"
         + "With a SASL account it authenticates in-registration;<br>"
         + "without one it identifies to NickServ after connect.</i></html>",
     "NetworkEditorDialog_addTitle=Add IRC Network",

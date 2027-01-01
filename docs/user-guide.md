@@ -277,8 +277,9 @@ too, for the editor you were last typing in.
 
 **Switching is safe:** if devices are running (a dev server, a watcher),
 the IDE asks before switching projects and shuts them down cleanly.
-Nothing keeps running behind your back — ever. Even force-quitting the
-IDE can't orphan a process (§10).
+Quitting stops everything the IDE started (§10). A force-quit cannot: a
+program that is killed has no time to stop others, so a dev server may run
+on. The IDE offers to restart that session the next time it starts.
 
 **Experiments** are the fastest way to try a stack — the first tool to
 reach for when something is new. **File ▸ New Experiment…** (⌥⌘K, and
@@ -556,8 +557,8 @@ KVASIR answers in the language NMOX Studio is set to.
 for every KVASIR face (EXPLAIN, Ask, Edit, Complete, Draft Commit Message,
 the studio explainers) and also sits in Options ▸ Rack & Cloud. FAST and
 DEEP map onto each vendor's own pair: Haiku / Sonnet, GPT-6.1 Terra / GPT-6.1 Sol,
-Gemini Flash / Pro. The key is stored in your OS keychain (macOS Keychain,
-GNOME Keyring; on Windows, encrypted in the app's own settings), one entry
+Gemini Flash / Pro. The key is stored in your OS keychain ([where that
+is](#where-your-secrets-are-kept)), one entry
 per provider, and never in any project file. Alternatively, KVASIR reads the
 provider's environment variable — **`ANTHROPIC_API_KEY`** (or
 **`CLAUDE_API_KEY`**), **`OPENAI_API_KEY`** (or **`CHATGPT_API_KEY`**),
@@ -2326,7 +2327,7 @@ A failed statement grows an **Explain…** button under its error
 message: KVASIR gets the SQL you ran (including its literal values —
 the consent line says so, because the error is usually *about* a
 literal), the error message, and the engine kind. Never the
-connection details, the password (keychain-only, out of reach by
+connection details, the password (it is in the keychain, out of reach by
 construction), or any rows — a failed statement produced none.
 
 ### Contract Studio (⌥⌘6)
@@ -2483,7 +2484,8 @@ OFTC as presets). Select a network in the tree and press **Connect**,
 or `/connect host [port]` for an ad-hoc server. Right-click the tree
 for **Add / Edit / Delete Network…** — the form takes host, port, TLS,
 nick, SASL account, password, and autojoin channels. The password goes
-**only to your OS keychain**, never to a settings file; deleting a
+**to your OS keychain**, never into the list of networks ([where that
+is](#where-your-secrets-are-kept)); deleting a
 network deletes its keychain entry with it.
 
 **SASL and NickServ.** With a SASL account set, the client
@@ -3017,7 +3019,8 @@ keeps a chord in that profile too.
   restart exactly the session you lost, one click.
 - **The orphan guarantee.** Quitting the IDE kills every process it
   started — dev servers, REPLs, chains, watchers — TERM first, KILL if
-  they resist, descendants included. **Stop** does the same for one run:
+  they resist, descendants included. A force-quit, a crash or `kill -9`
+  ends the IDE before it can do that, so what it started may run on. **Stop** does the same for one run:
   its row reads *stopping…* until the process has really exited, a child
   that ignores TERM is killed after three seconds even when its shell has
   already died, and a child that exits cleanly is given those three
@@ -3303,6 +3306,21 @@ six are done, or when you press **Hide this list**.
 - Logs live under `~/Library/Application Support/nmoxstudio/…/var/log/`
   (macOS) if you need to file an issue.
 
+### Where your secrets are kept
+
+Passwords, tokens, keys and secret addresses are never written into a
+project file, and never in plain text anywhere. Where they are depends on
+your system:
+
+- **macOS:** the Keychain.
+- **Linux with a keyring service** (GNOME Keyring, KDE Wallet): that service.
+- **Windows:** encrypted in the app's own settings folder, with a key that
+  belongs to your Windows account.
+- **Linux without a keyring service:** encrypted in the app's own settings
+  folder, behind a master password the IDE asks you for.
+
+Where this guide or a window says *the keychain*, it means this place.
+
 ## Appendix: the files NMOX Studio writes (and what to commit)
 
 Everything the IDE persists for a project is a readable JSON file in the
@@ -3311,9 +3329,9 @@ project root, designed to be shared with your team:
 | File | What's in it | Commit it? |
 |---|---|---|
 | `.nmoxapi.json` | API Studio collections, requests, environments, tests | **Yes** — your teammate gets your whole API workspace |
-| `.nmoxdb.json` | DB connection specs, saved queries, history | **Yes** — passwords are *never* in it (OS keychain only) |
-| `.nmoxweb3.json` | Contract Studio networks + deployment address book | **Yes** — secret RPC URLs are *never* in it (keychain only) |
-| `.nmoxinfra.json` | The infra canvas: nodes, wiring, properties | **Yes** — API tokens are *never* in it (keychain only) |
+| `.nmoxdb.json` | DB connection specs, saved queries, history | **Yes** — passwords are *never* in it ([where they are](#where-your-secrets-are-kept)) |
+| `.nmoxweb3.json` | Contract Studio networks + deployment address book | **Yes** — secret RPC URLs are *never* in it ([where they are](#where-your-secrets-are-kept)) |
+| `.nmoxinfra.json` | The infra canvas: nodes, wiring, properties | **Yes** — API tokens are *never* in it ([where they are](#where-your-secrets-are-kept)) |
 | `.nmoxtasks.json` | The Task Board: columns, cards, WIP limits | **Yes** — the team shares one board; leave it ignored to keep it personal |
 | `.gas-snapshot` | Foundry per-test gas baselines (GOVERNOR gates on it) | **Yes** — that's how gas regressions get caught in review |
 | `.env` | Your environment variables | **No** — that's the whole point of `.env` |
