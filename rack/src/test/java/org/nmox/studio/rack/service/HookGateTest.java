@@ -284,4 +284,17 @@ class HookGateTest {
             Thread.currentThread().interrupt();
         }
     }
+
+    @Test
+    @DisplayName("when one of the two questions cannot be put up the other still is")
+    void eachStandsByItself() {
+        List<String> up = new ArrayList<>();
+        HookGate.stand("one", () -> up.add("one"), "two", () -> {
+            throw new NoSuchFieldException("JGit has changed");
+        });
+        HookGate.stand("one", () -> {
+            throw new NoClassDefFoundError("JGit has changed");
+        }, "two", () -> up.add("two"));
+        assertThat(up).containsExactly("one", "two");
+    }
 }

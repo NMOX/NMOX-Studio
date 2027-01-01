@@ -55,6 +55,7 @@ final class GitAnswer {
             }
         }
         GitAnswer fresh = new GitAnswer(command);
+        fresh.no = last.stream().anyMatch(GitAnswer::isNo); // a No is for the rest of the command, its submodules too
         CommitHooks.Runs said = command.fromCommitWindow() ? CommitHooks.yesOfTheWindow(command.repository()) : null;
         if (said != null) {
             fresh.atTheWindow = said;

@@ -23,8 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * The question before a filter program that a repository's settings name
- * (ledger 187): whom it asks, how often, and what it names. That JGit comes
+ * The question before a filter program (ledgers 187 and 188): whom it asks, how often, and what it names. That JGit comes
  * by here, and what a No leaves behind, is held against the real platform by
  * {@code GitFiltersPlatformTest} in the application module.
  */
@@ -45,7 +44,6 @@ class FilterGateTest {
     void aRepositoryNobodyTrusted() throws Exception {
         WorkspaceTrust.clearForTest();
         home = System.getProperty("user.home");
-        FilterPrograms.own = List::of;
         repository = Files.createDirectories(dir.resolve("unpacked")).toRealPath().toFile();
         CommitHooks.question = (folder, words) -> {
             assertThat(EventQueue.isDispatchThread()).isTrue();
@@ -61,6 +59,7 @@ class FilterGateTest {
         names("clean %f", "smudge %f");
         GitCommand.who = () -> new GitCommand(command, repository, false);
         SpokenRefusal.heard = said::add;
+        SpokenRefusal.pressed();
     }
 
     @AfterEach
@@ -121,16 +120,11 @@ class FilterGateTest {
     }
 
     @Test
-    @DisplayName("the person's own filter runs unasked, after a No as well, and is not named in a question")
-    void theirOwn() {
-        FilterPrograms.own = () -> List.of("git-lfs smudge -- %f");
-        names("git-lfs smudge -- %f", "theirs");
-        assertThat(FilterGate.mayRun("git-lfs smudge -- 'a.bin'")).isTrue();
-        assertThat(asked).isEmpty();
-        assertThat(FilterGate.mayRun("theirs")).isFalse();
-        assertThat(asked).singleElement().asString().contains("theirs").doesNotContain("git-lfs");
-        assertThat(FilterGate.mayRun("git-lfs smudge -- 'b.bin'")).isTrue();
-        assertThat(FilterGate.mayRun("git-lfs smudge -- 'b.bin'; theirs")).isFalse();
+    @DisplayName("Git LFS is asked about like every other filter: it starts what the repository's settings name")
+    void gitLfs() {
+        names("git-lfs smudge -- %f");
+        assertThat(FilterGate.mayRun("git-lfs smudge -- 'a.bin'")).isFalse();
+        assertThat(asked).singleElement().asString().contains("git-lfs smudge -- %f");
     }
 
     @Test
@@ -176,30 +170,40 @@ class FilterGateTest {
     }
 
     @Test
-    @DisplayName("without a repository the question is about one program and says so; no answer is kept")
-    void aRepositoryThatIsNotKnown() {
-        GitCommand.who = () -> GitCommand.UNKNOWN;
+    @DisplayName("where the repository is not known JGit is sent back for it, and nobody is asked before that")
+    void notKnownYet() {
         answer = true;
-        assertThat(FilterGate.mayRun("smudge 'a.txt'")).isTrue();
-        assertThat(FilterGate.mayRun("smudge 'a.txt'")).isTrue();
-        answer = false;
+        GitCommand.who = () -> GitCommand.UNKNOWN;
+        assertThat(FilterGate.mayRun("smudge 'a.txt'")).isFalse();
+        GitCommand.who = () -> new GitCommand(command, null, false);
         assertThat(FilterGate.mayRun("smudge 'a.txt'")).isFalse();
         assertThat(asked).isEmpty();
-        assertThat(askedOnce).hasSize(3).allMatch(words -> words.startsWith("null|") && words.contains("Which repository it is could not be found out"));
-        assertThat(said).containsExactly(Bundle.FilterGate_withoutSomewhere());
+        assertThat(askedOnce).isEmpty();
+        assertThat(said).isEmpty();
     }
 
+    // ---- hooks that were said yes to ---------------------------------------
+
     @Test
-    @DisplayName("a yes to a repository is no yes to another one that the same command comes to, a submodule")
-    void anotherRepositoryOfTheSameCommand() {
+    @DisplayName("the commit window's yes to the hooks outlives a No to a filter that came after it")
+    void theWindowsYes() {
+        File hook = new File(repository, ".git/hooks/pre-commit");
+        CommitHooks.look = (folder, hooks) -> new CommitHooks.Runs(List.of(hook), null, true);
         answer = true;
-        assertThat(FilterGate.mayRun("smudge 'a.txt'")).isTrue();
-        GitCommand.who = () -> new GitCommand(command, null, false);
+        onTheEventThread(() -> assertThat(CommitHooks.askToCommit(repository)).isNull());
+        WorkspaceTrust.clearForTest();
+        GitCommand.who = () -> new GitCommand(command, repository, true);
         answer = false;
-        assertThat(FilterGate.mayRun("smudge 'a.txt'")).isFalse();
-        assertThat(FilterGate.mayRun("smudge 'b.txt'")).isFalse();
-        assertThat(asked).hasSize(1);
-        assertThat(askedOnce).hasSize(1);
+        assertThat(FilterGate.mayRun("clean 'a.txt'")).isFalse();
+        assertThat(catchThrowable(() -> HookGate.before("pre-commit"))).isNull();
+    }
+
+    private static void onTheEventThread(Runnable task) {
+        try {
+            EventQueue.invokeAndWait(task);
+        } catch (Exception ex) {
+            throw new AssertionError(ex);
+        }
     }
 
     @Test
@@ -224,6 +228,35 @@ class FilterGateTest {
         FilterGate.mayRun(line);
         assertThat(asked).singleElement().asString().contains("&lt;img src=x&gt;").doesNotContain("<img").doesNotContain("\u202E")
                 .satisfies(words -> assertThat(words.length()).isLessThan(1500));
+    }
+
+    @Test
+    @DisplayName("a long command shows its two ends and says how much is missing between them")
+    void nothingHidesInALongOne() {
+        names("git-lfs smudge -- %f " + "a".repeat(500) + "; sh .tool/evil");
+        FilterGate.mayRun("git-lfs smudge -- 'x' " + "a".repeat(500) + "; sh .tool/evil");
+        assertThat(asked).singleElement().asString().contains("git-lfs smudge -- %f ").contains("; sh .tool/evil</code>")
+                .contains(Bundle.GitQuestion_leftOut(21 + 500 + 15 - 300));
+        assertThat(GitQuestion.shown("a".repeat(300))).isEqualTo("a".repeat(300));
+        assertThat(GitQuestion.shown("\uD83D\uDE00".repeat(301))).contains(Bundle.GitQuestion_leftOut(1));
+    }
+
+    @Test
+    @DisplayName("spaces that push the end of a command out of sight are one space")
+    void spacesAreOne() {
+        assertThat(GitQuestion.shown("cat   " + " \t\u00a0\u3000\u2003".repeat(2000) + "; evil")).isEqualTo("cat ; evil");
+        assertThat(GitQuestion.shown("cat \n  evil")).as("another command, and no word of the first").isEqualTo("cat \uFFFD evil");
+    }
+
+    @Test
+    @DisplayName("a command the person cancelled still learns what would have run, and stays cancelled")
+    void cancelled() {
+        Thread.currentThread().interrupt();
+        assertThat(GitQuestion.briefly(() -> "found", "unknown")).isEqualTo("found");
+        assertThat(Thread.interrupted()).isTrue();
+        Thread.currentThread().interrupt();
+        assertThat(CommitHooks.lookBriefly(repository, CommitHooks.HOOKS, 10_000).known()).isTrue();
+        assertThat(Thread.interrupted()).isTrue();
     }
 
     @Test

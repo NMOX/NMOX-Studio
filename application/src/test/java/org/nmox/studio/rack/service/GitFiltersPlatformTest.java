@@ -1,13 +1,16 @@
 package org.nmox.studio.rack.service;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.reflect.Field;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -19,6 +22,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.jar.JarFile;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.errors.FilterFailedException;
+import org.eclipse.jgit.attributes.FilterCommand;
 import org.eclipse.jgit.attributes.FilterCommandRegistry;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryState;
@@ -42,9 +47,9 @@ import static org.assertj.core.api.Assertions.catchException;
 
 /**
  * {@link FilterGate} against the platform that ships: every command of the
- * git window that runs the filter programs a repository's settings name,
- * through the client the window calls and with filters that leave a trace
- * (ledger 187).
+ * git window that runs the filter programs of git's settings, through the
+ * client the window calls and with filters that leave a trace (ledgers 187
+ * and 188), and what the platform does without a command.
  */
 class GitFiltersPlatformTest {
 
@@ -111,6 +116,7 @@ class GitFiltersPlatformTest {
             return answer;
         };
         SpokenRefusal.heard = said::add;
+        SpokenRefusal.pressed();
         work = Files.createDirectories(dir.resolve("work")).toRealPath();
         Path origin = Files.createDirectories(dir.resolve("origin")).toRealPath();
         Git.init().setBare(true).setInitialBranch("main").setDirectory(origin.toFile()).call().close();
@@ -208,6 +214,8 @@ class GitFiltersPlatformTest {
             case "diff HEAD" -> client("exportDiff", all, constant("DiffMode", "HEAD_VS_WORKINGTREE"), new ByteArrayOutputStream());
             case "stage" -> client("add", (Object) all);
             case "commit" -> client("commit", all, "one", PlatformGit.NONE, PlatformGit.NONE);
+            case "stage one" -> client("add", (Object) new File[]{work.resolve("a.md").toFile()});
+            case "commit one" -> client("commit", new File[]{work.resolve("a.md").toFile()}, "one", PlatformGit.NONE, PlatformGit.NONE);
             case "make a file again" -> {
                 client("remove", new File[]{b}, false);
                 yield client("reset", new File[]{b}, "HEAD", true); // what the platform does when a file is created
@@ -290,7 +298,10 @@ class GitFiltersPlatformTest {
             HookGate.stand();
         }
         if (command.equals("unstash")) {
-            git("stash"); // with a No, so as the files are
+            registry().set(null, theirs);
+            catchException(() -> git("stash")); // as it was made before, and with no filter that Windows lacks
+            Files.deleteIfExists(work.resolve("ran"));
+            HookGate.stand();
             old(work, "mine.txt");
             askedOnce.clear();
             said.clear();
@@ -311,7 +322,7 @@ class GitFiltersPlatformTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"switch", "merge", "cherry-pick", "rebase", "pull", "revert", "reset mixed", "reset files", "stash", "unstash", "annotate", "diff", "take a file back"})
+    @ValueSource(strings = {"switch", "merge", "cherry-pick", "rebase", "pull", "revert", "reset mixed", "reset files", "unstash", "annotate", "diff", "take a file back"})
     @DisplayName("a No runs no filter, is asked for once and said once, and leaves the files of one commit and nobody's work lost")
     void aNoRunsNothing(String command) throws Exception {
         prepare(command);
@@ -329,7 +340,6 @@ class GitFiltersPlatformTest {
         switch (command) {
             case "switch" -> assertThat(on("HEAD")).isEqualTo(on("side"));
             case "merge", "cherry-pick", "rebase", "pull", "revert" -> assertThat(on("HEAD")).isNotEqualTo(head);
-            case "stash" -> assertThat(stored("refs/stash")).containsEntry("mine.txt", "my work\n");
             case "unstash" -> assertThat(there()).containsEntry("mine.txt", "my work\n");
             default -> assertThat(there()).isEqualTo(files);
         }
@@ -443,27 +453,14 @@ class GitFiltersPlatformTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = A_LINE_FOR_A_SHELL)
-    @DisplayName("a filter that the person's own settings name runs unasked, as Git LFS does, with the file's path in it")
+    @DisplayName("a filter of the person's own settings is asked about too: what it starts in an unpacked repository is the repository's")
     void thePersonsOwn() throws Exception {
         noneOfTheRepositorys();
         theirOwn("clean", "echo clean %f>> ran && cat");
         theirOwn("smudge", "echo smudge %f>> ran && cat");
         run("switch");
-        assertThat(ran()).contains("smudge b.txt", "smudge new.txt", "clean b.txt");
-        assertThat(asked).isEmpty();
-        assertThat(askedOnce).isEmpty();
-    }
-
-    @Test
-    @DisplayName("a repository that puts a command of its own under the name of the person's filter is asked about")
-    void theirNameAndAnotherCommand() throws Exception {
-        theirOwn("clean", "git-lfs clean -- %f");
-        theirOwn("smudge", "git-lfs smudge -- %f");
-        filters("git-lfs clean -- x; echo clean>> ran", "git-lfs smudge -- 'x'; echo smudge>> ran");
-        run("switch");
         assertThat(ran()).isEmpty();
-        assertThat(asked).singleElement().asString().contains("git-lfs clean -- x; echo clean").doesNotContain("%f");
+        assertThat(asked).singleElement().asString().contains("echo clean %f").contains("echo smudge %f");
     }
 
     @Test
@@ -602,7 +599,7 @@ class GitFiltersPlatformTest {
     // ---- other repositories than the command's ----------------------------
 
     @Test
-    @DisplayName("a submodule is another repository than the command's: its filter is asked about in words that say so, once")
+    @DisplayName("a submodule's filter is asked about once, with the folder whose trust it would take: the one around it")
     void aSubmodulesFilter() throws Exception {
         answer = true;
         Path library = Files.createDirectories(dir.resolve("library")).toRealPath();
@@ -626,9 +623,9 @@ class GitFiltersPlatformTest {
 
         PlatformGit.asACommand(platform, work, () -> client("updateSubmodules", (Object) new File[]{work.resolve("sub").toFile()}));
 
-        assertThat(asked).isEmpty();
-        assertThat(askedOnce).singleElement().asString().startsWith("null|").contains("echo sub").contains("could not be found out");
-        assertThat(said).containsExactly(FilterGate.without(null));
+        assertThat(asked).singleElement().asString().startsWith(work + "|").contains("echo sub");
+        assertThat(askedOnce).isEmpty();
+        assertThat(said).containsExactly(FilterGate.without(work.resolve("sub").toFile()));
         assertThat(work.resolve("sub/ran")).doesNotExist();
         assertThat(work.resolve("sub/l.txt")).hasContent("wanted l.txt");
     }
@@ -656,14 +653,230 @@ class GitFiltersPlatformTest {
     }
 
     @Test
-    @DisplayName("somebody else's use of JGit is asked about too, in words that say the repository is not known")
+    @DisplayName("somebody else's use of JGit asks nobody: what is not trusted does not run, and that is said")
     void somebodyElses() throws Exception {
         try (Git git = Git.open(work.toFile())) {
             git.checkout().setName("side").call();
         }
         assertThat(asked).isEmpty();
-        assertThat(askedOnce).isNotEmpty().allMatch(words -> words.startsWith("null|") && words.contains("could not be found out"));
+        assertThat(askedOnce).isEmpty();
         assertThat(ran()).isEmpty();
+        assertThat(said).containsExactly(FilterGate.without(work.toFile()));
+    }
+
+    // ---- where JGit has to say which repository it is ---------------------
+
+    /** What JGit gets through for {@code line} in {@code folder}, which is a repository. */
+    private String through(File folder, String line, String content) throws Exception {
+        try (Git git = Git.init().setDirectory(folder).call(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            FilterCommand filter = FilterGate.filter(line, git.getRepository(), new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), out);
+            int more;
+            do {
+                more = filter.run();
+            } while (more != -1);
+            return out.toString(StandardCharsets.UTF_8);
+        }
+    }
+
+    private File another(String name) throws Exception {
+        return Files.createDirectories(dir.resolve(name)).toRealPath().toFile();
+    }
+
+    @Test
+    @DisplayName("where nobody pressed anything nobody is asked: a repository that is not trusted runs nothing, and that is said once")
+    void nobodyPressedAnything() throws Exception {
+        GitCommand.who = () -> GitCommand.UNKNOWN;
+        answer = true;
+        assertThat(FilterGate.mayRun("echo ran")).as("JGit comes back with the repository").isFalse();
+        assertThat(through(work.toFile(), "echo ran", "as it is\n")).isEqualTo("as it is\n");
+        assertThat(through(work.toFile(), "echo ran", "as it is\n")).isEqualTo("as it is\n");
+        assertThat(asked).isEmpty();
+        assertThat(askedOnce).isEmpty();
+        assertThat(said).containsExactly(FilterGate.without(work.toFile()));
+    }
+
+    @Test
+    @DisplayName("there a trusted repository's filter runs, in its folder and told where the repository is, and nothing is asked or said")
+    void nobodyPressedAnythingAndTrusted() throws Exception {
+        GitCommand.who = () -> GitCommand.UNKNOWN;
+        assertThat(WorkspaceTrust.trust(work.toFile())).isTrue();
+        assertThat(through(work.toFile(), "git config filter.theirs.clean && git hash-object --stdin", "x\n"))
+                .startsWith("echo clean").contains("587be6b4c3f93f93c489c0111bba5596147a26cb");
+        assertThat(asked).isEmpty();
+        assertThat(askedOnce).isEmpty();
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a filter that fails there is an error with its words, as where JGit starts it, and never half a file")
+    void oneThatFails() throws Exception {
+        GitCommand.who = () -> GitCommand.UNKNOWN;
+        assertThat(WorkspaceTrust.trust(work.toFile())).isTrue();
+        assertThat(catchException(() -> through(work.toFile(), "git no-such-word", "x"))).isInstanceOf(IOException.class)
+                .cause().isInstanceOfSatisfying(FilterFailedException.class, failed -> {
+                    assertThat(failed.getReturnCode()).isNotZero();
+                    assertThat(failed.getError()).contains("no-such-word");
+                });
+    }
+
+    @Test
+    @DisplayName("each submodule is asked about by its own folder: one yes is for one repository, and the command remembers both answers")
+    void submodules() throws Exception {
+        File one = another("one");
+        File two = another("two");
+        GitCommand.who = () -> new GitCommand(work, null, false);
+        answer = true;
+        assertThat(through(one, "git hash-object --stdin", "x\n")).startsWith("587be6b4");
+        answer = false;
+        assertThat(through(two, "git hash-object --stdin", "x\n")).isEqualTo("x\n");
+        assertThat(through(one, "git hash-object --stdin", "x\n")).startsWith("587be6b4");
+        assertThat(through(two, "git hash-object --stdin", "x\n")).isEqualTo("x\n");
+        assertThat(asked).hasSize(2);
+        assertThat(asked.get(0)).startsWith(one + "|");
+        assertThat(asked.get(1)).startsWith(two + "|");
+        assertThat(said).containsExactly(FilterGate.without(two));
+    }
+
+    @Test
+    @DisplayName("a No to one submodule is a No to the rest of the command: nobody answers ten questions")
+    void aNoToTheFirst() throws Exception {
+        GitCommand.who = () -> new GitCommand(work, null, false);
+        assertThat(through(another("one"), "git hash-object --stdin", "x\n")).isEqualTo("x\n");
+        answer = true;
+        assertThat(through(another("two"), "git hash-object --stdin", "x\n")).isEqualTo("x\n");
+        assertThat(asked).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("what was asked about before JGit came back is not asked about again, and does not run")
+    void askedAlready() throws Exception {
+        GitCommand.who = () -> new GitCommand(work, work.toFile(), false);
+        answer = false;
+        assertThat(FilterGate.mayRun("smudge 'a.txt'")).isFalse();
+        answer = true;
+        assertThat(through(work.toFile(), "git hash-object --stdin", "x\n")).isEqualTo("x\n");
+        assertThat(asked).hasSize(1);
+    }
+
+    // ---- an index that says nothing of a file's length ---------------------
+
+    /** What an index holds of a file that was written in the same second as it: git has to compare the file again. */
+    private void everyFileHasToBeCompared() throws Exception {
+        var index = org.eclipse.jgit.dircache.DirCache.read(work.resolve(".git/index").toFile(), org.eclipse.jgit.util.FS.DETECTED);
+        assertThat(index.lock()).isTrue();
+        for (int i = 0; i < index.getEntryCount(); i++) {
+            index.getEntry(i).smudgeRacilyClean();
+        }
+        index.write();
+        index.commit();
+    }
+
+    /** What the platform does by itself when a file changes in the IDE: no command of the git window runs. */
+    private Object inTheIde(String what) throws Exception {
+        File file = work.resolve("d.txt").toFile();
+        return switch (what) {
+            case "delete" -> client("remove", new File[]{file}, false);
+            case "rename" -> client("rename", file, work.resolve("dd.txt").toFile(), false);
+            case "make" -> client("reset", new File[]{work.resolve("brand-new.md").toFile()}, "HEAD", true);
+            case "status" -> client("getStatus", (Object) new File[]{work.toFile()});
+            default -> throw new IllegalArgumentException(what);
+        };
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"delete", "rename", "make", "status"})
+    @DisplayName("a file that is deleted, renamed or made in the IDE starts no filter and no question, and it is said once at the most")
+    void aFileInTheIde(String what) throws Exception {
+        everyFileHasToBeCompared();
+        inTheIde(what);
+        assertThat(ran()).isEmpty();
+        assertThat(asked).isEmpty();
+        assertThat(askedOnce).isEmpty();
+        assertThat(said).hasSizeLessThanOrEqualTo(1).allMatch(FilterGate.without(work.toFile())::equals);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"delete", "rename", "make"})
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = A_LINE_FOR_A_SHELL)
+    @DisplayName("in a trusted repository the filters run for it, and nobody is asked there either")
+    void aFileInTheIdeOfATrustedOne(String what) throws Exception {
+        assertThat(WorkspaceTrust.trust(work.toFile())).isTrue();
+        everyFileHasToBeCompared();
+        inTheIde(what);
+        assertThat(ran()).containsExactly("clean");
+        assertThat(asked).isEmpty();
+        assertThat(askedOnce).isEmpty();
+        assertThat(said).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"stage one", "commit one"})
+    @DisplayName("a press that compares those files asks once")
+    void aPress(String command) throws Exception {
+        everyFileHasToBeCompared();
+        Files.writeString(work.resolve("a.md"), "changed\n");
+        run(command);
+        assertThat(ran()).isEmpty();
+        assertThat(asked.size() + askedOnce.size()).isEqualTo(1);
+    }
+
+    // ---- a stash --------------------------------------------------------
+
+    @Test
+    @DisplayName("a No to a stash makes none: what it would hold is not what the filter makes, and a later yes would spoil it")
+    void noStash() throws Exception {
+        filters("echo clean>> ran && tr a-z n-za-m", "echo smudge>> ran && tr a-z n-za-m");
+        Files.writeString(work.resolve("mine.txt"), "my work, as I typed it\n");
+        Files.writeString(work.resolve("a.md"), "and this\n");
+        Map<String, String> files = there();
+        Map<String, String> index = staged();
+
+        Exception thrown = catchException(() -> run("stash"));
+
+        assertThat(thrown).hasMessage(HookRefused.inLines(Bundle.FilterGate_notStashed(work.toString())));
+        assertThat(asked).hasSize(1);
+        assertThat(said).isEmpty();
+        assertThat(ran()).isEmpty();
+        assertThat(there()).isEqualTo(files);
+        assertThat(staged()).isEqualTo(index);
+        try (Git git = Git.open(work.toFile())) {
+            assertThat(git.getRepository().resolve("refs/stash")).isNull();
+        }
+        assertThat(work.resolve(".git/index.lock")).doesNotExist();
+    }
+
+    @Test
+    @DisplayName("a stash of files that no filter touches is made, and a No to the way back leaves the last commit's files")
+    void aStashOfOtherFiles() throws Exception {
+        setting(work.resolve(".git/config"), "clean", "");
+        Files.writeString(work.resolve("a.md"), "my work\n");
+        Files.writeString(work.resolve("b.txt"), "and this\n");
+        run("stash");
+        assertThat(asked).hasSize(1);
+        assertThat(ran()).isEmpty();
+        assertThat(stored("refs/stash")).containsEntry("a.md", "my work\n").containsEntry("b.txt", "and this\n");
+        assertThat(there()).isEqualTo(stored("HEAD"));
+    }
+
+    // ---- a command that was cancelled ---------------------------------------
+
+    @Test
+    @DisplayName("cancelled while it asks, a merge of a repository without hooks ends, and no hook is blamed")
+    void cancelledWhileItAsks() throws Exception {
+        CommitHooks.question = (folder, words) -> {
+            for (Thread each : Thread.getAllStackTraces().keySet()) {
+                if (each.getStackTrace().length > 0 && List.of(each.getStackTrace()).stream().anyMatch(frame -> frame.getClassName().endsWith("MergeCommand"))) {
+                    each.interrupt();
+                }
+            }
+            asked.add(words);
+            return false;
+        };
+        Exception thrown = catchException(() -> run("merge"));
+        assertThat(asked).hasSize(1);
+        assertThat(ran()).isEmpty();
+        assertThat(String.valueOf(thrown)).doesNotContain("hook");
+        assertThat(state()).isEqualTo(RepositoryState.SAFE);
     }
 
     @Test

@@ -107,7 +107,8 @@ final class GitQuestion {
      * it is said how much.
      */
     static String shown(String command) {
-        String all = WorkspaceTrust.plainly(command, Integer.MAX_VALUE).replaceAll("[\\s\\p{Z}\u2800\u3164]+", " ");
+        // a line break is no space: the shell ends a command there, and it is shown as a mark
+        String all = WorkspaceTrust.plainly(command.replaceAll("[\\t\\p{Zs}\\u2800\\u3164]+", " "), Integer.MAX_VALUE);
         int[] letters = all.codePoints().toArray();
         if (letters.length <= LONGEST) {
             return all;

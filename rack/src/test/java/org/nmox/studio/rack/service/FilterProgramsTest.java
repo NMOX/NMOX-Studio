@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Whose a filter program is (ledger 187): a setting and the line JGit makes of it. */
+/** A setting and the line JGit makes of it (ledger 187). */
 class FilterProgramsTest {
 
     private static final String LFS = "git-lfs smudge -- %f";
@@ -55,5 +55,18 @@ class FilterProgramsTest {
         String path = "a'!".repeat(200_000);
         assertThat(FilterPrograms.makes(LFS, "git-lfs smudge -- " + QuotedString.BOURNE.quote(path))).isTrue();
         assertThat(FilterPrograms.makes(LFS, "git-lfs smudge -- " + QuotedString.BOURNE.quote(path) + "'")).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sh -c \"cat %f\"", "sh -c 'cat %f'", "x `cat %f`", "x \\%f", "x \"a\\\"%f\"", "x '\\'\"%f\""})
+    @DisplayName("where %f stands inside quotes the shell reads what is in the path, and no line is known by it")
+    void insideQuotes(String setting) {
+        assertThat(FilterPrograms.makes(setting, setting.replace("%f", "'; evil; '"))).isFalse();
+    }
+
+    @Test
+    @DisplayName("quotes that are closed before %f change nothing")
+    void closedQuotes() {
+        assertThat(FilterPrograms.makes("\"/a b/lfs\" 'it''s' \\\" %f", "\"/a b/lfs\" 'it''s' \\\" 'x'")).isTrue();
     }
 }

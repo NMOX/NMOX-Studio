@@ -100,7 +100,7 @@ final class FilterGate {
             if (folder != null && WorkspaceTrust.startHere(folder, true).starts()) {
                 return true;
             }
-            SpokenRefusal.say(without(folder));
+            SpokenRefusal.refused(without(folder), true); // once, not for each file
             return false;
         } catch (RuntimeException | LinkageError ex) {
             LOG.log(Level.WARNING, "it could not be told whether a git filter may run, so it does not", ex);

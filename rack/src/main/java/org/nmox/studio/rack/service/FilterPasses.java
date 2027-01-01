@@ -8,6 +8,7 @@ import org.eclipse.jgit.attributes.FilterCommand;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.util.FS;
+import org.nmox.studio.core.process.ProcessSupport;
 
 /**
  * What JGit is handed when it was told that a filter is here
@@ -49,11 +50,11 @@ final class FilterPasses extends FilterCommand {
         return END;
     }
 
-    /** As {@code DirCacheCheckout} and {@code WorkingTreeIterator} start one, and with their exception when it fails. */
+    /** In the folder and with the variables that {@code DirCacheCheckout} and {@code WorkingTreeIterator} give one, and with their exception when it fails. */
     private void start(InputStream from, OutputStream to) throws IOException {
         FS system = repository.getFS();
         ProcessBuilder program = system.runInShell(line, new String[0]);
-        program.directory(repository.getWorkTree());
+        ProcessSupport.startIn(program, repository.getWorkTree());
         program.environment().put(Constants.GIT_DIR_KEY, repository.getDirectory().getAbsolutePath());
         program.environment().put(Constants.GIT_COMMON_DIR_KEY, repository.getCommonDirectory().getAbsolutePath());
         FS.ExecutionResult ended;
