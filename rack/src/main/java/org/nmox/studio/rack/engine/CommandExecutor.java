@@ -119,6 +119,18 @@ public final class CommandExecutor {
         return java.util.Set.copyOf(LIVE);
     }
 
+    /** A listener of a run that wants to know which stream each line came from. On a worker thread. */
+    @FunctionalInterface
+    public interface Lines extends Consumer<String> {
+
+        void line(String line, boolean err);
+
+        @Override
+        default void accept(String line) {
+            line(line, false);
+        }
+    }
+
     /** How long a stopped run's processes get to exit on SIGTERM before SIGKILL. */
     static final long KILL_GRACE_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
 
@@ -187,7 +199,7 @@ public final class CommandExecutor {
             if (out != null) {
                 out.println(msg);
             }
-            safeAccept(onLine, msg);
+            safeAccept(onLine, msg, true);
             RackBus.publish(tabName, msg, true);
             onExit.accept(-1);
             return new Handle() {
@@ -461,7 +473,7 @@ public final class CommandExecutor {
                     }
                     RackBus.publish(tabName, human, isErr);
                 }
-                safeAccept(onLine, clean);
+                safeAccept(onLine, clean, isErr);
                 RackBus.publish(tabName, clean, isErr);
             }
         } catch (IOException ignored) {
@@ -631,9 +643,13 @@ public final class CommandExecutor {
         return line.indexOf('\u001B') < 0 ? line : ANSI.matcher(line).replaceAll("");
     }
 
-    private static void safeAccept(Consumer<String> onLine, String line) {
+    private static void safeAccept(Consumer<String> onLine, String line, boolean err) {
         try {
-            onLine.accept(line);
+            if (onLine instanceof Lines both) {
+                both.line(line, err);
+            } else {
+                onLine.accept(line);
+            }
         } catch (RuntimeException ignored) {
             // a misbehaving device must not stall the output pump
         }

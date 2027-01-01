@@ -3,9 +3,7 @@ package org.nmox.studio.rack.engine;
 import org.nmox.studio.core.process.ProcessSupport;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -48,7 +46,12 @@ public final class PortScanner {
     private PortScanner() {
     }
 
-    /** All listening TCP ports, deduped by port, lowest pid wins; or why they could not be looked at. */
+    /**
+     * All listening TCP ports; or why they could not be looked at. A port
+     * is one row for each program on it: two may hold one, each on an
+     * address of its own. A program's own children share its socket, and so
+     * its address, and are not listed again.
+     */
     public static CompletableFuture<Sweep> scan() {
         boolean windows = org.openide.util.BaseUtilities.isWindows();
         return CompletableFuture.supplyAsync(() -> sweep(windows ? List.of("netstat", "-ano")
@@ -105,21 +108,18 @@ public final class PortScanner {
      * port 0 while nobody is there. Pure; tested on canned output.
      */
     static List<PortInfo> parseNetstat(String out, java.util.function.LongFunction<String> nameOf) {
-        Map<Integer, PortInfo> byPort = new java.util.TreeMap<>();
+        Rows rows = new Rows();
         Matcher m = LISTENS.matcher(out);
         while (m.find()) {
-            int port = Integer.parseInt(m.group(1));
-            long pid = Long.parseLong(m.group(2));
-            if (!byPort.containsKey(port)) {
-                byPort.put(port, new PortInfo(port, pid, nameOf.apply(pid)));
-            }
+            long pid = Long.parseLong(m.group(3));
+            rows.add(m.group(1), Integer.parseInt(m.group(2)), pid, () -> nameOf.apply(pid));
         }
-        return new ArrayList<>(byPort.values());
+        return rows.byPort();
     }
 
     /** TCP, the address and its port, a far end with port 0, the state's word or words, the process. */
     private static final Pattern LISTENS =
-            Pattern.compile("(?m)^\\s*TCP\\s+\\S+:(\\d{1,5})\\s+\\S+:0\\s.*?(\\d{1,18})\\s*$");
+            Pattern.compile("(?m)^\\s*TCP\\s+(\\S+):(\\d{1,5})\\s+\\S+:0\\s.*?(\\d{1,18})\\s*$");
 
     /**
      * Parses lsof -F pcn machine output: p<pid>, c<command>, n<name>
@@ -127,10 +127,9 @@ public final class PortScanner {
      * output.
      */
     static List<PortInfo> parse(String out) {
-        Map<Integer, PortInfo> byPort = new LinkedHashMap<>();
+        Rows rows = new Rows();
         long pid = -1;
         String command = "";
-        Pattern portAtEnd = Pattern.compile(":(\\d+)$");
         for (String line : out.split("\n")) {
             if (line.isEmpty()) {
                 continue;
@@ -141,10 +140,11 @@ public final class PortScanner {
                 case 'p' -> pid = Long.parseLong(value.trim());
                 case 'c' -> command = value.trim();
                 case 'n' -> {
-                    Matcher m = portAtEnd.matcher(value.trim());
-                    if (m.find()) {
-                        int port = Integer.parseInt(m.group(1));
-                        byPort.putIfAbsent(port, new PortInfo(port, pid, command));
+                    String name = value.trim();
+                    int colon = name.lastIndexOf(':');
+                    if (colon >= 0 && name.substring(colon + 1).matches("\\d{1,9}")) {
+                        String program = command;
+                        rows.add(name.substring(0, colon), Integer.parseInt(name.substring(colon + 1)), pid, () -> program);
                     }
                 }
                 default -> {
@@ -152,9 +152,26 @@ public final class PortScanner {
                 }
             }
         }
-        List<PortInfo> result = new ArrayList<>(byPort.values());
-        result.sort(java.util.Comparator.comparingInt(PortInfo::port));
-        return result;
+        return rows.byPort();
+    }
+
+    /** One row for each program on a port; whoever listens on an address first has it. */
+    private static final class Rows {
+
+        private final List<PortInfo> rows = new ArrayList<>();
+        private final java.util.Set<String> taken = new java.util.HashSet<>();
+
+        void add(String address, int port, long pid, java.util.function.Supplier<String> name) {
+            if (taken.add(address + " " + port)
+                    && rows.stream().noneMatch(r -> r.port() == port && r.pid() == pid)) {
+                rows.add(new PortInfo(port, pid, name.get()));
+            }
+        }
+
+        List<PortInfo> byPort() {
+            rows.sort(java.util.Comparator.comparingInt(PortInfo::port));
+            return rows;
+        }
     }
 
     /** Why a port whose program the system does not name is left alone. */

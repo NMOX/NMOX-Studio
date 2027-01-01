@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.nmox.studio.rack.engine.CommandExecutor;
 import org.nmox.studio.rack.model.Port;
 import org.nmox.studio.rack.model.RackDevice;
 import org.nmox.studio.rack.model.Signal;
@@ -452,10 +453,10 @@ public abstract class CommandDevice extends RackDevice {
             statusLcd.setTextColor(RackStyle.LCD_AMBER);
             statusLcd.setText("RUNNING " + String.join(" ", command));
         });
-        execDecided(command, extraEnv, start, line -> {
+        execDecided(command, extraEnv, start, (CommandExecutor.Lines) (line, err) -> {
             activity.pulse(0.35 + Math.min(0.6, line.length() / 160.0));
             onLine(line);
-            emit("out", Signal.data(line));
+            emit("out", Signal.line(line, err));
         }, (code, superseded) -> {
             if (superseded) {
                 // A newer launch already replaced this run (ledger 18): the
@@ -544,10 +545,10 @@ public abstract class CommandDevice extends RackDevice {
             statusLcd.setText((index + 1) + "/" + steps.size() + "  "
                     + String.join(" ", step.command()));
         });
-        execDecided(step.command(), Map.of(), step.dir(), line -> {
+        execDecided(step.command(), Map.of(), step.dir(), (CommandExecutor.Lines) (line, err) -> {
             activity.pulse(0.35 + Math.min(0.6, line.length() / 160.0));
             onLine(line);
-            emit("out", Signal.data(line));
+            emit("out", Signal.line(line, err));
         }, (code, superseded) -> {
             if (superseded) {
                 // ledger 18, and a sequence has a second way to be wrong

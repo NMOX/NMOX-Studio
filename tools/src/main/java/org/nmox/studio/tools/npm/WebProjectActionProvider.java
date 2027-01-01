@@ -420,13 +420,11 @@ final class WebProjectActionProvider implements ActionProvider {
     }
 
     /**
-     * Where the command looks and runs. A Python or PHP project may have its
-     * manifest one folder down, and IGNITION runs there; the other kinds
-     * still run in the project's own folder.
+     * Where the command looks and runs: beside the manifest, which may be
+     * one folder down. IGNITION and the rack's other devices run there too.
      */
     static File folder(File dir, ProjectKind kind) {
-        return kind == ProjectKind.PYTHON || kind == ProjectKind.PHP
-                ? org.nmox.studio.rack.devices.ProjectInspector.kindDir(dir, kind) : dir;
+        return org.nmox.studio.rack.devices.ProjectInspector.kindDir(dir, kind);
     }
 
     /** Progress/Output-window label for the four standard commands. */

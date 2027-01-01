@@ -43,6 +43,7 @@ class SecretStoreTest {
         TestKeychain.refuses = false;
         NoKeychain.chosen = false;
         store.forgetMemory(NAME); // one memory for every store
+        StillThere.clear(NAME);
     }
 
     @Test
@@ -64,6 +65,97 @@ class SecretStoreTest {
         assertThat(TestKeychain.HELD).containsEntry(NAME, "new");
         assertThat(store.readMemory(NAME)).isNull();
         assertThat(store.durable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a removed secret the keychain did not delete is given to nobody, in this start and the next, and the person is told")
+    void removedAndStillThere() {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        store.saveText(NAME, "new", "a test");
+        int before = balloons();
+        store.delete(NAME);
+        assertThat(TestKeychain.HELD).as("the keychain said no").containsEntry(NAME, "old");
+        assertThat(store.read(NAME)).isNull();
+        assertThat(store.readKeychain(NAME)).as("for an owner that looks there itself").isNull();
+        assertThat(balloons()).as("balloons").isEqualTo(before + 1);
+
+        SecretStore.startAgainForTest();
+        assertThat(store.read(NAME)).as("the next start, and it still says no").isNull();
+        SecretStore.startAgainForTest();
+        TestKeychain.refuses = false;
+        assertThat(store.read(NAME)).as("the start after it").isNull();
+        assertThat(TestKeychain.HELD).as("asked once more, and gone").isEmpty();
+        SecretStore.startAgainForTest();
+        assertThat(StillThere.contains(NAME)).as("nothing is left to remember").isFalse();
+    }
+
+    @Test
+    @DisplayName("a secret saved after one that could not be deleted is the one that counts")
+    void savedAfterwards() {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        store.delete(NAME);
+        assertThat(store.saveText(NAME, "new", "a test")).isFalse();
+        assertThat(store.readText(NAME)).isEqualTo("new");
+        store.forgetMemory(NAME);
+        SecretStore.startAgainForTest();
+        assertThat(store.read(NAME)).as("refused, so the next start has neither").isNull();
+
+        TestKeychain.refuses = false;
+        for (boolean handed : new boolean[]{true, false}) {
+            TestKeychain.refuses = true;
+            store.delete(NAME);
+            TestKeychain.refuses = false;
+            assertThat(handed ? store.handOver(NAME, "newer", "a test") : store.saveText(NAME, "newer", "a test")).isTrue();
+            SecretStore.startAgainForTest();
+            assertThat(store.readText(NAME)).as("handed over: " + handed).isEqualTo("newer");
+        }
+    }
+
+    @Test
+    @DisplayName("a reader that comes while a new secret is being saved does not take it away again")
+    void readWhileItIsSaved() throws Exception {
+        store.saveText(NAME, "old", "a test");
+        TestKeychain.refuses = true;
+        store.delete(NAME);
+        TestKeychain.refuses = false;
+        SecretStore.startAgainForTest();
+        java.util.concurrent.CountDownLatch saving = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch goOn = new java.util.concurrent.CountDownLatch(1);
+        TestKeychain.whileSaving = () -> {
+            saving.countDown();
+            try {
+                goOn.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException over) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        Thread saver = new Thread(() -> store.saveText(NAME, "new", "a test"));
+        saver.start();
+        assertThat(saving.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        assertThat(store.read(NAME)).as("not the removed one").isNull();
+        TestKeychain.whileSaving = null;
+        goOn.countDown();
+        saver.join();
+        assertThat(TestKeychain.HELD).containsEntry(NAME, "new");
+        assertThat(store.readText(NAME)).isEqualTo("new");
+    }
+
+    @Test
+    @DisplayName("a delete while the keychain cannot be used holds for the next start")
+    void removedWithoutAKeychain() {
+        store.saveText(NAME, "old", "a test");
+        aCallFails();
+        store.delete(NAME);
+        usable.set(true);
+        SecretStore.startAgainForTest();
+        assertThat(store.read(NAME)).isNull();
+        assertThat(TestKeychain.HELD).isEmpty();
+    }
+
+    private static int balloons() {
+        return Balloons.SHOWN.size();
     }
 
     @Test

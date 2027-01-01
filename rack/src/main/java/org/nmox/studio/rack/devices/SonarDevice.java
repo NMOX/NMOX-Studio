@@ -117,14 +117,14 @@ public class SonarDevice extends RackDevice {
             }
             pingLed.setOn(true);
             pingFade.restart();
-            countLcd.setText(ports.size() + " PORTS LISTENING");
+            countLcd.setText(ports.stream().mapToInt(PortInfo::port).distinct().count() + " PORTS LISTENING");
             StringBuilder low = new StringBuilder();
-            for (PortInfo p : ports) {
-                if (p.port() >= 3000 && p.port() <= 9999 && low.length() < 30) {
+            for (int port : ports.stream().mapToInt(PortInfo::port).distinct().toArray()) {
+                if (port >= 3000 && port <= 9999 && low.length() < 30) {
                     if (low.length() > 0) {
                         low.append(" ");
                     }
-                    low.append(p.port());
+                    low.append(port);
                 }
             }
             fieldLcd.setText(low.length() == 0 ? "DEV BAND QUIET" : "DEV: " + low);

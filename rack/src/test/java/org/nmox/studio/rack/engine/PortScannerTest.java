@@ -34,6 +34,20 @@ class PortScannerTest {
     }
 
     @Test
+    @DisplayName("two programs on one port, each on an address of its own, are two rows; a program's own children are not")
+    void twoOnOnePort() {
+        PortScanner.PortInfo vite = new PortScanner.PortInfo(3000, 501, "node");
+        PortScanner.PortInfo django = new PortScanner.PortInfo(3000, 777, "Python");
+        assertThat(PortScanner.parse("p501\ncnode\nn*:3000\nn[::1]:3000\np502\ncnode\nn*:3000\np777\ncPython\nn127.0.0.1:3000\n"))
+                .containsExactly(vite, django);
+        assertThat(PortScanner.parseNetstat("""
+                  TCP    0.0.0.0:3000           0.0.0.0:0              LISTENING       501
+                  TCP    [::]:3000              [::]:0                 LISTENING       501
+                  TCP    127.0.0.1:3000         0.0.0.0:0              LISTENING       777
+                """, pid -> pid == 501 ? "node" : "Python")).containsExactly(vite, django);
+    }
+
+    @Test
     @DisplayName("IPv6 and odd name formats do not break the sweep")
     void handlesIpv6AndNoise() {
         String out = """

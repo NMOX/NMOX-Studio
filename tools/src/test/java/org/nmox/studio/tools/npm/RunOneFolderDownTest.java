@@ -35,9 +35,22 @@ class RunOneFolderDownTest {
         File at = WebProjectActionProvider.folder(dir.toFile(), kind);
         assertThat(at).isEqualTo(ProjectInspector.kindDir(dir.toFile(), kind)).hasName("backend");
         assertThat(WebProjectCommands.commandFor(at, kind, ActionProvider.COMMAND_RUN)).containsExactly("python3", "-u", "main.py");
-        assertThat(WebProjectActionProvider.folder(dir.toFile(), ProjectKind.NODE)).as("the others run where they did").isEqualTo(dir.toFile());
+        assertThat(WebProjectActionProvider.folder(dir.toFile(), ProjectKind.NODE)).as("no manifest of this kind").isEqualTo(dir.toFile());
         assertThat(Files.readString(Path.of("src/main/java/org/nmox/studio/tools/npm/WebProjectActionProvider.java")))
                 .as("and it is started there").contains("label, folder(dir, ");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.CsvSource({"NODE, package.json", "RUST, Cargo.toml", "GO, go.mod", "MAVEN, pom.xml",
+        "RUBY, Gemfile", "ELIXIR, mix.exs", "DOTNET, App.csproj"})
+    @DisplayName("every kind runs beside its manifest, and in the project's folder when it is there")
+    void everyKind(ProjectKind kind, String manifest) throws Exception {
+        file("README.md");
+        file("app/" + manifest);
+        assertThat(ProjectInspector.detectKind(dir.toFile())).isEqualTo(kind);
+        assertThat(WebProjectActionProvider.folder(dir.toFile(), kind)).hasName("app");
+        file(manifest);
+        assertThat(WebProjectActionProvider.folder(dir.toFile(), kind)).isEqualTo(dir.toFile());
     }
 
     @Test

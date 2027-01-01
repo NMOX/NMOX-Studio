@@ -474,7 +474,7 @@ public class ReplDevice extends RackDevice {
 
     private void emitLine(String line, boolean err) {
         append(line, err ? ERR_TEXT : null);
-        emit("out", Signal.data(line));
+        emit("out", Signal.line(line, err));
     }
 
     private void append(String line, Color color) {

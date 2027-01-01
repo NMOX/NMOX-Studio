@@ -7,6 +7,7 @@ package org.nmox.studio.rack.model;
  * @param payload text payload for DATA signals, or a short event note
  * @param high for GATE signals: true = gate opened, false = closed.
  *             For TRIGGER signals: true = success-ish, false = failure-ish.
+ *             For DATA signals: false = a line from the error stream.
  */
 public record Signal(SignalType type, String payload, boolean high) {
 
@@ -46,6 +47,16 @@ public record Signal(SignalType type, String payload, boolean high) {
 
     public static Signal data(String payload) {
         return new Signal(SignalType.DATA, payload, true);
+    }
+
+    /** One line a program wrote: on its error stream, or not. */
+    public static Signal line(String payload, boolean err) {
+        return new Signal(SignalType.DATA, payload, !err);
+    }
+
+    /** True for a line that came from a program's error stream. */
+    public boolean errorLine() {
+        return type == SignalType.DATA && !high;
     }
 
     public static Signal gate(boolean high) {
