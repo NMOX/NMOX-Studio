@@ -93,12 +93,10 @@ that changes without the tree changing. Package C4 of
 | What | Version | Where the pin is | Gate | A bot reads it | Last moved |
 |---|---|---|---|---|---|
 | actions/cache | v6.1.0 (55cc834) | `.github/workflows/release.yml` | `ReleaseSigningLanesGateTest` | yes | 2026-12-28 |
-| actions/checkout | v4 | `.github/workflows/measure-links.yml` | `ReleaseSigningLanesGateTest` | yes | 2027-01-01 |
 | actions/checkout | v7.0.1 (3d3c42e) | `.github/workflows/`, more than three of them | `ReleaseSigningLanesGateTest` | yes | 2026-12-28 |
 | actions/configure-pages | v6.0.0 (45bfe01) | `.github/workflows/pages.yml` | `ReleaseSigningLanesGateTest` | yes | 2026-12-28 |
 | actions/deploy-pages | v5.0.1 (368f825) | `.github/workflows/pages.yml` | `ReleaseSigningLanesGateTest` | yes | 2026-12-28 |
 | actions/download-artifact | v8.0.2 (9000827) | `.github/workflows/release.yml`<br>`.github/workflows/soak.yml` | `ReleaseSigningLanesGateTest` | yes | 2026-12-28 |
-| actions/setup-java | v4 | `.github/workflows/measure-links.yml` | `ReleaseSigningLanesGateTest` | yes | 2027-01-01 |
 | actions/setup-java | v6.3.0 (d1374f8) | `.github/workflows/`, more than three of them | `ReleaseSigningLanesGateTest` | yes | 2026-12-28 |
 | actions/upload-artifact | v7.0.2 (cf430e0) | `.github/workflows/`, more than three of them | `ReleaseSigningLanesGateTest` | yes | 2026-12-28 |
 | actions/upload-pages-artifact | v5.0.1 (184611a) | `.github/workflows/pages.yml` | `ReleaseSigningLanesGateTest` | yes | 2026-12-28 |
