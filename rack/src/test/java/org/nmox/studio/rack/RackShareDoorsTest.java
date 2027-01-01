@@ -61,9 +61,10 @@ class RackShareDoorsTest {
         // and a format this install does not read is refused with no dialog at all
         int compat = body.indexOf("RackCompat.check(");
         assertThat(compat).as("the dry run precedes the question").isGreaterThan(inspect).isLessThan(dialog);
-        int tooNew = body.indexOf("if (compat.formatTooNew())");
-        assertThat(tooNew).as("a newer format is refused before any dialog").isGreaterThan(compat).isLessThan(dialog);
-        assertThat(body.substring(tooNew, dialog)).contains("RackTopComponent_importTooNew(").contains("return;");
+        int tooNew = body.indexOf("if (format > org.nmox.studio.rack.model.RackCompat.FORMAT)");
+        // before the manifest too: what a newer version writes may have no shape this one knows (3.24.25)
+        assertThat(tooNew).as("a newer format is refused first, and by its name").isPositive().isLessThan(inspect);
+        assertThat(body.substring(tooNew, inspect)).contains("RackTopComponent_importTooNew(").contains("return;");
         assertThat(body).as("the reader is shown the card and the losses, not the bare device list")
                 .contains("manifestText(manifest, org.nmox.studio.rack.model.RackCard.of(doc), compat)");
         assertThat(dialog).as("then shown, then the replace question").isLessThan(confirm);

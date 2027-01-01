@@ -54,7 +54,7 @@ nó không cần máy chủ.
 
 ## Bạn vừa học được gì
 
-- Mật khẩu chỉ nằm trong chùm khóa của hệ điều hành, không bao giờ trong
+- Mật khẩu nằm trong chùm khóa của hệ điều hành, không bao giờ trong
   `.nmoxdb.json`.
 - Bảng điều khiển hiểu từng loại máy: SQL cho máy SQL, bảng điều khiển tài
   liệu JSON cho MongoDB/CouchDB.

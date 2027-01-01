@@ -682,7 +682,7 @@ public final class RackTopComponent extends TopComponent {
                 doc = RackIO.readDocument(file);
             } catch (IOException | RuntimeException ex) {
                 java.awt.EventQueue.invokeLater(() ->
-                        error(Bundle.RackTopComponent_loadFailed(ex.getMessage())));
+                        error(Bundle.RackTopComponent_loadFailed(org.nmox.studio.rack.service.WhyNoRack.refused(file, ex))));
                 return;
             }
             java.awt.EventQueue.invokeLater(() -> {
@@ -699,7 +699,7 @@ public final class RackTopComponent extends TopComponent {
                         info(org.nmox.studio.rack.service.RackService.cablesSentence(file, cables));
                     }
                 } catch (RuntimeException ex) {
-                    error(Bundle.RackTopComponent_loadFailed(ex.getMessage()));
+                    error(Bundle.RackTopComponent_loadFailed(org.nmox.studio.rack.service.WhyNoRack.notARack(file, doc, ex)));
                 }
             });
         });
@@ -906,7 +906,7 @@ public final class RackTopComponent extends TopComponent {
             try {
                 doc = RackIO.readDocument(picked);
             } catch (IOException | RuntimeException ex) {
-                java.awt.EventQueue.invokeLater(() -> error(Bundle.RackTopComponent_importFailed(ex.getMessage())));
+                java.awt.EventQueue.invokeLater(() -> error(Bundle.RackTopComponent_importFailed(org.nmox.studio.rack.service.WhyNoRack.refused(picked, ex))));
                 return;
             }
             java.awt.EventQueue.invokeLater(() -> mountShared(doc, aimedAt));
@@ -961,7 +961,7 @@ public final class RackTopComponent extends TopComponent {
                             doc = entry.patch();
                         } catch (RuntimeException ex) {
                             java.awt.EventQueue.invokeLater(
-                                    () -> error(Bundle.RackTopComponent_importFailed(ex.getMessage())));
+                                    () -> error(Bundle.RackTopComponent_importFailed(org.nmox.studio.rack.service.WhyNoRack.notARack(ex))));
                             return;
                         }
                         java.awt.EventQueue.invokeLater(() -> mountShared(doc, aimedAt));
@@ -1034,6 +1034,11 @@ public final class RackTopComponent extends TopComponent {
 
     /** EDT: the manifest, the two confirmations, the mount — into {@code aimedAt}'s rack and no other. */
     private void mountShared(org.json.JSONObject doc, File aimedAt) {
+        int format = org.nmox.studio.rack.model.RackIO.formatOf(doc);
+        if (format > org.nmox.studio.rack.model.RackCompat.FORMAT) {
+            error(Bundle.RackTopComponent_importTooNew(format, org.nmox.studio.rack.model.RackCompat.FORMAT));
+            return;
+        }
         org.nmox.studio.rack.model.RackShare.Manifest manifest;
         try {
             manifest = org.nmox.studio.rack.model.RackShare.inspect(
@@ -1041,7 +1046,7 @@ public final class RackTopComponent extends TopComponent {
         } catch (RuntimeException ex) {
             // a stranger's file can hold anything: a refusal, never a red
             // exception dialog (the 2026-09-17 arc review, hostile input lens)
-            error(Bundle.RackTopComponent_importFailed(ex.getMessage()));
+            error(Bundle.RackTopComponent_importFailed(org.nmox.studio.rack.service.WhyNoRack.notARack(ex)));
             return;
         }
         // what this install cannot give the file, found by a dry run BEFORE the
@@ -1054,11 +1059,7 @@ public final class RackTopComponent extends TopComponent {
             // very build said "newer than this install") — unstamped is unknown
             compat = org.nmox.studio.rack.model.RackCompat.check(doc, stampedVersion());
         } catch (RuntimeException ex) {
-            error(Bundle.RackTopComponent_importFailed(ex.getMessage()));
-            return;
-        }
-        if (compat.formatTooNew()) {
-            error(Bundle.RackTopComponent_importTooNew(compat.format(), org.nmox.studio.rack.model.RackCompat.FORMAT));
+            error(Bundle.RackTopComponent_importFailed(org.nmox.studio.rack.service.WhyNoRack.notARack(ex)));
             return;
         }
         String manifestBody = manifestText(manifest, org.nmox.studio.rack.model.RackCard.of(doc), compat);
@@ -1092,7 +1093,7 @@ public final class RackTopComponent extends TopComponent {
             // deliberately NOT markPersisted(): an imported rack is unsaved work
             // until Save Patch writes it beside this project
         } catch (RuntimeException ex) {
-            error(Bundle.RackTopComponent_importFailed(ex.getMessage()));
+            error(Bundle.RackTopComponent_importFailed(org.nmox.studio.rack.service.WhyNoRack.notARack(ex)));
         }
     }
 

@@ -114,7 +114,7 @@ Przychodzisz z VS Code? [Przesiadka z VS Code](coming-from-vscode.pl.md) mapuje 
 
 **Drzewo plików** to Studio projektu (⇧⌘E). Kliknij prawym przyciskiem plik lub katalog, a dostaniesz Nowy, Wytnij, Kopiuj, Wklej, Usuń i Zmień nazwę, a — jak w Eksploratorze VS Code — także **Kopiuj ścieżkę**, **Kopiuj ścieżkę względną** (względem projektu) i **Pokaż w Finderze** (w Windows **Pokaż w Eksploratorze plików**, w Linuksie **Otwórz folder nadrzędny**). Dla edytowanego pliku to samo robią **Edycja ▸ Kopiuj ścieżkę** (⌥⌘C, Ctrl+Alt+C w Windows i Linuksie) i **Edycja ▸ Kopiuj ścieżkę względną** — także z terminala czy drzewa, dla edytora, w którym pisałeś ostatnio.
 
-**Przełączanie jest bezpieczne:** jeśli urządzenia pracują (serwer deweloperski, obserwator), IDE pyta przed przełączeniem i zatrzymuje je czysto. Nic nie działa dalej za twoimi plecami — nigdy. Nawet wymuszone zamknięcie IDE nie osieroci procesu.
+**Przełączanie jest bezpieczne:** jeśli urządzenia pracują (serwer deweloperski, obserwator), IDE pyta przed przełączeniem i zatrzymuje je czysto. Przy wyjściu IDE zatrzymuje wszystko, co uruchomiło. Przy wymuszonym zamknięciu nie może: zabity program nie ma czasu zatrzymać innych, więc serwer deweloperski może działać dalej.
 
 **Eksperymenty** to najszybszy sposób, by spróbować stosu. **Plik ▸ Nowy eksperyment…** (⌥⌘K) wybiera szablon i tworzy jednorazowy projekt w `~/.nmox/experiments`: bez gita, bez ostatnio używanych, już zaufany, z zainstalowanymi zależnościami — żeby **pierwsze uruchomienie po prostu zadziałało**. Otwiera się na własnym przewodniku `EXPERIMENT.md`, który mówi, co nacisnąć, który plik zmienić i gdzie mieszka inteligencja IDE dla tego stosu. Zachowaj to, z czego coś wyrosło: **Plik ▸ Eksperymenty…** ▸ **Awansuj** wynosi go na zewnątrz i inicjuje gita, **Powiel** tworzy obok kopię na drugie podejście, **Odrzuć** sprząta resztę. Półka pokazuje wiek każdego i jego zmierzony koszt na dysku. Wolisz drogę z przewodnikiem? Okno wysuwa na przód 93 przestrzenie nauki.
 
@@ -175,7 +175,7 @@ Stojak jest sercem produktu. Każde narzędzie twojego procesu pracy — npm, bu
 
 KVASIR odpowiada w języku ustawionym w NMOX Studio.
 
-**Wybierz swoją SI, włóż swój klucz.** KVASIR działa z **Claude (Anthropic)**, **ChatGPT (OpenAI)** albo **Gemini (Google)** — twój klucz, twój wybór. Naciśnij **KEY…**, aby wybrać dostawcę i wkleić jego klucz; wybór jest zapamiętywany, a klucz mieszka wyłącznie w pęku kluczy systemu. Zwykłe zmienne środowiskowe każdego dostawcy też są czytane, a klucz zapisany wygrywa z kluczem ze środowiska.
+**Wybierz swoją SI, włóż swój klucz.** KVASIR działa z **Claude (Anthropic)**, **ChatGPT (OpenAI)** albo **Gemini (Google)** — twój klucz, twój wybór. Naciśnij **KEY…**, aby wybrać dostawcę i wkleić jego klucz; wybór jest zapamiętywany, a klucz mieszka w pęku kluczy systemu (w Windows: zaszyfrowany w ustawieniach aplikacji). Zwykłe zmienne środowiskowe każdego dostawcy też są czytane, a klucz zapisany wygrywa z kluczem ze środowiska.
 
 **Albo własny serwer modeli.** Czwarta pozycja na tej samej liście to własny serwer modeli (Ollama, LM Studio, dowolny zgodny z OpenAI): podaj jego adres i nazwę modelu. Klucz nie jest potrzebny, chyba że twój serwer go wymaga. Zwykłe `http://` jest przyjmowane tylko dla tej maszyny (`localhost`, `127.0.0.1`, `[::1]`); każdy inny host musi być `https://`. Zgoda nazywa serwer i jest potrzebna ponownie, gdy adres zmieni się na inny serwer.
 
@@ -296,7 +296,7 @@ Kolekcje, żądania, środowiska ze `{{zmiennymi}}` i testy, zapisywane w `.nmox
 
 ### Studio baz danych (⌥⌘7)
 
-SQLite, PostgreSQL, MySQL, MariaDB, MongoDB i CouchDB, ze sterownikami w komplecie i hasłami wyłącznie w pęku kluczy. Konsola zna silnik, każde polecenie ma własną siatkę wyników, a wiersze edytuje się w samej siatce, gdy jest klucz główny — z podglądem dokładnych UPDATE przed zastosowaniem i uczciwym powodem, gdy coś jest tylko do odczytu. Eksport do CSV albo JSON, z unieszkodliwionymi formułami.
+SQLite, PostgreSQL, MySQL, MariaDB, MongoDB i CouchDB, ze sterownikami w komplecie i hasłami w pęku kluczy. Konsola zna silnik, każde polecenie ma własną siatkę wyników, a wiersze edytuje się w samej siatce, gdy jest klucz główny — z podglądem dokładnych UPDATE przed zastosowaniem i uczciwym powodem, gdy coś jest tylko do odczytu. Eksport do CSV albo JSON, z unieszkodliwionymi formułami.
 
 ### Studio kontraktów (⌥⌘6)
 
@@ -470,9 +470,9 @@ Wszystko, co środowisko przechowuje o projekcie, to czytelny plik JSON w korzen
 | Plik | Co jest w środku | Wrzucać do repozytorium? |
 |---|---|---|
 | `.nmoxapi.json` | Kolekcje, żądania, środowiska i testy Studia API | **Tak** — kolega dostaje całe twoje stanowisko pracy |
-| `.nmoxdb.json` | Połączenia, zapisane zapytania i historia | **Tak** — haseł tam *nigdy* nie ma (tylko w pęku kluczy) |
-| `.nmoxweb3.json` | Sieci i książka adresowa Studia kontraktów | **Tak** — tajnych adresów tam *nigdy* nie ma (tylko w pęku) |
-| `.nmoxinfra.json` | Płótno infrastruktury: węzły, okablowanie, właściwości | **Tak** — żetonów tam *nigdy* nie ma (tylko w pęku kluczy) |
+| `.nmoxdb.json` | Połączenia, zapisane zapytania i historia | **Tak** — haseł tam *nigdy* nie ma (są w pęku kluczy) |
+| `.nmoxweb3.json` | Sieci i książka adresowa Studia kontraktów | **Tak** — tajnych adresów tam *nigdy* nie ma (są w pęku kluczy) |
+| `.nmoxinfra.json` | Płótno infrastruktury: węzły, okablowanie, właściwości | **Tak** — żetonów tam *nigdy* nie ma (są w pęku kluczy) |
 | `.nmoxtasks.json` | Tablica zadań: kolumny, karty, limity | **Tak** — zespół dzieli jedną tablicę; pomiń, jeśli ma być osobista |
 | `.gas-snapshot` | Wzorce zużycia gazu z Foundry (pilnuje ich GOVERNOR) | **Tak** — tak łapie się regresje gazu podczas przeglądu |
 | `.env` | Twoje zmienne środowiskowe | **Nie** — po to właśnie jest `.env` |

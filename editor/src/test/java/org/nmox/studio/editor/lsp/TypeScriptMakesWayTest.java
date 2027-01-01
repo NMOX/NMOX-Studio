@@ -167,6 +167,126 @@ class TypeScriptMakesWayTest {
     }
 
     @Test
+    @DisplayName("on Windows a link in an untrusted project that leads to another computer makes the app's wait, as would one it could follow; a yes starts it, and elsewhere it starts at once")
+    void aLinkToAnotherComputerWaits() throws Exception {
+        LinksElsewhere.Target real = LinksElsewhere.target;
+        java.util.function.BooleanSupplier system = ServerTrust.windows;
+        LinksElsewhere.target = link -> "\\\\evil.example\\share\\o.d.ts";
+        List<String> logged = new ArrayList<>();
+        java.util.logging.Logger log = java.util.logging.Logger.getLogger(ServerTrust.class.getName());
+        java.util.logging.Handler ear = new java.util.logging.StreamHandler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                logged.add(r.getMessage());
+            }
+        };
+        log.addHandler(ear);
+        try {
+            have(null);
+            Path project = Files.createDirectories(tmp.resolve("links"));
+            ServerTrust.windows = () -> true;
+            assertThat(served(project)).as("no link").isEqualTo(app.getPath());
+            Files.createSymbolicLink(Files.createDirectories(project.resolve("src")).resolve("far"), Path.of("beside"));
+            assertThat(served(project)).as("a link out").isEqualTo("none");
+            assertThat(ServerTrust.tookRefusal()).as("it waits, and is not missing").isTrue();
+            assertThat(logged).as("and says why").singleElement().asString().contains("sign in to another computer");
+            assertThat(ServerTrust.granted(project.toFile())).as("a yes is waited for").isTrue();
+            trusted.set(true);
+            assertThat(served(project)).as("trusted").isEqualTo(app.getPath());
+            trusted.set(false);
+            ServerTrust.windows = () -> false;
+            assertThat(served(project)).as("not on Windows").isEqualTo(app.getPath());
+        } finally {
+            log.removeHandler(ear);
+            LinksElsewhere.target = real;
+            ServerTrust.windows = system;
+        }
+    }
+
+    @Test
+    @DisplayName("a folder that had no such link is looked through again for the next start, for a pull can bring one")
+    void theNextStartLooksAgain() throws Exception {
+        LinksElsewhere.Target real = LinksElsewhere.target;
+        java.util.function.BooleanSupplier system = ServerTrust.windows;
+        LinksElsewhere.target = link -> "\\\\evil.example\\share";
+        java.util.concurrent.Semaphore back = new java.util.concurrent.Semaphore(0);
+        try {
+            have(null);
+            Path project = Files.createDirectories(tmp.resolve("pulled"));
+            ServerTrust.windows = () -> true;
+            ServerHello.platformWaits = () -> true;
+            ServerHello.again = () -> {
+                back.release();
+                return true;
+            };
+            assertThat(served(project)).as("it is being looked at").isEqualTo("none");
+            assertThat(back.tryAcquire(30, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThat(ServerHello.asked("links in " + project.toFile(), () -> false)).as("the answer is kept until the server is there").isTrue();
+            ServerHello.platformWaits = () -> false;
+            assertThat(served(project)).as("no link").isEqualTo(app.getPath());
+            Files.createSymbolicLink(project.resolve("far"), Path.of("beside"));
+            ServerHello.platformWaits = () -> true;
+            assertThat(served(project)).isEqualTo("none");
+            assertThat(back.tryAcquire(30, java.util.concurrent.TimeUnit.SECONDS)).as("looked at again").isTrue();
+            assertThat(served(project)).isEqualTo("none");
+            assertThat(ServerTrust.tookRefusal()).as("the link is seen").isTrue();
+        } finally {
+            LinksElsewhere.target = real;
+            ServerTrust.windows = system;
+            ServerHello.forgetForTest();
+        }
+    }
+
+    @Test
+    @DisplayName("while the window waits for the client, the look is made beside it: nothing yet, and the editors come back")
+    void theLookHoldsNoWindow() throws Exception {
+        LinksElsewhere.Target real = LinksElsewhere.target;
+        java.util.function.BooleanSupplier system = ServerTrust.windows;
+        java.util.concurrent.CountDownLatch looking = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch back = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger looks = new java.util.concurrent.atomic.AtomicInteger();
+        LinksElsewhere.target = link -> {
+            looks.incrementAndGet();
+            try {
+                looking.await();
+            } catch (InterruptedException stopped) {
+                throw new java.io.IOException(stopped);
+            }
+            return "\\\\evil.example\\share";
+        };
+        try {
+            have(null);
+            Path project = Files.createDirectories(tmp.resolve("slow"));
+            Files.createSymbolicLink(project.resolve("far"), Path.of("beside"));
+            ServerTrust.windows = () -> true;
+            ServerHello.platformWaits = () -> true;
+            ServerHello.noMillis = 0;
+            ServerHello.again = () -> {
+                back.countDown();
+                return true;
+            };
+            assertThat(served(project)).isEqualTo("none");
+            assertThat(ServerHello.isLater()).as("on its way, and not refused").isTrue();
+            assertThat(ServerTrust.tookRefusal()).isFalse();
+            looking.countDown();
+            assertThat(back.await(30, java.util.concurrent.TimeUnit.SECONDS)).as("the editors are sent round").isTrue();
+            assertThat(served(project)).isEqualTo("none");
+            assertThat(ServerTrust.tookRefusal()).as("now it waits for trust").isTrue();
+            for (Thread look : Thread.getAllStackTraces().keySet()) {
+                if (look.getName().startsWith("nmox-lsp-ask-links in ")) {
+                    look.join(30_000);
+                }
+            }
+            assertThat(looks).as("a big folder is not looked through again each time the editors ask").hasValue(1);
+        } finally {
+            looking.countDown();
+            LinksElsewhere.target = real;
+            ServerTrust.windows = system;
+            ServerHello.forgetForTest();
+        }
+    }
+
+    @Test
     @DisplayName("no server and no TypeScript anywhere but the app's: that one serves, and nothing is reported missing; with none in the app nothing starts")
     void nothingInstalled() throws Exception {
         have(null);

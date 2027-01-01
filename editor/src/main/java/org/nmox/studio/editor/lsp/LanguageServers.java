@@ -78,7 +78,17 @@ public final class LanguageServers {
 
     /** Starts a TypeScript 7 ({@link TsNative}): every launch of one goes through here. */
     private static LanguageServerProvider.LanguageServerDescription launchTypeScript7(Lookup lookup, File exe, Asking asking) {
-        return launch(lookup, TsNative.command(exe), asking.offline() ? TsNative.fetchNothing() : null, asking);
+        File dir = projectDir(lookup);
+        List<String> tsc = TsNative.command(exe);
+        if (LinksElsewhere.holdsBack(tsc.get(0), dir)) {
+            return null;
+        }
+        LanguageServerProvider.LanguageServerDescription server =
+                launch(lookup, tsc, asking.offline() ? TsNative.fetchNothing() : null, asking);
+        if (server != null) {
+            LinksElsewhere.started(dir);
+        }
+        return server;
     }
 
     /** As above, for a server that is asked for problems; {@code asking} is null for every other. */

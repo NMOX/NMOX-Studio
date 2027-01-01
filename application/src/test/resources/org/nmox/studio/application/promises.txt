@@ -66,8 +66,11 @@ Servers that only read, such as those for JSON and YAML, do start, and are kept 
 The Dockerfile server still asks Docker Hub, and nobody else, for an image's tags.
   = NoWayOutTest, ledger 176
 
-On Windows a path can name another computer, and opening it signs in there as you: those servers open no such path, and the ones for Go and TOML, which cannot be kept from it, wait for trust.
-  = ServerTrustLedgerTest, NoWayOutTest, NoSharesTest
+On Windows a path can name another computer, and opening it signs in there as you: those servers open no such path, whether a file names it or a link in the folder leads to it.
+  = NoWayOutTest, NoSharesTest, ledger 176
+
+The ones for Go and TOML, which cannot be kept from it, wait for trust, and so does TypeScript 7 in a folder where it finds such a link.
+  = ServerTrustLedgerTest, LinksElsewhereTest, TypeScriptMakesWayTest, ledger 176
 
 Every command of the git window asks before a repository's own hooks run, before a program that its settings name for a remote does, and before any filter program does, one that your own git settings name included.
   = CommitHooksTest, CommitHooksPlatformTest, HookGateTest, GitHooksPlatformTest, FilterGateTest, GitFiltersPlatformTest

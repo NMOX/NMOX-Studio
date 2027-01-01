@@ -4,6 +4,46 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.25] - 2027-01-01
+
+**On Windows, a link in a folder you do not trust no longer leads a language
+server to another computer.** Two messages about a rack file say more, and the
+guides say what is true about quitting and about secrets.
+
+### Security
+
+- **A link that leads to another computer is not followed in a folder without
+  trust.** Windows signs in to that computer as you when a file there is opened.
+  Since 3.24.11 the language servers that start without trust open no path that
+  names another computer, and a link in the folder still led them there under a
+  name that says nothing of it. An archive can hold such a link. Nearly every
+  one of them followed it when we tried it. They read no such link now, however
+  Windows spells its target.
+- **TypeScript 7 waits for trust where a folder holds such a link.** Nothing can
+  keep it from following one, so NMOX Studio looks through the folder, and the
+  repository or folder it lies in, before it starts it on Windows, and the
+  notification says why it waits. More than 200,000 files wait too. Everywhere else it starts as before. A link
+  that arrives while it runs is still followed; that stays on our list.
+
+### Fixed
+
+- **A rack file that a newer NMOX Studio has written is called that,** and not
+  unreadable, also where this version cannot read any of it. It is left as it is.
+- **Load Patch and Import Rack say why a file is no rack,** in your language: it
+  has merge conflicts, it is too large, it is no JSON, it is something else, or a
+  newer version has written it.
+- **The guides no longer promise more than is true.** Quitting ends the programs
+  the app started, and a force-quit can leave some running. Secrets are kept in
+  the system's keychain on macOS, and encrypted in the app's settings on Windows
+  and on a Linux without a keyring. In all fifteen languages.
+
+### For contributors
+
+- `scripts/probes/servers-that-ask` asks through links too, on Windows, and
+  takes nothing that another case or the run before did for an answer.
+- `FilePulse` lets one look at a file at a time, so a test that asks by hand no
+  longer overtakes the watcher's own thread.
+
 ## [3.24.24] - 2027-01-01
 
 **A secret you removed stays removed, and MONITOR shows an error as an error.**
@@ -29163,6 +29203,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.25]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.24...v3.24.25
 [3.24.24]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.23...v3.24.24
 [3.24.23]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.22...v3.24.23
 [3.24.22]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.21...v3.24.22

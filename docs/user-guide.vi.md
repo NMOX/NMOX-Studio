@@ -114,7 +114,7 @@ Bạn chuyển sang từ VS Code? [Chuyển từ VS Code sang](coming-from-vscod
 
 **Cây tệp** là Studio dự án (⇧⌘E). Nhấp chuột phải vào một tệp hoặc thư mục để có Mới, Cắt, Sao chép, Dán, Xóa và Đổi tên, và — như Explorer của VS Code — **Sao chép đường dẫn**, **Sao chép đường dẫn tương đối** (tương đối so với dự án) và **Hiện trong Finder** (**Hiện trong File Explorer** trên Windows, **Mở thư mục chứa** trên Linux). Với tệp bạn đang sửa, **Chỉnh sửa ▸ Sao chép đường dẫn** (⌥⌘C, Ctrl+Alt+C trên Windows và Linux) và **Chỉnh sửa ▸ Sao chép đường dẫn tương đối** làm đúng như vậy — kể cả từ Terminal hay cây tệp, cho trình soạn thảo bạn gõ phím gần nhất.
 
-**Chuyển dự án là an toàn:** nếu có thiết bị đang chạy (một máy chủ phát triển, một trình theo dõi), IDE hỏi trước khi chuyển và tắt chúng gọn ghẽ. Không có gì chạy tiếp sau lưng bạn, không bao giờ. Ngay cả việc buộc thoát IDE cũng không thể bỏ lại một tiến trình mồ côi.
+**Chuyển dự án là an toàn:** nếu có thiết bị đang chạy (một máy chủ phát triển, một trình theo dõi), IDE hỏi trước khi chuyển và tắt chúng gọn ghẽ. Khi thoát, IDE dừng mọi thứ nó đã khởi động. Khi bị buộc thoát thì không thể: một chương trình bị giết không kịp dừng những chương trình khác, nên một máy chủ phát triển có thể vẫn chạy.
 
 **Thử nghiệm** là cách nhanh nhất để thử một bộ công nghệ. **Tệp ▸ Thử nghiệm mới…** (⌥⌘K) chọn một mẫu và tạo một dự án dùng một lần trong `~/.nmox/experiments`: không git, không danh sách gần đây, đã được tin cậy, các phụ thuộc đã cài — để **lần Chạy đầu tiên chạy được ngay**. Nó mở ra ở chính bản hướng dẫn `EXPERIMENT.md` của mình, nói cho bạn biết nhấn gì, sửa tệp nào, và trí thông minh của IDE dành cho bộ công nghệ ấy nằm ở đâu. Giữ lại thứ thành hình: **Tệp ▸ Thử nghiệm…** ▸ **Nâng cấp…** đưa nó ra ngoài và khởi tạo git, **Nhân bản** tạo một bản sao bên cạnh để thử cách thứ hai, **Loại bỏ…** dọn phần còn lại. Kệ hiển thị tuổi của từng cái và chi phí đĩa đo được. Bạn thích con đường có hướng dẫn hơn? Hộp thoại đưa 93 không gian học lên trước.
 
@@ -175,7 +175,7 @@ Giá là trái tim của sản phẩm. Mọi công cụ trong luồng làm việ
 
 KVASIR trả lời bằng ngôn ngữ mà NMOX Studio đang dùng.
 
-**Chọn AI của bạn, đặt khóa của bạn.** KVASIR làm việc với **Claude (Anthropic)**, **ChatGPT (OpenAI)** hoặc **Gemini (Google)** — khóa của bạn, lựa chọn của bạn. Nhấn **KEY…** để chọn nhà cung cấp và dán khóa của họ; lựa chọn được ghi nhớ, còn khóa chỉ sống trong chùm khóa của hệ điều hành. Các biến môi trường quen thuộc của từng nhà cung cấp cũng được đọc, và khóa đã lưu thắng khóa từ môi trường.
+**Chọn AI của bạn, đặt khóa của bạn.** KVASIR làm việc với **Claude (Anthropic)**, **ChatGPT (OpenAI)** hoặc **Gemini (Google)** — khóa của bạn, lựa chọn của bạn. Nhấn **KEY…** để chọn nhà cung cấp và dán khóa của họ; lựa chọn được ghi nhớ, còn khóa sống trong chùm khóa của hệ điều hành (trên Windows: được mã hóa trong cài đặt của ứng dụng). Các biến môi trường quen thuộc của từng nhà cung cấp cũng được đọc, và khóa đã lưu thắng khóa từ môi trường.
 
 **Hoặc máy chủ mô hình của riêng bạn.** Lựa chọn thứ tư trong cùng danh sách là máy chủ mô hình của riêng bạn (Ollama, LM Studio, bất kỳ máy chủ nào tương thích OpenAI): nhập địa chỉ của nó và tên mô hình. Không cần khóa, trừ khi máy chủ của bạn đòi. `http://` thường chỉ được chấp nhận cho chính máy này (`localhost`, `127.0.0.1`, `[::1]`); mọi máy chủ khác phải là `https://`. Sự đồng ý nêu tên máy chủ, và được hỏi lại khi địa chỉ đổi sang máy chủ khác.
 
@@ -296,7 +296,7 @@ Bộ sưu tập, yêu cầu, môi trường với `{{biến}}` và các bài ki�
 
 ### Studio cơ sở dữ liệu (⌥⌘7)
 
-SQLite, PostgreSQL, MySQL, MariaDB, MongoDB và CouchDB, với trình điều khiển đi kèm và mật khẩu chỉ nằm trong chùm khóa. Bảng điều khiển hiểu từng loại máy, mỗi câu lệnh có lưới kết quả riêng, và các hàng sửa được ngay trong lưới khi có khóa chính — kèm bản xem trước đúng những câu UPDATE trước khi áp dụng, và một lý do trung thực khi thứ gì đó chỉ đọc được. Xuất ra CSV hoặc JSON, với công thức đã bị vô hiệu.
+SQLite, PostgreSQL, MySQL, MariaDB, MongoDB và CouchDB, với trình điều khiển đi kèm và mật khẩu nằm trong chùm khóa. Bảng điều khiển hiểu từng loại máy, mỗi câu lệnh có lưới kết quả riêng, và các hàng sửa được ngay trong lưới khi có khóa chính — kèm bản xem trước đúng những câu UPDATE trước khi áp dụng, và một lý do trung thực khi thứ gì đó chỉ đọc được. Xuất ra CSV hoặc JSON, với công thức đã bị vô hiệu.
 
 ### Studio hợp đồng (⌥⌘6)
 
@@ -472,9 +472,9 @@ Tất cả những gì IDE giữ lại về một dự án đều là tệp JSON
 | Tệp | Bên trong có gì | Đưa vào kho? |
 |---|---|---|
 | `.nmoxapi.json` | Bộ sưu tập, yêu cầu, môi trường và bài kiểm của Studio API | **Có** — đồng đội nhận được trọn bàn làm việc của bạn |
-| `.nmoxdb.json` | Kết nối, truy vấn đã lưu và lịch sử | **Có** — mật khẩu *không bao giờ* nằm trong đó (chỉ ở chùm khoá) |
-| `.nmoxweb3.json` | Mạng lưới và sổ địa chỉ của Studio hợp đồng | **Có** — địa chỉ bí mật *không bao giờ* nằm trong đó (chỉ ở chùm khoá) |
-| `.nmoxinfra.json` | Khung vẽ hạ tầng: nút, dây nối, thuộc tính | **Có** — mã thông hành *không bao giờ* nằm trong đó (chỉ ở chùm khoá) |
+| `.nmoxdb.json` | Kết nối, truy vấn đã lưu và lịch sử | **Có** — mật khẩu *không bao giờ* nằm trong đó (mà ở chùm khoá) |
+| `.nmoxweb3.json` | Mạng lưới và sổ địa chỉ của Studio hợp đồng | **Có** — địa chỉ bí mật *không bao giờ* nằm trong đó (mà ở chùm khoá) |
+| `.nmoxinfra.json` | Khung vẽ hạ tầng: nút, dây nối, thuộc tính | **Có** — mã thông hành *không bao giờ* nằm trong đó (mà ở chùm khoá) |
 | `.nmoxtasks.json` | Bảng công việc: cột, thẻ, hạn mức | **Có** — cả đội dùng chung một bảng; bỏ ra nếu muốn giữ riêng |
 | `.gas-snapshot` | Mốc gas theo từng bài kiểm của Foundry (GOVERNOR canh nó) | **Có** — đó là cách bắt được gas đi lùi lúc duyệt mã |
 | `.env` | Các biến môi trường của bạn | **Không** — đó chính là lý do `.env` tồn tại |

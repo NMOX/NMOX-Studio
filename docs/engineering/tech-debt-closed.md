@@ -30,6 +30,57 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.25 (2027-01-01)
+
+### 171. The guide promises more about quitting and secrets than the code keeps
+Status: closed v3.24.25
+
+From package H1, which corrected the README, SECURITY.md, the questions page
+and the website. What is left, in fifteen languages where a page has them:
+
+- The guide's part on switching projects says "Even force-quitting the IDE
+  can't orphan a process". The reaper is a shutdown hook, and a killed
+  process runs none (item 125).
+- The guide on IRC and on KVASIR, and `features.md`, `tour.md` and
+  `kitchen-sink.md`, say "only the OS keychain". On Windows, and on a Linux
+  without a keyring service, secrets are encrypted in the app's settings
+  (item 167).
+
+It was in more places than these: in all fifteen guides, in the
+tutorials on databases and contracts in every language, in four sentences of
+the app's own windows ("never to disk"), and in the day at Meridian. Each says now
+what is true everywhere: never in a project file, never in plain text. The
+English guide has one part, **Where your secrets are kept**, that names the
+place for each system. The fourteen translated guides say it in a sentence, for
+macOS and Windows, and do not speak of a Linux without a keyring service.
+
+### 164. What the project files still do not do
+Status: closed v3.24.25
+
+From package D3 and its one independent review:
+
+- ~~A linked file stops being one.~~ Closed in 3.24.12, for one of the
+  studios' own files that links to an existing file of the same name. Any
+  other link is still replaced: a repository can carry a link, and following
+  it to a file of another kind, or to another project's component, would
+  write that file. A link whose target is away for a moment, on a disk that
+  is not plugged in, is replaced too.
+- **A `package.json` that starts with a byte-order mark reads as broken.**
+  The studios' own files may carry one since 3.24.1. This one may not, on
+  purpose: Prettier does not accept it either and then takes the settings of
+  the folder above, so an IDE that accepted it would stop asking for trust
+  where the tool still needs it. What npm does with one is not measured.
+- **Load Patch** says why a file cannot be read in the parser's own English.
+- A rack file of a newer version, in a shape this one cannot read, "could
+  not be read". The Task Board says that it is a newer version's.
+
+Both messages are in the reader's language now (`WhyNoRack`, in `rack`): what
+is wrong with the file, its name once, and where the copy of a broken one is.
+A newer version's file is called that at every door: Load Patch, Import, the
+project being opened, a pull under the open window, and the refused Save. The
+parser's words go to the log. That `package.json` may not start with a
+byte-order mark stands as it was decided.
+
 ## Closed by 3.24.24 (2027-01-01)
 
 ### 177. Two builds of one commit do not skip the same number of tests

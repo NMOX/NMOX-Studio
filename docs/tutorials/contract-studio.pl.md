@@ -46,7 +46,7 @@ testy i uruchomienie na lokalnym łańcuchu — znajdziesz w
 
 - Wysyłki idą przez **odblokowane konta** sieci deweloperskiej — IDE nie
   trzyma żadnego materiału kluczy i nie ma kodu podpisującego.
-- Tajne adresy RPC są tylko w pęku kluczy i nigdy nie trafiają do pliku.
+- Tajne adresy RPC są w pęku kluczy i nigdy nie trafiają do pliku projektu.
 - Każdą wysyłkę do punktu końcowego **spoza interfejsu lokalnego**
   poprzedza potwierdzenie, więc nie nadasz przypadkiem na prawdziwy
   łańcuch.

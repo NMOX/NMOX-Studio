@@ -81,6 +81,34 @@ class PatchPulledUnderTheIdeTest {
     }
 
     @Test
+    @DisplayName("a rack of a newer NMOX Studio, in a shape this one cannot read, pulled or there from the start: Save says whose it is")
+    void aNewerShape(@TempDir Path tmp) throws Exception {
+        Path proj = Files.createDirectory(tmp.resolve("proj"));
+        Path patch = proj.resolve(RackIO.DEFAULT_FILENAME);
+        PatchNeverOverwrittenTest.JSONPatch.write(patch, "reflex");
+        RackService service = new RackService();
+        Rack rack = service.getRack();
+        try {
+            rack.setProjectDir(proj.toFile());
+            service.awaitPatchIdle();
+            String theirs = "{\"version\":" + (RackIO.FORMAT + 1) + ",\"devices\":[7]}";
+            Files.writeString(patch, theirs);
+            service.tickPatchLock();
+            assertThat(service.saveRefusal(patch.toFile())).as("pulled").contains("newer NMOX Studio");
+            assertThat(rack.getDevices()).as("the rack on screen stays").hasSize(1);
+
+            rack.setProjectDir(tmp.toFile());
+            service.awaitPatchIdle();
+            rack.setProjectDir(proj.toFile());
+            service.awaitPatchIdle();
+            assertThat(service.saveRefusal(patch.toFile())).as("opened").contains("newer NMOX Studio");
+            assertThat(Files.readString(patch)).isEqualTo(theirs);
+        } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
     @DisplayName("even before the watcher has looked, the write asks the disk: a pull between the click and the write refuses it")
     void theWriteAsksTheDiskItself(@TempDir Path tmp) throws Exception {
         Path proj = Files.createDirectory(tmp.resolve("proj"));
@@ -205,7 +233,8 @@ class PatchPulledUnderTheIdeTest {
                 java.awt.EventQueue.invokeAndWait(() -> { });
                 assertThat(rack.getDevices()).as("not emptied, and not half of the pulled one").singleElement()
                         .satisfies(d -> assertThat(d.getTypeId()).isEqualTo("reflex"));
-                assertThat(said).last().asString().contains("could not be read").contains("on screen stays");
+                assertThat(said).last().asString().contains("on screen stays")
+                        .contains(pulled.contains("\"version\": 2") ? "a newer NMOX Studio saved it" : "could not be read");
                 assertThat(service.saveRefusal(patch.toFile())).isNotNull();
                 assertThat(Files.readString(patch)).isEqualTo(pulled);
             }

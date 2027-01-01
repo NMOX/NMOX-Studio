@@ -285,7 +285,7 @@ Postman collection, or a HAR capture.
 
 **See:** Status, timing, size, a pretty-printed body, and a
 **security-header grade** on every response. `{{vars}}` resolve from
-environments; auth tokens live in the **OS keychain only** — the
+environments; auth tokens live in the **OS keychain** — the
 committable `.nmoxapi.json` never carries a secret, and every importer
 lifts captured credentials keychain-side or drops-and-counts them.
 **Explain…** on a response opens an KVASIR conversation about exactly
@@ -317,8 +317,8 @@ SELECT * FROM guests;
 Apply previews the exact `UPDATE`s before running them, and a grid
 without a primary key says *why* it is read-only instead of failing
 silently. Save the query, export CSV (formula injection is
-neutralized), press EXPLAIN. Passwords for server engines are
-keychain-only; if Docker is running a database container, the studio
+neutralized), press EXPLAIN. Passwords for server engines go to
+the keychain; if Docker is running a database container, the studio
 offers a ready-made connection with the published port pre-filled.
 
 ## 11. Contract Studio (⌥⌘6) and the Contract Kit
@@ -331,7 +331,7 @@ scaffold, `forge test` from the rack, then ⌥⌘6.
 and reverts, a Watch pane streaming blocks and decoded events from the
 local ANVIL devnet, and gas/EIP-170 verdicts in Oversight. The law of
 this studio: **no private keys, ever** — sends go through devnet
-unlocked accounts, secret RPC URLs are keychain-only, and the kit
+unlocked accounts, secret RPC URLs go to the keychain, and the kit
 scaffolds carry their refusal paths as tests because on-chain, the
 refusals *are* the contract.
 
@@ -356,7 +356,7 @@ Cloudflare with cost estimation up front. Deploy shows a dry-run plan
 before anything bills; destroys name their cost consequences and
 default to the safe button (a reflexive Enter cannot delete cloud
 resources — that default is a tested law across the whole product).
-Tokens are keychain-only. Without an API token, the designer is still
+Tokens go to the keychain. Without an API token, the designer is still
 a fully working planner.
 
 ## 14. The Task Board (⌥⌘1)
@@ -496,7 +496,7 @@ own, picked once with
 failure as a conversation, with follow-ups riding the full history.
 Both flows earn **their own consent, per provider** (a dialog that
 names the vendor and exactly what is sent and what never leaves the
-machine) and need that provider's API key (keychain-only, or
+machine) and need that provider's API key (kept in the keychain, or
 `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY`). No key, no
 consent, offline? The LCD says so honestly; nothing is sent before that
 consent, and after it a KVASIR device you cabled to a failing run explains
@@ -652,7 +652,8 @@ each refusal is tested:
 - Run a cloned repo's code (scripts, LSP servers, formatters,
   debuggers) without the Workspace Trust prompt.
 - Put a secret in a committable file — auth tokens, DB passwords, RPC
-  URLs, and cloud tokens are keychain-only, everywhere.
+  URLs, and cloud tokens go to the keychain, everywhere
+  ([on Windows, encrypted in the settings](user-guide.md#where-your-secrets-are-kept)).
 - Hold a private key, sign, or send from your accounts — Contract
   Studio works through devnet unlocked accounts only.
 - Render external text as markup — a `<html><img src>` in a card

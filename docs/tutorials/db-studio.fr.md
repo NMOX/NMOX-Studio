@@ -59,7 +59,7 @@ tutoriel utilise SQLite, qui n’a besoin d’aucun serveur.
 
 ## Ce que vous venez d’apprendre
 
-- Les mots de passe vivent uniquement dans le trousseau du système, jamais
+- Les mots de passe vivent dans le trousseau du système, jamais
   dans `.nmoxdb.json`.
 - La console connaît le moteur : du SQL pour les moteurs SQL, une console
   de documents JSON pour MongoDB/CouchDB.

@@ -52,7 +52,7 @@ local— consulta
 - Los envíos pasan por las **cuentas desbloqueadas** de una red de
   desarrollo: el IDE no guarda material de claves ni tiene código de
   firma.
-- Las URL de RPC secretas viven solo en el llavero y nunca se serializan.
+- Las URL de RPC secretas viven en el llavero, nunca en un archivo del proyecto.
 - Una confirmación protege cualquier envío a un extremo **que no sea
   loopback**, así que no puedes emitir por accidente en una cadena real.
 

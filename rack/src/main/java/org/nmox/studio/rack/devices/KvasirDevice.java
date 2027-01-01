@@ -190,7 +190,7 @@ public class KvasirDevice extends RackDevice {
         verdict.appendLine(IDLE_NOTHING);
 
         RackButton key = place(new RackButton("KEY…", RackStyle.MUTATE), 676, 46);
-        key.setToolTipText("Pick the AI (Claude, ChatGPT, Gemini or your own model server) and set its API key — stored in the OS keychain, never on disk");
+        key.setToolTipText("Pick the AI (Claude, ChatGPT, Gemini or your own model server) and set its API key — stored in the OS keychain, never in plain text");
         key.addActionListener(e -> promptForKey());
 
         // FAST is the cheap default (index 0); DEEP upgrades the model. The
@@ -856,7 +856,7 @@ public class KvasirDevice extends RackDevice {
             keys.add(keyCheck);
             keys.add(forget);
             keys.add(new javax.swing.JLabel(
-                    "Leave the key blank to keep the one already stored. Keys live in the OS keychain, never on disk."));
+                    "Leave the key blank to keep the one already stored. Keys live in the OS keychain, never in plain text."));
             panel = new javax.swing.JPanel(new BorderLayout(0, 12));
             panel.add(keys, BorderLayout.PAGE_START);
             panel.add(local, BorderLayout.CENTER);

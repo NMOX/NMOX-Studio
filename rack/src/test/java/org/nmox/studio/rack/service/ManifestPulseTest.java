@@ -24,7 +24,7 @@ class ManifestPulseTest {
 
     @Test
     @DisplayName("STORM LAW: a burst of manifest writes is exactly one dispatch, manifests only")
-    void burstOfWritesDispatchesOnce() throws Exception {
+    void burstOfWritesDispatchesOnce(@TempDir Path beside) throws Exception {
         long poll = 250;
         long window = 500;
         java.util.concurrent.BlockingQueue<List<Path>> arriving = new java.util.concurrent.LinkedBlockingQueue<>();
@@ -33,20 +33,21 @@ class ManifestPulseTest {
         try {
             Thread.sleep(400); // let the baseline scan settle before writing
 
-            // the kit: ten manifests, plus files that must NOT pulse
-            long from = System.nanoTime();
+            // the kit: ten manifests, plus files that must NOT pulse. It is made beside the
+            // project and comes in with one move, so that one look sees all of it: a busy
+            // runner once looked twice while it was written, more than a window apart
+            Path kit = Files.createDirectory(beside.resolve("kit"));
             String[] manifests = {"package.json", "package-lock.json", "bower.json",
                 "composer.json", "composer.lock", "foundry.toml", ".gas-snapshot",
                 "Gruntfile.js", "gulpfile.js", "webpack.config.js"};
             for (String name : manifests) {
-                Files.writeString(root.resolve(name), "{}");
+                Files.writeString(kit.resolve(name), "{}");
             }
-            Files.writeString(root.resolve("app.js"), "code();");        // source, not manifest
-            Files.writeString(root.resolve("data.json"), "{}");          // extension trap
-            Files.createDirectories(root.resolve("sub"));
-            Files.writeString(root.resolve("sub/package.json"), "{}");   // nested manifest counts
-
-            long writing = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+            Files.writeString(kit.resolve("app.js"), "code();");        // source, not manifest
+            Files.writeString(kit.resolve("data.json"), "{}");          // extension trap
+            Files.createDirectories(kit.resolve("sub"));
+            Files.writeString(kit.resolve("sub/package.json"), "{}");   // nested manifest counts
+            Files.move(kit, root.resolve("kit"), java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 
             // until everything is in, and a full extra poll and window: a straggler would land now
             List<String> names = new java.util.ArrayList<>();
@@ -57,12 +58,9 @@ class ManifestPulseTest {
                 batch.forEach(p -> names.add(p.getFileName().toString()));
             }
 
-            // one, unless this machine took longer to write the kit than a window is
-            // long: a Windows runner did, once in ten builds, and the law is about bursts
-            assertThat(batches).as("one coalesced dispatch for the whole kit, written in %d ms", writing)
-                    .isBetween(1, 1 + (int) ((writing + poll) / window));
+            assertThat(batches).as("one coalesced dispatch for the whole kit").isEqualTo(1);
             assertThat(names).contains(manifests);
-            assertThat(names).contains("package.json");                  // nested one too
+            assertThat(names).filteredOn("package.json"::equals).hasSize(2);                  // nested one too
             assertThat(names).doesNotContain("app.js", "data.json");
         } finally {
             pulse.stop();

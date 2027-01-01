@@ -1,6 +1,6 @@
 // What does a language server that only READS ask the network for, because a file names an address?
 //
-//   [ONLY=<regex of cases>] node probe.mjs <work-dir> [as-started|told-no]...
+//   [ONLY=<regex of cases>] [NMOX_GUARD=<another no-shares.cjs>] node probe.mjs <work-dir> [as-started|told-no]...
 //
 // A server that runs nothing of a project's starts in a folder nobody has
 // trusted. Each case is such a server, started as the product starts it, in a
@@ -17,7 +17,8 @@
 //
 // On Windows a path can name another machine too (//host/share/file), and
 // asking for it sends the person's sign-in. Those cases are named "share: ...",
-// and what the system has a connection to is what says so.
+// and what the system has a connection to is what says so. The cases named
+// "link: ..." ask through a link in the project, whose target is such a path.
 import { spawn, spawnSync } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
 import fs from 'node:fs';
@@ -115,31 +116,63 @@ if (windows) {
   }
 }
 
+/** The same behind a link in the project, where no path in a file says so: `far` is the other machine's folder, the rest are its files. */
+if (windows) {
+  const to = (h, name) => ({ link: `\\\\${h}\\probe${name ? '\\' + name : ''}`, kind: name ? 'file' : 'dir' });
+  for (const [who, server] of [['typescript', ts], ['tsc', tsc]]) {
+    const open = (text, others) => (u, s, h) => [server, 'typescript', 'a.ts', text + 'const n: number = "s";\nn;\n', others(h)];
+    CASES[`link: ${who} reference`] = open('/// <reference path="./o.d.ts" />\n', h => ({ 'o.d.ts': to(h, 'o.d.ts') }));
+    CASES[`link: ${who} import`] = open('import "./far/o";\n', h => ({ far: to(h) }));
+    CASES[`link: ${who} package`] = open('import "far";\n', h => ({ 'node_modules/far': to(h) }));
+    CASES[`link: ${who} extends`] = open('', h => ({ 'base.json': to(h, 'tsconfig.json'), 'tsconfig.json': '{"extends":"./base.json","files":["a.ts"]}' }));
+    CASES[`link: ${who} whole folder`] = open('', h => ({ 'src/far': to(h), 'tsconfig.json': '{}' }));
+  }
+  Object.assign(CASES, {
+    'link: json $schema': (u, s, h) => [json, 'json', 'a.json', '{ "$schema": "./s.json", "a": 1 }\n', { 's.json': to(h, 's.json') }],
+    'link: json $schema in a folder': (u, s, h) => [json, 'json', 'a.json', '{ "$schema": "./far/s.json", "a": 1 }\n', { far: to(h) }],
+    'link: yaml modeline': (u, s, h) => [yaml, 'yaml', 'a.yaml', '# yaml-language-server: $schema=./s.json\na: 1\n', { 's.json': to(h, 's.json') }],
+    'link: html links': (u, s, h) => [html, 'html', 'a.html', '<!doctype html>\n<html><head><link rel="stylesheet" href="far/a.css"><script src="far/a.js"></script></head></html>\n', { far: to(h) }],
+    'link: scss imports': (u, s, h) => [css, 'scss', 'a.scss', '@use "b";\n@import "far/b";\na { color: red }\n', { '_b.scss': to(h, '_b.scss'), far: to(h) }],
+    'link: dockerfile': (u, s, h) => [[npm('docker-langserver'), '--stdio'], 'dockerfile', 'Dockerfile', 'FROM scratch\nCOPY far/s.json /x\n', { far: to(h) }],
+    'link: shell source': (u, s, h) => [[npm('bash-language-server'), 'start'], 'shellscript', 'a.sh', "#!/bin/bash\nsource ./lib.sh\nshared\n. ./far/lib.sh\n", { 'lib.sh': to(h, 'lib.sh'), far: to(h) }],
+    'link: php include': (u, s, h) => [[npm('intelephense'), '--stdio'], 'php', 'a.php', '<?php\ninclude "b.php";\nfunction f(int $a) { return $a; }\nf(1);\n', { 'b.php': to(h, 'a.php'), far: to(h) }],
+    'link: python paths': (u, s, h) => [[npm('pyright-langserver'), '--stdio'], 'python', 'a.py', 'import x\nimport far.x\nprint(undefined)\n', { 'x.py': to(h, 'x.py'), far: to(h) }],
+  });
+}
+
 /** What a server is given in a folder without trust. Nothing listens on port 9 of this machine. */
 const NOWHERE = 'http://127.0.0.1:9';
 const NO = { HTTP_PROXY: NOWHERE, HTTPS_PROXY: NOWHERE, ALL_PROXY: NOWHERE, NO_PROXY: '', GOPROXY: 'off', GONOPROXY: 'none', GOTOOLCHAIN: 'local' };
 /** And on Windows: a file that keeps Node's programs from other machines' files, and no ShellCheck, which follows a source line itself. */
-const GUARD = path.resolve(import.meta.dirname, '../../../editor/src/main/release/lsp/no-shares.cjs').replaceAll('\\', '/');
+const GUARD = path.resolve(process.env.NMOX_GUARD || path.join(import.meta.dirname, '../../../editor/src/main/release/lsp/no-shares.cjs')).replaceAll('\\', '/');
 const NO_SHARES = { NODE_OPTIONS: `--require "${GUARD}"`, SHELLCHECK_PATH: '' };
 
-const put = (dir, name, text) => { const f = path.join(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+const put = (dir, name, text) => { const f = path.join(dir, name); fs.mkdirSync(path.dirname(f), { recursive: true }); if (typeof text !== 'string') fs.symlinkSync(text.link, f, text.kind); else fs.writeFileSync(f, text); };
 const found = name => name === 'tsc-native' ? [process.env.NMOX_TSC].find(f => f && fs.existsSync(f)) : process.env.PATH.split(path.delimiter).flatMap(d => (windows && !path.extname(name) ? ['.exe', '.cmd'] : ['']).map(x => path.join(d, name + x))).find(f => fs.existsSync(f));
 /** The machines this one had a file connection to since the start: asked again and again, for an idle connection is soon given up. */
-let shares = '';
+let shares = '', listed = '';
 if (windows) {
-  const watch = spawn('powershell', ['-NoProfile', '-Command', 'while ($true) { (Get-SmbConnection -ErrorAction SilentlyContinue).ServerName | Select-Object -Unique; Start-Sleep -Milliseconds 150 }']);
-  watch.stdout.on('data', d => { for (const name of d.toString().toLowerCase().split(/\s+/)) if (name && !shares.split(' ').includes(name)) shares += name + ' '; });
+  const watch = spawn('powershell', ['-NoProfile', '-Command', 'while ($true) { "now " + ((Get-SmbConnection -ErrorAction SilentlyContinue).ServerName -join " "); Start-Sleep -Milliseconds 150 }']);
+  let rest = '';
+  watch.stdout.on('data', d => {
+    const lines = (rest + d.toString().toLowerCase()).split(/\r?\n/); rest = lines.pop();
+    for (const line of lines) { listed = line; for (const name of line.split(' ').slice(1)) if (name && !shares.split(' ').includes(name)) shares += name + ' '; }
+  });
   await later(4000);
   // the control: one read that is over at once has to be on the list
   fs.readFileSync('//control.nmox-probe.test/probe/s.json');
   await later(3000);
   if (!shares.split(' ').includes('control.nmox-probe.test')) { console.log('THE CONTROL SAW NOTHING: a share was read and is not on the list, so nothing below about shares is proven'); process.exit(1); }
+  // a connection of the run before stays open for a while, and its names are this run's too
+  for (let i = 0; /\bc\d+\.nmox-probe\.test/.test(listed); i++) { if (i > 120) { console.log('A CONNECTION OF THE RUN BEFORE DOES NOT END: ' + listed); process.exit(1); } await later(1000); }
+  shares = '';
 }
 
 async function run(name, mode, host) {
   const [command, lang, file, text, others = {}] = CASES[name](`http://${host}:${PORT}/s.json`, `https://${host}/s.json`, host);
-  const dir = path.join(work, host.split('.')[0]);
-  fs.rmSync(dir, { recursive: true, force: true });
+  // a folder above it that is its own: TypeScript 7 was seen to open links beside its project
+  const own = path.join(work, host.split('.')[0]), dir = path.join(own, 'project');
+  fs.rmSync(own, { recursive: true, force: true });
   put(dir, file, text);
   for (const [f, t] of Object.entries(others)) put(dir, f, t);
   const program = found(command[0]);
@@ -209,7 +242,10 @@ const jobs = (modes.length ? modes : ['as-started', 'told-no']).flatMap(mode => 
 // a name that leads nowhere would make its case silent, whatever was asked
 for (const [name, , host] of jobs) if ((await lookup(host).catch(() => null))?.address !== '127.0.0.1') { console.log(`${host} (${name}) does not lead here: setup.sh makes too few names`); process.exit(1); }
 // many at a time: the cases wait more than they work, and each has a name of its own at the trap
-await Promise.all(Array.from({ length: 10 }, () => 0).map(async () => { for (let j; (j = jobs.shift());) results.push([j[1], j[0], await run(...j).catch(e => 'BROKEN ' + e.message)]); }));
+// TypeScript 7 goes last: it was seen to open the links in other cases' folders, and that is then put down to them
+const alone = ([name]) => /\btsc\b/.test(name);
+for (const wave of [jobs.filter(j => !alone(j)), jobs.filter(alone)])
+  await Promise.all(Array.from({ length: 10 }, () => 0).map(async () => { for (let j; (j = wave.shift());) results.push([j[1], j[0], await run(...j).catch(e => 'BROKEN ' + e.message)]); }));
 console.log('\n' + results.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1])).map(([m, c, v]) => `${m.padEnd(11)} ${v.padEnd(13)} ${c}`).join('\n'));
 for (const h of heard) if (!/\bc\d+\.nmox-probe\.test/.test(h)) console.log('HEARD, AND NO CASE HAS THE NAME: ' + h);
 process.exit(0);

@@ -462,7 +462,7 @@ public final class RackIO {
                 // nothing is wrong with it, so nothing is copied and nothing
                 // may be written over it
                 emptyRack(rack);
-                throw new PatchUnreadableException("Rack patch " + file.getName()
+                throw new PatchNewerException("Rack patch " + file.getName()
                         + " was saved by a newer NMOX Studio (format " + formatOf(root) + ")", notAPatch);
             }
             // valid JSON that is not a patch (a device slot with no type, a
@@ -534,10 +534,19 @@ public final class RackIO {
      * directory wearing the patch's name, bytes that do not decode. Left
      * exactly where it is.
      */
-    public static final class PatchUnreadableException extends IOException {
+    public static class PatchUnreadableException extends IOException {
         private static final long serialVersionUID = 1L;
 
         PatchUnreadableException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /** A newer NMOX Studio's patch, in a shape this one cannot read. Nothing is wrong with the file. */
+    public static final class PatchNewerException extends PatchUnreadableException {
+        private static final long serialVersionUID = 1L;
+
+        public PatchNewerException(String message, Throwable cause) {
             super(message, cause);
         }
     }

@@ -588,6 +588,11 @@ final class ServerHello {
      * @return the answer, or null when it is on its way ({@link #isLater})
      */
     static Boolean asked(String what, BooleanSupplier probe) {
+        return asked(what, probe, noMillis);
+    }
+
+    /** @param noMillis how long a "no" is believed */
+    static Boolean asked(String what, BooleanSupplier probe, long noMillis) {
         begins();
         if (!platformWaits.getAsBoolean()) {
             return probe.getAsBoolean();
@@ -603,6 +608,13 @@ final class ServerHello {
                 LATER.set(true);
             }
             return it.said;
+        }
+    }
+
+    /** The answer to this was for one start, and the next one asks anew. */
+    static void forget(String what) {
+        synchronized (ASKED) {
+            ASKED.remove(what);
         }
     }
 

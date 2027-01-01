@@ -35,11 +35,11 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-37 items.
+35 items.
 
 | Item | Kind | What is open |
 |---|---|---|
-| 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer. |
+| 176 | security | In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link to another computer that arrives while a server runs, or that the app itself meets, is still followed. |
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
@@ -72,8 +72,6 @@ code again is a decision; one you only remember making is a guess.
 | 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
-| 171 | words | The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows. |
-| 164 | words | Two messages about a rack file could say more. |
 | 136 | words | The Output window has two names in a translated build, and the debugger tabs' hover text is English. |
 | 121 | words | Ukrainian has two words for "debug", one in the product and one in the documents. |
 
@@ -172,7 +170,7 @@ two programs on one port in SONAR, and Run for a project one folder down.
 ## Added by 3.24.11 (2026-12-30)
 
 ### 176. What a server without trust can still ask
-Status: open [security] In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link inside the project could still lead a server to another computer.
+Status: open [security] In a folder without trust the Dockerfile server asks Docker Hub for an image's tags, and on Windows a link to another computer that arrives while a server runs, or that the app itself meets, is still followed.
 
 From package H2, which measured every server that starts without trust.
 
@@ -180,14 +178,31 @@ From package H2, which measured every server that starts without trust.
   the tags of an image when one is completed, and does not go by a proxy.
   The address is Docker's and no file can choose it; the image's name goes
   there. The questions page says so.
-- `no-shares.cjs` goes by what a path says. A symbolic link or a junction in
-  the project whose target is another computer's folder is a path of this one.
-  Git makes such a link on Windows only for a person who may make links, and
-  an archive can hold one. Nobody has tried it.
-- The same file does not cover `require()`, a list of patterns to `glob`, the
-  folder a child is started in, and a worker with an environment of its own.
-  The review showed each getting through in a small program; no server was
-  seen to use one with a path from a file.
+- A link in the project whose target is another computer's folder, tried on
+  Windows for 3.24.25: nearly every server followed it. `no-shares.cjs` reads
+  each link on the way now and refuses such a one, and it covers `require()`,
+  patterns, folders read or copied to the bottom, the program and the folder a
+  child is started with, and children and workers with an environment of their
+  own. It does not cover `import()`, the `main` of a package or a command line
+  given to a shell; no server was seen to use one with a path from a file.
+- TypeScript 7 is no program of Node's, so nothing keeps it from a link. The
+  folder is looked through before it starts (`LinksElsewhere`), and one with
+  such a link waits for trust. The look takes in the repository, or for a
+  project in none the folder above it, and no more: a file that leads two
+  folders up out of an unpacked archive finds what nobody looked at. And it
+  is a look before the start. A link that arrives in the project while the
+  server runs is opened by it (each of eight starts on Windows), and some in
+  other folders were, when they lay beside it in a folder of the temporary
+  ones (two of five, in each of four runs) and not when it lay in the home
+  folder (none in eight places around it). Why is not known. A client that
+  offers to watch the files for it changes nothing. Waiting for trust
+  everywhere, as Go's server does, would end all that and take TypeScript
+  from every folder without trust. A lone file that belongs to no project is
+  not looked around either.
+- The app's own code follows such a link too: the Explorer, the search and
+  git ask the system about the files of a folder that is open. That is so for
+  every program that shows a folder on Windows, and nobody has measured what
+  it takes to keep the platform from it.
 - Go's, Python's, TOML's, the shell's and TypeScript's servers stay kept in
   inside a trusted folder while a folder above it holds something nobody was
   asked about. Only the log says so.
@@ -217,22 +232,6 @@ It is closed by a run that keeps headless mode and says so in its log.
 
 `OwnFolderStartsLedgerTest.onlyListedDevicesStartInTheDefaultWorkspace`
 leaves `docker` in its folder for about 0.1 s. It is waited for, not mended.
-
-## Added by 3.24.9 (2026-12-30)
-
-### 171. The guide promises more about quitting and secrets than the code keeps
-Status: open [words] The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows.
-
-From package H1, which corrected the README, SECURITY.md, the questions page
-and the website. What is left, in fifteen languages where a page has them:
-
-- The guide's part on switching projects says "Even force-quitting the IDE
-  can't orphan a process". The reaper is a shutdown hook, and a killed
-  process runs none (item 125).
-- The guide on IRC and on KVASIR, and `features.md`, `tour.md` and
-  `kitchen-sink.md`, say "only the OS keychain". On Windows, and on a Linux
-  without a keyring service, secrets are encrypted in the app's settings
-  (item 167).
 
 ## Added by 3.24.7 (2026-12-30)
 
@@ -328,26 +327,6 @@ message, and all mended in 3.24.16:
 
 What is left is the junction. Our tests make symbolic links, which the
 build's Windows machine may do and a person's often may not.
-
-### 164. What the project files still do not do
-Status: open [words] Two messages about a rack file could say more.
-
-From package D3 and its one independent review:
-
-- ~~A linked file stops being one.~~ Closed in 3.24.12, for one of the
-  studios' own files that links to an existing file of the same name. Any
-  other link is still replaced: a repository can carry a link, and following
-  it to a file of another kind, or to another project's component, would
-  write that file. A link whose target is away for a moment, on a disk that
-  is not plugged in, is replaced too.
-- **A `package.json` that starts with a byte-order mark reads as broken.**
-  The studios' own files may carry one since 3.24.1. This one may not, on
-  purpose: Prettier does not accept it either and then takes the settings of
-  the folder above, so an IDE that accepted it would stop asking for trust
-  where the tool still needs it. What npm does with one is not measured.
-- **Load Patch** says why a file cannot be read in the parser's own English.
-- A rack file of a newer version, in a shape this one cannot read, "could
-  not be read". The Task Board says that it is a newer version's.
 
 ## Added by 3.24.0 (2026-12-28)
 

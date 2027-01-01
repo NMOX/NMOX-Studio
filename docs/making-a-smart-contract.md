@@ -230,7 +230,7 @@ gas regresses past your tolerance, the pipeline goes red before review.
 
 The safety rule the IDE enforces and you should too: **no private keys
 in dev tooling, ever.** Sends go through the devnet's unlocked accounts;
-secret RPC URLs live in the OS keychain and never serialize to disk.
+secret RPC URLs live in the OS keychain and are never written into the project.
 When something graduates toward a real network, signing belongs in a
 hardware wallet — and the contract belongs in front of a fuzzing
 campaign and ideally an audit first.

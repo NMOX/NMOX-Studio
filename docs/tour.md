@@ -219,8 +219,8 @@ screen-reader-operable.
 
 SQLite, PostgreSQL, MySQL, MariaDB, MongoDB, CouchDB — schema tree,
 kind-aware console, per-statement grids with in-grid row editing
-(PK-gated, Apply previews the exact UPDATEs). Passwords are
-keychain-only, EXPLAIN refuses multi-statement text, and a hostile
+(PK-gated, Apply previews the exact UPDATEs). Passwords go
+to the keychain, EXPLAIN refuses multi-statement text, and a hostile
 server can't read your files: local-infile is off at connect.
 
 ![DB Studio: schema tree, SQL console and result grids](images/db-studio.png)
@@ -242,7 +242,7 @@ Postman and HAR; export `.http`.
 A Node-RED-style canvas for real cloud resources: drag droplets and
 DNS, see cost estimates, deploy with cloud-init, sync live resources
 back and watch drift. Destroy confirmations default to the safe button,
-the canvas locks during live operations, and tokens are keychain-only.
+the canvas locks during live operations, and tokens go to the keychain.
 
 ![Infra Designer: multi-cloud flow canvas](images/infra-designer.png)
 
@@ -311,7 +311,7 @@ port** chip says when something can read the IDE.
 ## House laws — enforced by tests, not intentions
 
 - Private keys never touch the IDE — every chain CLI owns its identities
-- AI flows are consent-gated per disclosure; keys keychain-only, nothing sent without a gesture
+- AI flows are consent-gated per disclosure; keys in the OS keychain ([on Windows, encrypted in the settings](user-guide.md#where-your-secrets-are-kept)), nothing sent without a gesture
 - A cloned repo's code never runs without Workspace Trust saying yes
 - Every HTTP, process and file read in the product is bounded
 - Quit leaves zero orphan processes; `kill -9` resurrects your session

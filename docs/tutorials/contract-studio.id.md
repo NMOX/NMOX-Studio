@@ -45,7 +45,7 @@ terpasang; periksa dengan `Alat ▸ Dokter Lingkungan…`.
 
 - Pengiriman melewati **akun tak terkunci** sebuah devnet — IDE tidak menyimpan
   materi kunci dan tidak punya kode penandatanganan.
-- URL RPC rahasia hanya tinggal di gantungan kunci dan tidak pernah diserialkan.
+- URL RPC rahasia tinggal di gantungan kunci, tidak pernah di berkas proyek.
 - Sebuah konfirmasi menjaga setiap pengiriman ke titik akhir **non-loopback**,
   sehingga Anda tidak bisa tanpa sengaja menyiarkan ke rantai sungguhan.
 

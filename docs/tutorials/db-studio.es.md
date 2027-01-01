@@ -58,7 +58,7 @@ sitio. Este tutorial usa SQLite porque no necesita servidor.
 
 ## Lo que acabas de aprender
 
-- Las contraseñas viven solo en el llavero del sistema operativo, nunca
+- Las contraseñas viven en el llavero del sistema operativo, nunca
   en `.nmoxdb.json`.
 - La consola conoce el motor: SQL para los motores SQL y una consola de
   documentos JSON para MongoDB/CouchDB.

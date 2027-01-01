@@ -51,8 +51,8 @@ séquestre, le tester et le faire tourner sur une chaîne locale — voyez
 
 - Les envois passent par les **comptes déverrouillés** d’un réseau local —
   l’IDE ne détient aucun matériel de clé et n’a aucun code de signature.
-- Les URL RPC secrètes vivent uniquement dans le trousseau et ne sont
-  jamais sérialisées.
+- Les URL RPC secrètes vivent dans le trousseau, jamais dans un fichier
+  du projet.
 - Une confirmation garde tout envoi vers un point d’accès **hors boucle
   locale**, pour que vous ne puissiez pas diffuser par accident sur une
   vraie chaîne.

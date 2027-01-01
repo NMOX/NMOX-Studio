@@ -57,7 +57,7 @@ SQLite porque ele dispensa servidor.
 
 ## O que você aprendeu
 
-- As senhas ficam só no chaveiro do sistema operacional, nunca no
+- As senhas ficam no chaveiro do sistema operacional, nunca no
   `.nmoxdb.json`.
 - O console conhece o motor: SQL para os motores SQL, um console de
   documentos JSON para MongoDB/CouchDB.

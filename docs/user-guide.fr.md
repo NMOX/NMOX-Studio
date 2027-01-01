@@ -114,7 +114,7 @@ Vous arrivez de VS Code ? [Venir de VS Code](coming-from-vscode.fr.md) fait cor
 
 **L’arborescence des fichiers** est le Studio de projet (⇧⌘E). Un clic droit sur un fichier ou un dossier propose Nouveau, Couper, Copier, Coller, Supprimer et Renommer, et — comme dans l’Explorateur de VS Code — **Copier le chemin**, **Copier le chemin relatif** (relatif au projet) et **Afficher dans le Finder** (**Afficher dans l’Explorateur de fichiers** sous Windows, **Ouvrir le dossier parent** sous Linux). Pour le fichier que vous éditez, **Édition ▸ Copier le chemin** (⌥⌘C, Ctrl+Alt+C sous Windows et Linux) et **Édition ▸ Copier le chemin relatif** font de même — depuis le terminal ou l’arbre aussi, pour l’éditeur dans lequel vous avez tapé en dernier.
 
-**Changer de projet est sûr :** si des appareils tournent (un serveur de développement, un observateur), l’IDE demande avant de changer et les arrête proprement. Rien ne continue à tourner dans votre dos, jamais. Même forcer la fermeture de l’IDE ne peut pas laisser un processus orphelin.
+**Changer de projet est sûr :** si des appareils tournent (un serveur de développement, un observateur), l’IDE demande avant de changer et les arrête proprement. En quittant, l’IDE arrête tout ce qu’il a lancé. Un arrêt forcé ne le peut pas : un programme que l’on tue n’a pas le temps d’arrêter les autres, et un serveur de développement peut alors continuer à tourner.
 
 **Les expériences** sont le moyen le plus rapide d’essayer une technologie. **Fichier ▸ Nouvelle expérience…** (⌥⌘K) choisit un gabarit et génère un projet jetable sous `~/.nmox/experiments` : pas de git, pas de récents, déjà approuvé, dépendances installées, pour que la **première exécution marche**. Il s’ouvre sur son propre parcours `EXPERIMENT.md`, qui dit quoi presser, quel fichier modifier et où vit l’intelligence de l’IDE pour cette technologie. Gardez ce qui prend forme : **Fichier ▸ Expériences…** ▸ **Promouvoir** l’en sort et initialise git, **Dupliquer** en crée une copie pour tenter une autre approche, **Abandonner…** supprime le reste. L’étagère montre l’âge de chacune et son coût disque mesuré. Vous préférez le chemin guidé ? La boîte de dialogue met en avant les 93 espaces d’apprentissage.
 
@@ -175,7 +175,7 @@ Le rack est le cœur du produit. Chaque outil de votre flux de travail — npm, 
 
 KVASIR répond dans la langue choisie pour NMOX Studio.
 
-**Choisissez votre IA, posez votre clé.** KVASIR fonctionne avec **Claude (Anthropic)**, **ChatGPT (OpenAI)** ou **Gemini (Google)** — votre clé, votre choix. Pressez **KEY…** pour choisir le fournisseur et coller sa clé ; le choix est mémorisé et la clé ne vit que dans le trousseau du système. Les variables d’environnement habituelles de chaque fournisseur sont lues aussi, et une clé enregistrée l’emporte sur une clé d’environnement.
+**Choisissez votre IA, posez votre clé.** KVASIR fonctionne avec **Claude (Anthropic)**, **ChatGPT (OpenAI)** ou **Gemini (Google)** — votre clé, votre choix. Pressez **KEY…** pour choisir le fournisseur et coller sa clé ; le choix est mémorisé et la clé vit dans le trousseau du système (sous Windows, chiffrée dans les réglages de l’application). Les variables d’environnement habituelles de chaque fournisseur sont lues aussi, et une clé enregistrée l’emporte sur une clé d’environnement.
 
 **Ou votre propre serveur de modèles.** Le quatrième choix de la même liste est votre propre serveur de modèles (Ollama, LM Studio, tout serveur compatible OpenAI) : indiquez son adresse et un nom de modèle. Aucune clé n’est nécessaire, sauf si votre serveur en demande une. Le `http://` en clair n’est accepté que pour cette machine (`localhost`, `127.0.0.1`, `[::1]`) ; tout autre hôte doit être en `https://`. Le consentement nomme le serveur, et il est redemandé quand l’adresse désigne un autre serveur.
 
@@ -296,7 +296,7 @@ Collections, requêtes, environnements à `{{variables}}` et tests, enregistrés
 
 ### Studio de bases de données (⌥⌘7)
 
-SQLite, PostgreSQL, MySQL, MariaDB, MongoDB et CouchDB, pilotes inclus et mots de passe uniquement dans le trousseau. La console connaît le moteur, chaque instruction a sa propre grille de résultats, et les lignes s’éditent dans la grille même lorsqu’il y a une clé primaire — avec un aperçu des UPDATE exactes avant de les appliquer, et une raison honnête quand quelque chose est en lecture seule. Export en CSV ou JSON, formules neutralisées.
+SQLite, PostgreSQL, MySQL, MariaDB, MongoDB et CouchDB, pilotes inclus et mots de passe dans le trousseau. La console connaît le moteur, chaque instruction a sa propre grille de résultats, et les lignes s’éditent dans la grille même lorsqu’il y a une clé primaire — avec un aperçu des UPDATE exactes avant de les appliquer, et une raison honnête quand quelque chose est en lecture seule. Export en CSV ou JSON, formules neutralisées.
 
 ### Studio de contrats (⌥⌘6)
 
@@ -472,9 +472,9 @@ Tout ce que l’IDE conserve d’un projet est un fichier JSON lisible à la rac
 | Fichier | Ce qu’il contient | Le versionner ? |
 |---|---|---|
 | `.nmoxapi.json` | Collections, requêtes, environnements et tests du Studio d’API | **Oui** — votre collègue reçoit tout votre plan de travail |
-| `.nmoxdb.json` | Connexions, requêtes enregistrées et historique | **Oui** — les mots de passe n’y sont *jamais* (trousseau seulement) |
-| `.nmoxweb3.json` | Réseaux et carnet d’adresses du Studio de contrats | **Oui** — les URL secrètes n’y sont *jamais* (trousseau seulement) |
-| `.nmoxinfra.json` | La toile d’infrastructure : nœuds, câblage, propriétés | **Oui** — les jetons n’y sont *jamais* (trousseau seulement) |
+| `.nmoxdb.json` | Connexions, requêtes enregistrées et historique | **Oui** — les mots de passe n’y sont *jamais* (mais dans le trousseau) |
+| `.nmoxweb3.json` | Réseaux et carnet d’adresses du Studio de contrats | **Oui** — les URL secrètes n’y sont *jamais* (mais dans le trousseau) |
+| `.nmoxinfra.json` | La toile d’infrastructure : nœuds, câblage, propriétés | **Oui** — les jetons n’y sont *jamais* (mais dans le trousseau) |
 | `.nmoxtasks.json` | Le Tableau des tâches : colonnes, cartes, limites | **Oui** — l’équipe partage un tableau ; ignorez-le pour le garder personnel |
 | `.gas-snapshot` | Les références de gaz de Foundry (GOVERNOR y veille) | **Oui** — c’est ainsi que les régressions de gaz sont vues en revue |
 | `.env` | Vos variables d’environnement | **Non** — c’est tout l’objet de `.env` |

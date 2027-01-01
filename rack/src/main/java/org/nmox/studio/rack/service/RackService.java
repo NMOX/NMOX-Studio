@@ -57,6 +57,10 @@ import org.openide.util.lookup.ServiceProvider;
     "# {0} - the patch file's name",
     "RackService_patchNowConflicted={0} now has unresolved merge conflicts. The rack on screen stays, and NMOX Studio won\u2019t write the file until they are resolved in git.",
     "# {0} - the patch file's name",
+    "RackService_patchNewerUnread=Could not load this project\u2019s saved rack, so the rack is empty: {0} was saved by a newer NMOX Studio, and this version cannot read it. NMOX Studio won\u2019t write over it.",
+    "# {0} - the patch file's name",
+    "RackService_patchNowNewer={0} changed on disk, and a newer NMOX Studio saved it, so this version cannot read it. The rack on screen stays, and NMOX Studio won\u2019t write over the file.",
+    "# {0} - the patch file's name",
     "RackService_patchNowUnreadable={0} changed on disk and could not be read. The rack on screen stays, and NMOX Studio won\u2019t write over the file.",
     "# {0} - the patch file's name",
     "RackService_patchReloaded={0} changed on disk, so the rack was read again.",
@@ -778,6 +782,9 @@ public class RackService {
         if (failure instanceof RackIO.PatchConflictedException) {
             return Bundle.RackService_patchConflicted(patch.getName());
         }
+        if (failure instanceof RackIO.PatchNewerException) {
+            return Bundle.RackService_patchNewerUnread(patch.getName());
+        }
         if (failure instanceof RackIO.PatchUnreadableException) {
             return Bundle.RackService_patchUnreadable(patch.getName());
         }
@@ -875,7 +882,7 @@ public class RackService {
 
     private synchronized void bindPatchReadOnly(File patch, Exception refusal) {
         bindLock(patch, refusal instanceof RackIO.PatchConflictedException
-                ? LockKind.CONFLICTED : LockKind.UNREAD);
+                ? LockKind.CONFLICTED : refusal instanceof RackIO.PatchNewerException ? LockKind.NEWER : LockKind.UNREAD);
     }
 
     private void bindLock(File patch, LockKind kind) {
@@ -1019,8 +1026,9 @@ public class RackService {
             java.util.logging.Logger.getLogger(RackService.class.getName())
                     .warning("Rack patch changed on disk and is not a patch: " + notAPatch);
             // the rack on screen was not touched; the file is not written over
-            bindLockOnScreen(patch, LockKind.UNREAD);
-            statusThatLingers(Bundle.RackService_patchNowUnreadable(patch.getName()));
+            boolean newer = RackIO.formatOf(outcome.doc()) > RackIO.FORMAT;
+            bindLockOnScreen(patch, newer ? LockKind.NEWER : LockKind.UNREAD);
+            statusThatLingers(newer ? Bundle.RackService_patchNowNewer(patch.getName()) : Bundle.RackService_patchNowUnreadable(patch.getName()));
             return;
         }
         foreignReads.incrementAndGet(); // before the stamp: see writePatch

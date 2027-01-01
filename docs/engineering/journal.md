@@ -20,6 +20,33 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.25
+
+Ledger 176 (links on Windows), and the words of 164 and 171.
+
+1. **"Nobody has tried it" is a finding.** The ledger had said for a day that a
+   link could lead a server to another computer and that git rarely makes one.
+   One run on Windows showed that nearly every server followed it.
+2. **A guard is proven per kind of program.** What Node loads first keeps eight
+   servers, and the ninth is a Go program that no such file reaches.
+3. **A case can answer for its neighbour.** One run said that the servers for
+   JSON and SCSS got past the guard, and the guard's own log said that it had
+   refused them. Folders that no server was given settled it: only beside
+   TypeScript 7 were their links opened. It goes last in the probe now, when
+   the others have answered, and then all of them are silent. A finding is put
+   to a folder where nothing should happen before it is believed.
+4. **A path has more spellings than a pattern.** The review reached the other
+   machine through `GLOBALROOT`, through a `..` after a drive and through a name
+   ending in a dot, and Windows followed the first. What is let through is
+   written down now (a drive, a volume, the project's own machine), and the
+   rest is refused.
+5. **A built-in can look like your own field.** The probe asked `text.link`, and
+   every string has a function of that name.
+6. **A test that does a thread's work beside the thread races it.** `FilePulse`
+   looks at a file on a thread of its own, and tests asked it to look once more
+   by hand. One red in twenty builds: the thread had noticed the change and not
+   told it yet, so the test heard that nothing was new. One looks at a time now.
+
 ## 2027-01-01: v3.24.24
 
 Ledger 177 (the tests that left themselves out by the weather), and what was

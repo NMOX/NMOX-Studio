@@ -193,6 +193,46 @@ class PatchNeverOverwrittenTest {
     }
 
     @Test
+    @DisplayName("a file the person chose, refused: each reason in their language, the file named once, and nothing of the parser's English")
+    void whyAChosenFileIsNoRack(@TempDir Path tmp) throws Exception {
+        File merged = Files.writeString(tmp.resolve("mine.nmoxrack.json"), conflicted()).toFile();
+        assertThat(WhyNoRack.refused(merged, catchRead(merged))).isEqualTo("mine.nmoxrack.json has unresolved merge conflicts.");
+        File folder = Files.createDirectory(tmp.resolve("folder.json")).toFile();
+        assertThat(WhyNoRack.refused(folder, catchRead(folder))).isEqualTo("folder.json could not be read.");
+        File broken = Files.writeString(tmp.resolve("broken.json"), "{\"devices\":[").toFile();
+        assertThat(WhyNoRack.refused(broken, catchRead(broken))).startsWith("broken.json is not valid JSON. Your file was kept as broken.json.bak")
+                .doesNotContain("character", "line");
+        File big = tmp.resolve("big.json").toFile();
+        try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(big, "rw")) {
+            f.setLength(64L << 20);
+        }
+        assertThat(WhyNoRack.refused(big, catchRead(big))).startsWith("big.json is 65").contains("KiB, over the ");
+    }
+
+    @Test
+    @DisplayName("a newer version's rack in a shape this one cannot read: said so at every door, never copied aside, never written over")
+    void aNewerShape(@TempDir Path tmp) throws Exception {
+        File newer = Files.writeString(tmp.resolve(RackIO.DEFAULT_FILENAME),
+                "{\"version\":" + (RackIO.FORMAT + 1) + ",\"devices\":[7]}").toFile();
+        org.json.JSONObject doc = RackIO.readDocument(newer);
+        Rack rack = new Rack();
+        try {
+            RuntimeException shape = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> RackIO.fromJson(rack, doc));
+            assertThat(WhyNoRack.notARack(newer, doc, shape))
+                    .isEqualTo(".nmoxrack.json was saved by a newer NMOX Studio, and this version cannot read it.");
+            assertThat(WhyNoRack.notARack(newer, new org.json.JSONObject("{\"devices\":[7]}"), shape))
+                    .isEqualTo("This is not a rack that NMOX Studio can read.");
+            java.io.IOException refused = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> RackIO.load(rack, newer));
+            assertThat(refused).isInstanceOf(RackIO.PatchNewerException.class);
+            assertThat(RackIO.mayOverwrite(refused)).isFalse();
+            assertThat(RackService.patchNotLoadedText(newer, refused)).contains("newer NMOX Studio").endsWith("write over it.");
+            assertThat(tmp).isDirectoryContaining(p -> p.equals(newer.toPath())).isDirectoryNotContaining("glob:**.bak*");
+        } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
     @DisplayName("Save Patch asks before it writes: the refusal sits ahead of the only write of the project's patch")
     void saveButtonAsksFirst() throws Exception {
         // the seam's behaviour is pinned above; this is the other half the
