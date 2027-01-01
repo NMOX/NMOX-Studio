@@ -39,6 +39,11 @@ switches (157) and the C# line that held the editor (186).
    class that ends what is left, which begins with the TERM: a file the program
    still held was empty in five quits of five. The test asked only whether the
    program was gone, and the review asked what it had left behind.
+5. **A red that came once has a cause that can be made.** One Windows build of
+   twenty asked nothing where the test waited for a question, as a reviewer had
+   seen once before. Git compares a file whose time it knows only when file and
+   index were written in the same second. The first two explanations did not
+   bring the red back, so neither was mended; the third did.
 
 ## 2026-12-31: v3.24.21
 

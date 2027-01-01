@@ -294,6 +294,7 @@ class GitFiltersPlatformTest {
             Files.writeString(work.resolve("b.txt"), "ONE B.TXT\n"); // as long as before, and of another time
             registry().set(null, theirs);
             catchException(() -> git(command)); // the second time it compares the file
+            everyFileHasToBeCompared(); // git marks it so by itself only when file and index were written in one second
             Files.deleteIfExists(work.resolve("ran"));
             HookGate.stand();
         }
