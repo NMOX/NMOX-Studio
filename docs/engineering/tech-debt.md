@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-44 items.
+40 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -46,13 +46,10 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
-| 186 | correctness | A C# line with some two dozen nested open parentheses, each with a space behind it, takes half a minute to colour, and four times as long for each two more. |
-| 184 | correctness | BLACKBOX walks the project on the event thread while the last run is a failure, and taking a REPL out of the rack can hold the window for up to two seconds. |
 | 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
 | 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio and the rack window. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
-| 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
 | 149 | correctness | Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction. |
 | 143 | correctness | Pins that wait for proof (Gemini, Qwik, Prisma), Django on Ubuntu 22.04, and what Dockerize does not do for Yarn. |
 | 130 | correctness | A grammar pattern that joni accepts and matches differently from VS Code's engine passes every gate unless a sample shows it. |
@@ -78,7 +75,6 @@ code again is a decision; one you only remember making is a guess.
 | 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
-| 173 | structure | Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still. |
 | 171 | words | The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows. |
 | 164 | words | Two messages about a rack file could say more. |
 | 136 | words | The Output window has two names in a translated build, and the debugger tabs' hover text is English. |
