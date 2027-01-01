@@ -61,6 +61,7 @@ final class WorkspaceFile {
      * over it.
      */
     static Loaded readWorkspace(File dir) {
+        long began = org.nmox.studio.core.util.SinceRead.begins();
         // before the read: a pull that lands during it stays somebody else's
         org.nmox.studio.core.util.SelfWriteTracker.Stamp seen =
                 org.nmox.studio.core.util.SelfWriteTracker.Stamp.of(new File(dir, WorkspaceIO.FILENAME));
@@ -93,11 +94,12 @@ final class WorkspaceFile {
                     Bundle.ApiClientTopComponent_workspaceReadOnly(WorkspaceIO.FILENAME),
                     false, null));
         }
-        return new Loaded(outcome, personal, seen);
+        return new Loaded(outcome, personal, seen, began);
     }
 
-    /** One disk read's result: the shared file's outcome and this person's document. */
-    record Loaded(WorkspaceIO.LoadOutcome outcome, String personal, org.nmox.studio.core.util.SelfWriteTracker.Stamp seen) {
+    /** One disk read's result: the shared file's outcome and this person's document, and {@link org.nmox.studio.core.util.SinceRead#begins}. */
+    record Loaded(WorkspaceIO.LoadOutcome outcome, String personal, org.nmox.studio.core.util.SelfWriteTracker.Stamp seen,
+            long began) {
     }
 
     /** The sentence the strip keeps while the bound file must not be written. */

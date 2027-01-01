@@ -1,5 +1,7 @@
 package org.nmox.studio.apiclient.api;
 
+import org.nmox.studio.apiclient.model.ApiModel;
+import org.nmox.studio.apiclient.model.SendHistory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
@@ -260,5 +262,29 @@ class WorkspaceIORoundTripTest {
         org.assertj.core.api.Assertions.assertThat(reqs.get(1).id)
                 .as("the duplicate is re-minted — deleting either can no longer wipe the sibling's secret")
                 .isNotEqualTo("dup-1").isNotBlank();
+    }
+
+    @Test
+    @DisplayName("a send for a project no window shows goes on top of what the disk has; what the window held counts only without it")
+    void withSend() {
+        ApiModel.Workspace held = new ApiModel.Workspace();
+        held.activeEnvironment = "Old";
+        SendHistory.record(held.history, entry("held"));
+        ApiModel.Workspace disk = new ApiModel.Workspace();
+        disk.activeEnvironment = "New";
+        SendHistory.record(disk.history, entry("disk"));
+        ApiModel.Workspace w = new ApiModel.Workspace();
+        WorkspaceIO.applyPersonal(w, WorkspaceIO.withSend(WorkspaceIO.personalJson(disk), WorkspaceIO.personalJson(held), entry("late")));
+        assertThat(w.history).extracting(e -> e.name).containsExactly("late", "disk");
+        assertThat(w.activeEnvironment).isEqualTo("New");
+        WorkspaceIO.applyPersonal(w, WorkspaceIO.withSend(null, WorkspaceIO.personalJson(held), entry("late")));
+        assertThat(w.history).extracting(e -> e.name).containsExactly("late", "held");
+    }
+
+    private static SendHistory.Entry entry(String name) {
+        ApiModel.Request r = new ApiModel.Request();
+        r.name = name;
+        r.url = "/" + name;
+        return SendHistory.of(5, r, 200, 1);
     }
 }

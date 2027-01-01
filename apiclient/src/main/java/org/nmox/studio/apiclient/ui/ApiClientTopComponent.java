@@ -101,6 +101,7 @@ import org.openide.windows.TopComponent;
     "ApiClientTopComponent_runAsks=The run is at \"{0}\", request {1,number,0} of {2,number,0}.",
     "# {0} - the request's name",
     "ApiClientTopComponent_sendLeft=The answer to \"{0}\" came after you left its project, and is not shown.",
+    "ApiClientTopComponent_sendLeftKept=The answer to \"{0}\" came after you left its project. It is not shown here; the send is in that project''s history.",
     "ApiClientTopComponent_cancel=Cancel",
     "ApiClientTopComponent_treeA11y=Collections and requests",
     "ApiClientTopComponent_paramsA11y=Query parameters",
@@ -651,9 +652,9 @@ public final class ApiClientTopComponent extends TopComponent {
         collections.delete();
     }
 
-    /** EDT. Puts what was SENT in this person's history. */
-    void recordHistory(Request sent, int status, long durationMs) {
-        historyPane.recordHistory(sent, status, durationMs);
+    /** EDT. Puts what was SENT in this person's history of the project it was sent from. */
+    void recordHistory(Request sent, int status, long durationMs, File from, Workspace asked, Runnable kept) {
+        historyPane.recordHistory(sent, status, durationMs, from, asked, kept);
     }
 
     /** EDT. Runs the collection the selection is in. */
@@ -691,6 +692,7 @@ public final class ApiClientTopComponent extends TopComponent {
         verdict(Bundle.ApiClientTopComponent_sending(), Color.GRAY);
         File from = boundDir();
         sending = true;
+        Workspace asked = workspace;
         Request live = current;
         sendPath.send(live, workspace.active(), new Landing() {
             /** False when the window shows another project by now: its strip and its history are not this send's. */
@@ -701,9 +703,12 @@ public final class ApiClientTopComponent extends TopComponent {
                 }
                 sendButton.setText(Bundle.ApiClientTopComponent_send());
                 verdict(" ", Color.GRAY);
-                org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(
-                        Bundle.ApiClientTopComponent_sendLeft(name)));
+                sayLeft(Bundle.ApiClientTopComponent_sendLeft(name));
                 return false;
+            }
+
+            private void sayLeft(String what) {
+                org.openide.awt.StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(what));
             }
 
             @Override
@@ -724,12 +729,12 @@ public final class ApiClientTopComponent extends TopComponent {
 
             @Override
             public void answered(Answer a) {
+                // the SENT request, not whatever is selected by now
+                recordHistory(a.sent(), a.response().reached() ? a.response().status() : 0,
+                        a.response().millis(), from, asked, () -> sayLeft(Bundle.ApiClientTopComponent_sendLeftKept(a.sent().name)));
                 if (!stillHere(a.sent().name)) {
                     return;
                 }
-                // the SENT request, not whatever is selected by now
-                recordHistory(a.sent(), a.response().reached() ? a.response().status() : 0,
-                        a.response().millis());
                 responsePane.showAnswer(a.response(), a.results(), a.display(), a.sent(), a.followed());
                 if (responseTabs.getSelectedComponent() == runPanel) {
                     responseTabs.setSelectedIndex(0); // fix a row's request, Send: the answer is what was asked for
@@ -742,10 +747,10 @@ public final class ApiClientTopComponent extends TopComponent {
 
             @Override
             public void broke(Request sent, String message) {
+                recordHistory(sent, 0, 0, from, asked, () -> sayLeft(Bundle.ApiClientTopComponent_sendLeftKept(sent.name)));
                 if (!stillHere(sent.name)) {
                     return;
                 }
-                recordHistory(sent, 0, 0);
                 sendButton.setText(Bundle.ApiClientTopComponent_send());
                 verdict(message, FAIL_RED);
             }
@@ -1296,6 +1301,7 @@ public final class ApiClientTopComponent extends TopComponent {
         workspace = outcome.workspace() != null ? outcome.workspace()
                 : outcome.conflicted() || outcome.newerFormat() ? new Workspace() : WorkspaceFile.starterWorkspace();
         WorkspaceIO.applyPersonal(workspace, loaded.personal());
+        historyPane.addLanded(dir, workspace, loaded.began());
         WorkspaceFile.adoptDefaultEnvironment(workspace);
         // before anything below can show, select or send a request: a token
         // that came in the file is not the request's token (reconcileSecrets)
@@ -1503,11 +1509,17 @@ public final class ApiClientTopComponent extends TopComponent {
      * read-only: it is not that file.
      */
     void savePersonal() {
+        savePersonal(() -> { });
+    }
+
+    /** @param written run on the save lane once it is on the disk */
+    void savePersonal(Runnable written) {
         File dir = boundDir();
         String json = WorkspaceIO.personalJson(workspace);
         SAVES.save(() -> {
             try {
                 org.nmox.studio.core.util.PersonalState.write(dir, WorkspaceIO.PERSONAL_STUDIO, json);
+                written.run();
             } catch (java.io.IOException ex) {
                 java.util.logging.Logger.getLogger(ApiClientTopComponent.class.getName())
                         .log(java.util.logging.Level.WARNING,

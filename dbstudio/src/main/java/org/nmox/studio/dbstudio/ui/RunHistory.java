@@ -11,6 +11,8 @@ import javax.swing.DefaultListModel;
 import javax.swing.JComponent;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
+import org.nmox.studio.core.util.PersonalState;
+import org.nmox.studio.core.util.SinceRead;
 import org.nmox.studio.dbstudio.io.DbWorkspaceIO;
 import org.nmox.studio.dbstudio.io.WorkspaceEdits;
 import org.openide.util.NbBundle.Messages;
@@ -43,11 +45,47 @@ final class RunHistory {
         this.window = window;
     }
 
-    /** EDT: a console run has ended; it is on the list and in this person's file. */
-    void ran(String text, String engine) {
-        history.add(text, engine, System.currentTimeMillis());
-        recordRun(text, engine);
-        refreshHistory();
+    /** The runs that a reading of their project may have missed. */
+    private final SinceRead<DbWorkspaceIO.HistoryEntry> since = new SinceRead<>(DbWorkspaceIO.HISTORY_CAP);
+
+    /** EDT. When the reading began that {@link #seed} gets next ({@link SinceRead#begins}); by itself, one that missed nothing written. */
+    long readingBegan = Long.MAX_VALUE - 1;
+
+    /**
+     * EDT: a console run has ended; it is in the history of the project it
+     * was run in, which the window may have left by now.
+     *
+     * @param asked  the project it was run in
+     * @param before that project's history when the run began: what the
+     *               run is added to where no file of this person's has one yet
+     * @param kept   run on the EDT once the project that was left has it on the disk
+     */
+    void ran(String text, String engine, File asked, List<DbWorkspaceIO.HistoryEntry> before, Runnable kept) {
+        DbWorkspaceIO.HistoryEntry run = new DbWorkspaceIO.HistoryEntry(text, engine, System.currentTimeMillis());
+        SinceRead.Late<DbWorkspaceIO.HistoryEntry> late = since.add(asked, run);
+        if (asked.equals(window.boundDir())) {
+            history.add(text, engine, run.at());
+            // Until 3.4 every Run saved the whole committed .nmoxdb.json, SQL
+            // text included, so two people sharing the project conflicted on
+            // every merge; the history is theirs, and only their own state is written
+            persistedHistory = WorkspaceEdits.withRun(persistedHistory, run);
+            savePersonal(late::written);
+            refreshHistory();
+            return;
+        }
+        SAVES.save(() -> {
+            try {
+                List<DbWorkspaceIO.HistoryEntry> there = DbWorkspaceIO.personalHistory(
+                        PersonalState.read(asked, DbWorkspaceIO.PERSONAL_STUDIO));
+                PersonalState.write(asked, DbWorkspaceIO.PERSONAL_STUDIO, DbWorkspaceIO.personalJson(
+                        WorkspaceEdits.withRun(there != null ? there : before, run)));
+                late.written();
+                javax.swing.SwingUtilities.invokeLater(kept);
+            } catch (IOException ex) {
+                java.util.logging.Logger.getLogger(RunHistory.class.getName()).log(java.util.logging.Level.WARNING,
+                        "DB Studio could not keep a run in the history of " + asked, ex);
+            }
+        });
     }
 
     /** The History tab's list. */
@@ -79,9 +117,13 @@ final class RunHistory {
         window.status(Bundle.DbStudioTopComponent_loadedFromHistory(), Color.GRAY);
     }
 
-    /** EDT: a workspace was read; its runs replace the ones on the list. */
+    /** EDT: the workspace of the bound project was read; its runs replace the ones on the list. */
     void seed(List<DbWorkspaceIO.HistoryEntry> entries) {
         persistedHistory = new ArrayList<>(entries);
+        for (DbWorkspaceIO.HistoryEntry run : since.missed(window.boundDir(), readingBegan)) {
+            persistedHistory = WorkspaceEdits.withRun(persistedHistory, run);
+        }
+        readingBegan = Long.MAX_VALUE - 1;
         // reseed the History tab from the persisted entries (stored newest
         // first; adding oldest-first rebuilds that order)
         history.clear();
@@ -98,28 +140,22 @@ final class RunHistory {
     }
 
     /**
-     * Appends one run to this person's history. Until 3.4 every Run saved
-     * the whole committed {@code .nmoxdb.json} — SQL text included — so two
-     * people sharing the project conflicted on every merge; the history is
-     * theirs, so a Run writes only their own state now.
-     */
-    private void recordRun(String text, String engine) {
-        persistedHistory = WorkspaceEdits.withRun(persistedHistory,
-                new DbWorkspaceIO.HistoryEntry(text, engine, System.currentTimeMillis()));
-        savePersonal();
-    }
-
-    /**
      * EDT: writes this person's console history (3.4) — the snapshot taken
      * here, the write on the save lane. Written even while the shared file
      * is read-only: it is not that file.
      */
     void savePersonal() {
+        savePersonal(() -> { });
+    }
+
+    /** @param written run on the save lane once it is on the disk */
+    private void savePersonal(Runnable written) {
         File dir = window.boundDir();
         String json = DbWorkspaceIO.personalJson(persistedHistory);
         SAVES.save(() -> {
             try {
                 org.nmox.studio.core.util.PersonalState.write(dir, DbWorkspaceIO.PERSONAL_STUDIO, json);
+                written.run();
             } catch (IOException ex) {
                 java.util.logging.Logger.getLogger(DbStudioTopComponent.class.getName())
                         .log(java.util.logging.Level.WARNING,

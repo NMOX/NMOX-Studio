@@ -1,12 +1,12 @@
 package org.nmox.studio.rack.engine;
 
 import org.nmox.studio.core.util.Threads;
+import org.nmox.studio.core.util.Trees;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.DirectoryStream;
 import java.nio.file.LinkOption;
@@ -254,7 +254,8 @@ public final class FileWatcher {
                 if (known == null) {
                     continue;   // gone with an ancestor already this poll
                 }
-                BasicFileAttributes attrs = attributes(dir);
+                // the folder that was opened may be a link itself: its time is that of the folder it leads to
+                BasicFileAttributes attrs = dir.equals(root.toPath()) ? readAttributes(dir) : attributes(dir);
                 if (attrs == null || !attrs.isDirectory()) {
                     gone.add(dir);   // gone, or no longer a directory (a link, a file)
                     continue;
@@ -351,44 +352,35 @@ public final class FileWatcher {
             return;
         }
         try {
-            Files.walkFileTree(start, Set.of(), depth, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
-                    if (skipped(dir)) {
-                        return FileVisitResult.SKIP_SUBTREE;
-                    }
-                    if (dirMap.size() >= MAX_DIRS) {
-                        return FileVisitResult.SKIP_SUBTREE;
-                    }
-                    dirMap.put(dir, nanos(attrs));
-                    if (racy(System.currentTimeMillis(), attrs)) {
-                        unsure.add(dir);   // being written in right now, perhaps: list it again
-                    }
-                    return FileVisitResult.CONTINUE;
+            Trees.walk(start, depth, true, (entry, attrs, link) -> {
+                if (attrs.isDirectory()) {
+                    // not one at the depth limit, not a linked one: neither is listed
+                    boolean atTheLimit = !entry.equals(top) && top.relativize(entry).getNameCount() >= MAX_DEPTH;
+                    return link || atTheLimit ? FileVisitResult.CONTINUE : watch(entry, attrs, dirMap);
                 }
-
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    if (attrs.isDirectory()) {
-                        return FileVisitResult.CONTINUE;   // a directory at the depth limit
-                    }
-                    // past the cap a file is not tracked, but the walk goes on:
-                    // its directories must still be watched
-                    if (matches(file) && !fileMap.containsKey(file) && track(fileMap, file, nanos(attrs))
-                            && added != null) {
-                        added.add(file);
-                    }
-                    return FileVisitResult.CONTINUE;
+                // past the cap a file is not tracked, but the walk goes on:
+                // its directories must still be watched
+                if (matches(entry) && !fileMap.containsKey(entry) && track(fileMap, entry, nanos(attrs))
+                        && added != null) {
+                    added.add(entry);
                 }
-
-                @Override
-                public FileVisitResult visitFileFailed(Path file, IOException exc) {
-                    return FileVisitResult.CONTINUE;
-                }
+                return FileVisitResult.CONTINUE;
             });
         } catch (IOException ignored) {
             // partial walk is fine; the next reconcile catches up
         }
+    }
+
+    /** A directory the walk came to: it is listed from here on, unless it is one that is left out. */
+    private FileVisitResult watch(Path dir, BasicFileAttributes attrs, Map<Path, Long> dirMap) {
+        if (skipped(dir) || dirMap.size() >= MAX_DIRS) {
+            return FileVisitResult.SKIP_SUBTREE;
+        }
+        dirMap.put(dir, nanos(attrs));
+        if (racy(System.currentTimeMillis(), attrs)) {
+            unsure.add(dir);   // being written in right now, perhaps: list it again
+        }
+        return FileVisitResult.CONTINUE;
     }
 
     /**
@@ -403,6 +395,9 @@ public final class FileWatcher {
                 BasicFileAttributes attrs = attributes(entry);
                 if (attrs == null) {
                     continue;
+                }
+                if (attrs.isDirectory() && Trees.isLink(entry, attrs)) {
+                    continue;   // a junction is neither listed nor tracked; a folder of that name that was is gone
                 }
                 present.add(entry);
                 if (attrs.isDirectory()) {
@@ -516,8 +511,12 @@ public final class FileWatcher {
 
     /** A path's attributes without following a link, or null when it is gone or unreadable. */
     private static BasicFileAttributes attributes(Path p) {
+        return readAttributes(p, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    private static BasicFileAttributes readAttributes(Path p, LinkOption... how) {
         try {
-            return Files.readAttributes(p, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return Files.readAttributes(p, BasicFileAttributes.class, how);
         } catch (IOException gone) {
             return null;
         }

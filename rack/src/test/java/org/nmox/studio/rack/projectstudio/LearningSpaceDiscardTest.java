@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.projectstudio;
 
+import org.nmox.studio.testsupport.LinkedFolder;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -95,7 +96,7 @@ class LearningSpaceDiscardTest {
                 "nmox", "studio", "rack", "projectstudio", "LearningSpace.java"),
                 StandardCharsets.UTF_8);
 
-        int delete = src.indexOf("Files.deleteIfExists(p)");
+        int delete = src.indexOf("Trees.delete(space.toPath())");
         int reAim = src.indexOf("openProjectQuietly(fallbackWorkspace())");
         assertThat(delete).isPositive();
         assertThat(reAim)
@@ -147,5 +148,18 @@ class LearningSpaceDiscardTest {
         assertThat(src)
                 .as("the tree delete must not run on the paint thread")
                 .contains("SPACES_RP.post");
+    }
+
+    @Test
+    @DisplayName("Discard leaves alone what the space only links to (3.24.26)")
+    void keepsWhatIsLinked(@TempDir Path tmp) throws IOException {
+        Files.writeString(Files.createDirectory(tmp.resolve("mylib")).resolve("index.js"), "my own work");
+        File space = markedSpace(LearningSpace.root().toPath(), "linked-" + System.nanoTime());
+        LinkedFolder.make(space.toPath().resolve("mylib"), tmp.resolve("mylib"));
+
+        LearningSpace.discard(space);
+
+        assertThat(space).doesNotExist();
+        assertThat(tmp.resolve("mylib/index.js")).hasContent("my own work");
     }
 }

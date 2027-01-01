@@ -1,11 +1,21 @@
 package org.nmox.studio.apiclient.ui;
 
 import java.awt.BorderLayout;
+import java.io.File;
+import java.io.IOException;
+import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import org.nmox.studio.apiclient.api.WorkspaceIO;
 import org.nmox.studio.apiclient.model.ApiModel.AuthType;
 import org.nmox.studio.apiclient.model.ApiModel.Collection;
 import org.nmox.studio.apiclient.model.ApiModel.Request;
+import org.nmox.studio.apiclient.model.ApiModel.Workspace;
+import org.nmox.studio.apiclient.model.SendHistory;
+import org.nmox.studio.core.util.PersonalState;
+import org.nmox.studio.core.util.SinceRead;
 import org.openide.util.NbBundle.Messages;
 
 /**
@@ -94,16 +104,52 @@ final class HistoryPane {
         }
     }
 
-    /** EDT. Records the SENT request (not whatever is selected now). */
-    void recordHistory(Request sent, int status, long durationMs) {
-        org.nmox.studio.apiclient.model.SendHistory.record(window.workspace.history,
-                org.nmox.studio.apiclient.model.SendHistory.of(
-                        System.currentTimeMillis(), sent, status, durationMs));
-        refreshHistory();
-        // a Send used to rewrite the committed .nmoxapi.json (3.4): the
-        // history is this person's, so it goes to their own state only
-        window.savePersonal();
+    /** The sends that a reading of their project may have missed. */
+    private final SinceRead<SendHistory.Entry> since = new SinceRead<>(SendHistory.CAP);
+
+    /**
+     * EDT. Records the SENT request (not whatever is selected now) in the
+     * project it was sent from, which the window may have left by now.
+     *
+     * @param from  the project it was sent from
+     * @param asked the workspace it was sent from
+     * @param kept  run on the EDT once the project that was left has it on the disk
+     */
+    void recordHistory(Request sent, int status, long durationMs, File from, Workspace asked, Runnable kept) {
+        SendHistory.Entry entry = SendHistory.of(System.currentTimeMillis(), sent, status, durationMs);
+        SinceRead.Late<SendHistory.Entry> late = since.add(from, entry);
+        if (Objects.equals(from, window.boundDir())) {
+            SendHistory.record(window.workspace.history, entry);
+            refreshHistory();
+            // a Send used to rewrite the committed .nmoxapi.json (3.4): the
+            // history is this person's, so it goes to their own state only
+            window.savePersonal(late::written);
+            return;
+        }
+        String held = WorkspaceIO.personalJson(asked);
+        ApiClientTopComponent.SAVES.save(() -> {
+            try {
+                PersonalState.write(from, WorkspaceIO.PERSONAL_STUDIO, WorkspaceIO.withSend(
+                        PersonalState.read(from, WorkspaceIO.PERSONAL_STUDIO), held, entry));
+                late.written();
+                javax.swing.SwingUtilities.invokeLater(kept);
+            } catch (IOException ex) {
+                Logger.getLogger(HistoryPane.class.getName()).log(Level.WARNING,
+                        "API Studio could not keep a send in the history of " + from, ex);
+            }
+        });
     }
+
+    /** EDT. {@code read} was just read from {@code dir}: it gets the sends that were not on the disk yet when that began. */
+    void addLanded(File dir, Workspace read, long began) {
+        for (SendHistory.Entry entry : since.missed(dir, began)) {
+            if (read.history.stream().noneMatch(e -> e.timestamp == entry.timestamp && e.url.equals(entry.url)
+                    && e.method.equals(entry.method))) {
+                SendHistory.record(read.history, entry);
+            }
+        }
+    }
+
 
     private void restoreFromHistory(org.nmox.studio.apiclient.model.SendHistory.Entry entry) {
         if (entry == null) {
@@ -142,6 +188,7 @@ final class HistoryPane {
             return;
         }
         window.workspace.history.clear();
+        since.forget(window.boundDir()); // a reading under way must not bring them back
         refreshHistory();
         window.savePersonal();
     }

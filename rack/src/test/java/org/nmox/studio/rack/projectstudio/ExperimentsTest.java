@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.projectstudio;
 
+import org.nmox.studio.testsupport.LinkedFolder;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -216,7 +217,7 @@ class ExperimentsTest {
     void aimedDiscardReaims() throws IOException {
         String src = Files.readString(Path.of(
                 "src/main/java/org/nmox/studio/rack/projectstudio/Experiments.java"));
-        int delete = src.indexOf("deleteTree(experiment.toPath());");
+        int delete = src.indexOf("Trees.delete(experiment.toPath());");
         int reaim = src.indexOf("service.openProjectQuietly(LearningSpace.fallbackWorkspace());");
         assertThat(delete).as("the delete exists").isGreaterThan(0);
         assertThat(reaim)
@@ -254,5 +255,51 @@ class ExperimentsTest {
         assertThat(Experiments.isExperiment(dir)).isFalse();
         Files.writeString(new File(dir, Experiments.MARKER).toPath(), "x");
         assertThat(Experiments.isExperiment(dir)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Discard leaves alone what the experiment only links to, as npm install ../mylib links it (3.24.26)")
+    void discardKeepsWhatIsLinked(@TempDir Path work) throws IOException {
+        Path mylib = Files.createDirectories(work.resolve("mylib/src"));
+        Files.writeString(mylib.resolve("index.js"), "my own work");
+        File exp = experimentIn(work, "exp");
+        Files.createDirectories(new File(exp, "node_modules").toPath());
+        LinkedFolder.make(new File(exp, "node_modules/mylib").toPath(), work.resolve("mylib"));
+
+        Experiments.discard(exp);
+
+        assertThat(exp).doesNotExist();
+        assertThat(mylib.resolve("index.js")).hasContent("my own work");
+    }
+
+    @Test
+    @DisplayName("Duplicate gives a fork whose tools start: npm's are links to files beside their parts (3.24.26)")
+    void aForkRuns(@TempDir Path work) throws IOException {
+        File exp = experimentIn(work, "exp");
+        Path tool = exp.toPath().resolve("node_modules/vite/bin/vite.js");
+        Files.createDirectories(tool.getParent());
+        Files.writeString(tool, "import('../dist/cli.js')");
+        Path bin = Files.createDirectories(exp.toPath().resolve("node_modules/.bin"));
+        try {
+            Files.createSymbolicLink(bin.resolve("vite"), Path.of("../vite/bin/vite.js"));
+        } catch (IOException notAllowed) {
+            org.junit.jupiter.api.Assumptions.abort("no symbolic links for this account: " + notAllowed);
+        }
+
+        Path fork = Experiments.duplicate(exp).toPath();
+
+        assertThat(fork.resolve("node_modules/.bin/vite").toRealPath())
+                .isEqualTo(fork.toRealPath().resolve("node_modules/vite/bin/vite.js"));
+    }
+
+    @Test
+    @DisplayName("a fork that cannot be finished leaves no half of one on the shelf")
+    void noHalfFork(@TempDir Path work) throws IOException {
+        File exp = experimentIn(work, "exp");
+        Path shut = Files.createDirectories(exp.toPath().resolve("shut"));
+        try (var kept = org.nmox.studio.testsupport.KeptOut.ofReading(shut)) {
+            assertThatThrownBy(() -> Experiments.duplicate(exp)).isInstanceOf(IOException.class);
+        }
+        assertThat(Experiments.root().list()).containsExactly("exp");
     }
 }

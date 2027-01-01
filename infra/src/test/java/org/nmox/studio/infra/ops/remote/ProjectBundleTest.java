@@ -1,5 +1,6 @@
 package org.nmox.studio.infra.ops.remote;
 
+import org.nmox.studio.testsupport.LinkedFolder;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -363,5 +364,15 @@ class ProjectBundleTest {
         try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(gz))) {
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
         }
+    }
+
+    @Test
+    @DisplayName("a folder that is only linked from the project is not uploaded, and the log names it (3.24.26)")
+    void aLinkedFolderStaysHere(@TempDir Path tmp) throws IOException {
+        write(tmp, "private/letters.txt", "app/Dockerfile");
+        LinkedFolder.make(tmp.resolve("app/docs"), tmp.resolve("private"));
+        ProjectBundle.Manifest m = ProjectBundle.plan(tmp.resolve("app"));
+        assertThat(m.files()).containsExactly("Dockerfile");
+        assertThat(m.skipped()).containsExactly(java.io.File.separatorChar == '\\' ? "docs (a link to another folder)" : "docs (a symlink)");
     }
 }

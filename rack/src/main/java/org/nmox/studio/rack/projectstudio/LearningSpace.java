@@ -249,11 +249,7 @@ public final class LearningSpace {
                 d.panic();
             }
         }
-        try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(space.toPath())) {
-            for (java.nio.file.Path p : walk.sorted(Comparator.reverseOrder()).toList()) {
-                Files.deleteIfExists(p);
-            }
-        }
+        org.nmox.studio.core.util.Trees.delete(space.toPath());
         if (wasAimedHere) {
             // re-aim only after the tree is really gone: aiming first
             // would let the watchers and the patch autosave race the

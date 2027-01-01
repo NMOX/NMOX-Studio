@@ -239,8 +239,8 @@ public final class ProjectBundle {
             if (inOutput && !copied.take(rel)) {
                 continue; // the folder itself is in the log, as taken in part
             }
-            if (Files.isSymbolicLink(child)) {
-                skipped.add(rel + " (a symlink)");
+            if (org.nmox.studio.core.util.Trees.isLink(child)) {
+                skipped.add(rel + (Files.isSymbolicLink(child) ? " (a symlink)" : " (a link to another folder)"));
                 continue;
             }
             boolean directory = Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS);

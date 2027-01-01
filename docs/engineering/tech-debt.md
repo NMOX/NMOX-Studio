@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-35 items.
+34 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -51,7 +51,7 @@ code again is a decision; one you only remember making is a guess.
 | 149 | correctness | Apply can still overwrite a newer `TIMESTAMP` in the hour a clock is set back, and a long rollback after a Cancel can cost the connection and the open transaction. |
 | 143 | correctness | Pins that wait for proof (Gemini, Qwik, Prisma), Django on Ubuntu 22.04, and what Dockerize does not do for Yarn. |
 | 130 | correctness | A grammar pattern that joni accepts and matches differently from VS Code's engine passes every gate unless a sample shows it. |
-| 124 | correctness | The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread and a watcher that is blind when the project root is a link. |
+| 124 | correctness | The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread. |
 | 123 | correctness | The platform's status line can drop a message. The defect is upstream's and has not been filed. |
 | 120 | correctness | Three small suspicions from the 3.1.0 review, none proven. |
 | 156 | cross-platform | On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there. |
@@ -59,7 +59,7 @@ code again is a decision; one you only remember making is a guess.
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
-| 170 | missing feature | What was run in a project that was left is not in that project's history. |
+| 190 | missing feature | On Windows a duplicated experiment holds the contents of its junctions instead of the links, and searches that only read go through a linked folder everywhere. |
 | 154 | missing feature | An OAuth 2 sign-in is not renewed and does not check the answer's `iss`. Keycloak is the only real identity provider it has met. |
 | 152 | missing feature | Run Collection has no repeats, data file or folders. A yes for a file is for its path, not its contents. |
 | 151 | missing feature | The portable zip and copies updated from before 3.18.0 carry no compiler, and a clone opened before its `npm install` is judged by TypeScript 7. |
@@ -68,7 +68,6 @@ code again is a decision; one you only remember making is a guess.
 | 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
 | 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
-| 163 | proof | A link to a folder made without an administrator's rights (a junction) is in no test. |
 | 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
 | 146 | proof | The extra questions that arm an edit are not timed on a slow link, and the Services window was not run by hand. |
@@ -124,6 +123,23 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.26 (2027-01-01)
+
+### 190. What folder links still do
+Status: open [missing feature] On Windows a duplicated experiment holds the contents of its junctions instead of the links, and searches that only read go through a linked folder everywhere.
+
+From the work on item 163.
+
+- **A fork on Windows copies what a junction leads to.** Java has no call that
+  makes one. A package of an npm workspace is there twice then, and a change to
+  one is not seen in the other. An experiment installed with pnpm should not
+  run after Duplicate there, for pnpm keeps a package's own dependencies beside
+  the place the link leads to. That is reasoned and was not tried. It was so
+  before.
+- **Lists of files made with `listFiles`** (routes, Angular selectors, images to
+  press, what changed since the last run) go through every link, at most some
+  levels deep. They read, and the image press writes beside what it finds.
 
 ## Added by 3.24.22 (2027-01-01)
 
@@ -235,21 +251,6 @@ leaves `docker` in its folder for about 0.1 s. It is waited for, not mended.
 
 ## Added by 3.24.7 (2026-12-30)
 
-### 170. What the split of the three windows left
-Status: open [missing feature] What was run in a project that was left is not in that project's history.
-
-From the reviews of packages D4 and D6.
-
-- ~~A deployment confirmed after its address book became unreadable was only
-  in a balloon, and a connection held for a file that cannot be written died
-  with the app.~~ Closed in 3.24.12: both are kept in the personal state
-  (`UnsavedDeployments`, `UnsavedConnections`) and taken up when the project
-  is opened.
-- ~~Two worktrees of one repository shared a database password, and removing
-  the connection in one deleted it for both.~~ Closed in 3.24.8: the name
-  includes the project folder.
-- What was run in the project that was left is not in that project's history.
-
 ## Added by 3.24.6 (2026-12-30)
 
 ### 167. The keychain never says that it kept nothing
@@ -303,30 +304,6 @@ From package B3:
   window (the Update gauntlet of 2026-12-28).
 
 ## Added by 3.24.1 (2026-12-28)
-
-### 163. What nobody looks at on Windows
-Status: open [proof] A link to a folder made without an administrator's rights (a junction) is in no test.
-
-Package B2 went through every test that is left out there and counted the
-ones whose reason was only that nobody had written the Windows half: 34.
-Since 3.24.16 (N2) there is none. 33 run on Windows as they are, and the
-one that asks a program to end from outside, which Windows cannot do, has
-a neighbor that runs there: the IDE that exits takes along what it
-started. `LeftOutOnWindowsLedgerTest` holds the number at zero.
-
-They found four defects, all in a commit that waits in `nmox` for its
-message, and all mended in 3.24.16:
-
-- `nmox.cmd` asked Git's `find` instead of Windows' whether the IDE is
-  still there, and gave the commit up after a second;
-- in the folder the installer proposes, a commit in a folder with a space
-  in its name was refused;
-- what followed an `&` in a file's name was run as a command by a difftool;
-- a commit waiting in the IDE's own Terminal, which on Windows needs
-  Cygwin, was ended when the IDE quit, and `.git/index.lock` was left.
-
-What is left is the junction. Our tests make symbolic links, which the
-build's Windows machine may do and a person's often may not.
 
 ## Added by 3.24.0 (2026-12-28)
 
@@ -2075,7 +2052,7 @@ the tests no longer share it (`EditRequestWatcher.status` is a seam, and
 exposure; v2.183.0 already holds its one long-lived message in a field.
 
 ### 124. The 3.2.0 review's LOW remainder
-Status: open [correctness] The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread and a watcher that is blind when the project root is a link.
+Status: open [correctness] The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread.
 
 **Open, deliberately small.** The hostile reviews of the night's code found
 forty-five problems; every proven one was fixed before 3.2.0 shipped (a `/dev/zero`
@@ -2132,8 +2109,7 @@ counting as open, Windows sh). What is left:
   the engine: the tree, the manifest pulse and REFLEX. From its second review, proven
   and accepted: past the file cap a reconcile can report files that did
   not change (which files fit under the cap follows walk order); a
-  project root that is itself a symlink leaves the watcher blind (as the
-  old one was); a directory made unreadable reports its files deleted,
+  directory made unreadable reports its files deleted,
   then the reconcile reports them back; the racily-clean rule covers
   directories, not files, so two edits in one second on a 1 s-grained
   filesystem can hide the second. (It also found DB Studio walking the

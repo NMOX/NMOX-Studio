@@ -204,16 +204,7 @@ class TeamWorkspaceWindowTest {
         Request sent = new Request();
         sent.name = "Probe send";
         sent.url = "http://localhost:3000/health";
-        Method record = ApiClientTopComponent.class.getDeclaredMethod(
-                "recordHistory", Request.class, int.class, long.class);
-        record.setAccessible(true);
-        SwingUtilities.invokeAndWait(() -> {
-            try {
-                record.invoke(window, sent, 200, 12L);
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        });
+        SwingUtilities.invokeAndWait(() -> window.recordHistory(sent, 200, 12L, window.boundDir(), window.workspace, () -> { }));
         flushSaveLane();
 
         assertThat(f.lastModified()).as("the committed file was not rewritten by a Send")

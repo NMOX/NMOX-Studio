@@ -53,7 +53,7 @@ public final class TreeText {
         for (int i = 0; i < entries.size(); i++) {
             Path p = entries.get(i);
             boolean last = i == entries.size() - 1;
-            boolean isDir = Files.isDirectory(p) && !Files.isSymbolicLink(p);
+            boolean isDir = Files.isDirectory(p) && !Trees.isLink(p);
             String name = safeName(p.getFileName().toString());
             if (budget[0] <= 0) {
                 elided[0] += entries.size() - i;
@@ -119,7 +119,7 @@ public final class TreeText {
         // which on a network mount is the bounded-read spirit unmet
         java.util.Map<Path, Boolean> isDir = new java.util.HashMap<>();
         for (Path p : out) {
-            isDir.put(p, Files.isDirectory(p) && !Files.isSymbolicLink(p));
+            isDir.put(p, Files.isDirectory(p) && !Trees.isLink(p));
         }
         Comparator<Path> byName = Comparator.comparing(p -> p.getFileName().toString().toLowerCase(Locale.ROOT));
         out.sort(Comparator.<Path, Boolean>comparing(p -> !isDir.get(p)).thenComparing(byName));

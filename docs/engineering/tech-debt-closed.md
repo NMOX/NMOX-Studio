@@ -30,6 +30,60 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.26 (2027-01-01)
+
+### 170. What the split of the three windows left
+Status: closed v3.24.26
+
+From the reviews of packages D4 and D6.
+
+- ~~A deployment confirmed after its address book became unreadable was only
+  in a balloon, and a connection held for a file that cannot be written died
+  with the app.~~ Closed in 3.24.12: both are kept in the personal state
+  (`UnsavedDeployments`, `UnsavedConnections`) and taken up when the project
+  is opened.
+- ~~Two worktrees of one repository shared a database password, and removing
+  the connection in one deleted it for both.~~ Closed in 3.24.8: the name
+  includes the project folder.
+- What was run in the project that was left is not in that project's history.
+
+The run or send goes to the personal state of the project it was made in, on
+top of what the disk has, and a reading of that project that began before gets
+it too. The flight recorder is of the whole session, so nothing was missing
+there.
+
+### 163. What nobody looks at on Windows
+Status: closed v3.24.26
+
+Package B2 went through every test that is left out there and counted the
+ones whose reason was only that nobody had written the Windows half: 34.
+Since 3.24.16 (N2) there is none. 33 run on Windows as they are, and the
+one that asks a program to end from outside, which Windows cannot do, has
+a neighbor that runs there: the IDE that exits takes along what it
+started. `LeftOutOnWindowsLedgerTest` holds the number at zero.
+
+They found four defects, all in a commit that waits in `nmox` for its
+message, and all mended in 3.24.16:
+
+- `nmox.cmd` asked Git's `find` instead of Windows' whether the IDE is
+  still there, and gave the commit up after a second;
+- in the folder the installer proposes, a commit in a folder with a space
+  in its name was refused;
+- what followed an `&` in a file's name was run as a command by a difftool;
+- a commit waiting in the IDE's own Terminal, which on Windows needs
+  Cygwin, was ended when the IDE quit, and `.git/index.lock` was left.
+
+What is left is the junction. Our tests make symbolic links, which the
+build's Windows machine may do and a person's often may not.
+
+The first test with a junction found a loss of data. Java's own walk goes
+through one, so Discard emptied the folder that an experiment linked to, a
+deploy uploaded it, an agent's search read it, and a learning space was exported
+with it. `core.util.Trees` walks, copies and deletes now, and
+`TreeWalkGateTest` finds a walk that goes around it. The tests make a junction
+on Windows and a symbolic link elsewhere (`LinkedFolder`). The platform's own
+delete takes the link alone, measured the same day.
+
 ## Closed by 3.24.25 (2027-01-01)
 
 ### 171. The guide promises more about quitting and secrets than the code keeps

@@ -4,6 +4,51 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.26] - 2027-01-01
+
+**On Windows, Discard no longer empties a folder that an experiment only links
+to, and a deploy no longer uploads one.** A forked experiment runs its tools,
+and what you ran in a project you left is in that project's history.
+
+### Security
+
+- **A deploy does not upload a folder that is only linked from the project.** On
+  Windows `npm install ../mylib`, npm workspaces and `mklink /J` make links that
+  Java takes for ordinary folders. Everything behind one went to the server,
+  unless the link lay in a folder that stays behind, such as `node_modules`. The
+  log of the deploy names what was left out. On macOS and Linux links were left
+  out before.
+- **The AI agents' search stays in the project.** `search_text` read through
+  such a folder on Windows, and everywhere through a link to a file outside the
+  project, to a file with secrets such as `.env`, or to one in `.git`.
+- **Exporting a learning space leaves links out** and names them in the note
+  about what was skipped.
+
+### Fixed
+
+- **Discard keeps what is only linked.** Discarding an experiment or a learning
+  space on Windows deleted the files in every folder it linked to this way, so
+  `npm install ../mylib` in an experiment and then Discard emptied `mylib`. Now
+  only the link goes. If this happened to you, the files did not go through the
+  Recycle Bin. A backup or the Previous Versions tab may still have them.
+- **Discard gets to the end on Windows** where files are read-only, as in an
+  experiment you ran `git init` in. It stopped halfway.
+- **Duplicate gives a fork that runs.** On macOS and Linux the copy of an
+  installed experiment had files where npm puts links, so Run ended with "Cannot
+  find module". Links are copied as links now. Where a copy cannot be finished,
+  no half of one stays on the shelf.
+- **A late answer is in the history of its own project.** An API request or a
+  query that ends after you opened another project is listed in the History tab
+  of the project it was run in, and the status line says so. It was in none.
+- **A project opened through a link is watched.** The project tree and REFLEX
+  saw no change there.
+
+### For contributors
+
+- `core.util.Trees` is the one place that walks, copies and deletes folders, and
+  `TreeWalkGateTest` finds a walk that goes around it. `LinkedFolder` (test
+  support) makes a junction on Windows and a symbolic link elsewhere.
+
 ## [3.24.25] - 2027-01-01
 
 **On Windows, a link in a folder you do not trust no longer leads a language
@@ -29203,6 +29248,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.26]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.25...v3.24.26
 [3.24.25]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.24...v3.24.25
 [3.24.24]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.23...v3.24.24
 [3.24.23]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.22...v3.24.23

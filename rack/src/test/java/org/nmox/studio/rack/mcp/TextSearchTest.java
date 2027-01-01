@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.mcp;
 
+import org.nmox.studio.testsupport.LinkedFolder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
@@ -111,5 +112,26 @@ class TextSearchTest {
         assertThat(TextSearch.isSecretBearing("secrets.yaml")).isTrue();
         assertThat(TextSearch.isSecretBearing("credentials.json")).isTrue();
         assertThat(TextSearch.isSecretBearing("environment.json")).as("a name that merely contains env").isFalse();
+    }
+
+    @Test
+    @DisplayName("an agent's search stays in the project: no linked folder, no link to a file outside or to one with secrets (3.24.26)")
+    void staysInTheProject(@TempDir Path out) throws Exception {
+        Files.writeString(out.resolve("letter.txt"), "needle outside");
+        Files.writeString(root.resolve("own.txt"), "needle");
+        Files.writeString(root.resolve(".env"), "needle=secret");
+        LinkedFolder.make(root.resolve("docs"), out);
+        assertThat(TextSearch.relativeFiles(root)).containsExactly("own.txt");
+        try {
+            Files.createSymbolicLink(root.resolve("letter.txt"), out.resolve("letter.txt"));
+            Files.createSymbolicLink(root.resolve("settings.txt"), Path.of(".env"));
+            Files.createSymbolicLink(root.resolve("again.txt"), Path.of("own.txt"));
+            Files.createSymbolicLink(root.resolve("nowhere.txt"), Path.of("gone.txt"));
+            Files.writeString(Files.createDirectory(root.resolve(".git")).resolve("config"), "url = https://token@host");
+            Files.createSymbolicLink(root.resolve("notes.txt"), Path.of(".git/config"));
+        } catch (java.io.IOException notAllowed) {
+            org.junit.jupiter.api.Assumptions.abort("no symbolic links for this account: " + notAllowed);
+        }
+        assertThat(TextSearch.relativeFiles(root)).containsExactlyInAnyOrder("own.txt", "again.txt");
     }
 }

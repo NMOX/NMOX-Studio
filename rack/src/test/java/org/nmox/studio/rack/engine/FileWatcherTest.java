@@ -99,4 +99,31 @@ class FileWatcherTest {
         assertThat(watcher.isRunning()).isFalse();
         assertThat(fired.await(1, TimeUnit.SECONDS)).isFalse();
     }
+
+    @Test
+    @DisplayName("a project opened through a link is watched, and a folder linked from it is not (3.24.26)")
+    void links() throws Exception {
+        Path real = Files.createDirectory(projectDir.resolve("real"));
+        Path out = Files.createDirectory(projectDir.resolve("out"));
+        Path opened = org.nmox.studio.testsupport.LinkedFolder.make(projectDir.resolve("opened"), real);
+        org.nmox.studio.testsupport.LinkedFolder.make(real.resolve("docs"), out);
+        FileWatcher polled = new FileWatcher(opened.toFile(), 200, null, changed -> { });
+        polled.baseline();
+
+        Files.writeString(real.resolve("new.js"), "x");
+        Files.writeString(out.resolve("letter.txt"), "x");
+        assertThat(polled.poll(true)).contains(opened.resolve("new.js")).noneMatch(p -> p.endsWith("letter.txt"));
+
+        org.nmox.studio.testsupport.LinkedFolder.make(real.resolve("later"), out);
+        Files.writeString(out.resolve("second.txt"), "x");
+        assertThat(polled.poll(true)).noneMatch(p -> p.endsWith("letter.txt") || p.endsWith("second.txt"));
+        Files.writeString(out.resolve("third.txt"), "x");
+        assertThat(polled.poll(true)).noneMatch(p -> p.endsWith("third.txt"));
+        polled.expireReconcile();
+        assertThat(polled.poll(true)).noneMatch(p -> p.startsWith(opened.resolve("docs").resolve("letter.txt")));
+        for (int i = 0; i < 3; i++) { // a file that comes and goes beside a link says nothing of the link
+            Files.delete(Files.writeString(real.resolve("tmp"), "x"));
+            assertThat(polled.poll(true)).isEmpty();
+        }
+    }
 }

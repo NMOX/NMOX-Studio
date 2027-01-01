@@ -229,6 +229,21 @@ public final class WorkspaceIO {
         readHistory(root.optJSONArray("history"), w.history);
     }
 
+    /**
+     * A {@link #personalJson} document with one more send on top: for a
+     * project no window shows any more, whose document is on the disk only.
+     *
+     * @param personal what the disk has, or null when there is none yet or it cannot be read
+     * @param held     the document as the window last held it, which counts only then
+     */
+    public static String withSend(String personal, String held, SendHistory.Entry sent) {
+        Workspace w = new Workspace();
+        applyPersonal(w, held);
+        applyPersonal(w, personal);
+        SendHistory.record(w.history, sent);
+        return personalJson(w);
+    }
+
     // send history (v1.197.0): AUTHORED fields + outcome only. The Entry
     // type has no token field, so the secrets law holds by construction —
     // this loop cannot write what the model cannot hold.

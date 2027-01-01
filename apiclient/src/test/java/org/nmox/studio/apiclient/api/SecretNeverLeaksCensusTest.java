@@ -143,6 +143,8 @@ class SecretNeverLeaksCensusTest {
         PROBES.put("WorkspaceIO.sent(Request)", Probe.run(f -> WorkspaceIO.sent(f.request())));
         PROBES.put("WorkspaceIO.toJson(Workspace)", Probe.run(f -> WorkspaceIO.toJson(f.workspace())));
         PROBES.put("WorkspaceIO.personalJson(Workspace)", Probe.run(f -> WorkspaceIO.personalJson(f.workspace())));
+        PROBES.put("WorkspaceIO.withSend(String,String,Entry)", Probe.run(f -> WorkspaceIO.withSend(WorkspaceIO.personalJson(f.workspace()), null,
+                org.nmox.studio.apiclient.model.SendHistory.of(5, f.request(), 200, 1))));
         PROBES.put("WorkspaceIO.save(File,Workspace)", Probe.run(f -> {
             try {
                 WorkspaceIO.save(f.dir(), f.workspace());

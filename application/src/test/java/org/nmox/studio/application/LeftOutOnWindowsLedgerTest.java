@@ -119,6 +119,9 @@ class LeftOutOnWindowsLedgerTest {
 
         String ledger = Files.readString(REPO.resolve("docs/engineering/tech-debt.md"), StandardCharsets.UTF_8).replace("\r\n", "\n");
         int item = ledger.indexOf("\n### " + LEDGER + ". ");
+        if (NOT_PORTED == 0 && item < 0) {
+            return; // nothing is owed, and the item is closed; the first new one opens it again
+        }
         assertThat(item).as("item " + LEDGER + " of docs/engineering/tech-debt.md").isPositive();
         int next = ledger.indexOf("\n#", item + 5);
         assertThat(Pattern.compile("\\((\\d+)\\)[;.]").matcher(ledger.substring(item, next < 0 ? ledger.length() : next)).results()

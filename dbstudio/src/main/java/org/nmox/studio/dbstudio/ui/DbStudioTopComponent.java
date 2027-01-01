@@ -1313,6 +1313,7 @@ public final class DbStudioTopComponent extends TopComponent {
                     org.nmox.studio.dbstudio.io.ExternalEdits.Stamp.of(
                             new File(dir, org.nmox.studio.dbstudio.io.DbWorkspaceIO.FILENAME));
             DbWorkspaceIO.LoadOutcome outcome = DbWorkspaceIO.loadWorkspaceGuarded(dir);
+            long began = org.nmox.studio.core.util.SinceRead.begins();
             // this person's console history (3.4) is read on the same thread
             List<DbWorkspaceIO.HistoryEntry> personal = DbWorkspaceIO.personalHistory(
                     org.nmox.studio.core.util.PersonalState.read(dir, DbWorkspaceIO.PERSONAL_STUDIO));
@@ -1322,6 +1323,7 @@ public final class DbStudioTopComponent extends TopComponent {
                     return; // a newer reload superseded this read
                 }
                 pending.takeUp(dir, unsaved);
+                runHistory.readingBegan = began;
                 applyReloadedWorkspace(dir, outcome, ownStamp, personal);
             });
         });

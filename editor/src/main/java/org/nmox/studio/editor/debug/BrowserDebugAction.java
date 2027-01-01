@@ -1,11 +1,11 @@
 package org.nmox.studio.editor.debug;
 
+import org.nmox.studio.core.util.Trees;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -249,14 +249,14 @@ public class BrowserDebugAction extends BaseAction {
 
     /** Best-effort profile removal; a leftover costs disk, never correctness. */
     private static void deleteRecursively(Path dir) {
-        try (var walk = Files.walk(dir)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+        try {
+            for (Path p : Trees.insideOut(dir, true)) {
                 try {
-                    Files.deleteIfExists(p);
+                    Trees.deleteOne(p);
                 } catch (IOException ex) {
                     LOG.log(Level.FINE, "profile file not deleted", ex);
                 }
-            });
+            }
         } catch (IOException | java.io.UncheckedIOException ex) {
             // the walk itself throws the unchecked one, at a folder that cannot be listed just now
             LOG.log(Level.FINE, "profile dir not walked", ex);

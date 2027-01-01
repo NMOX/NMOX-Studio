@@ -132,6 +132,13 @@ class ContainmentLedgerTest {
                 + "by real path, for each of the three. An answer that names a place outside "
                 + "the folder is the finding (a .git file can point anywhere), so "
                 + "Containment's null would hide exactly what the caller has to refuse."),
+            Map.entry("Trees.java",
+                "NO CONTAINMENT DECISION HERE (3.24.26): it asks whether an entry of a "
+                + "folder is a link, by comparing its real path with its own name "
+                + "under that folder's real path, and it turns an absolute link target "
+                + "inside a folder that is copied into the same place in the copy. No name from a "
+                + "project is joined under a root; a caller that takes one asks "
+                + "Containment first, as before."),
             Map.entry("SqlitePaths.java",
                 "A DIFFERENT QUESTION (3.4): it decides how a SQLite path the user CHOSE "
                 + "is written into the shared .nmoxdb.json — relative to the project when "

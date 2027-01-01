@@ -1,5 +1,6 @@
 package org.nmox.studio.web3.engine;
 
+import org.nmox.studio.core.util.Trees;
 import org.nmox.studio.core.util.FilePulse;
 import org.nmox.studio.core.util.Threads;
 
@@ -8,8 +9,6 @@ import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -138,23 +137,17 @@ public final class ArtifactPulse {
                 continue;
             }
             try {
-                Files.walkFileTree(root, java.util.Set.of(), MAX_DEPTH,
-                        new SimpleFileVisitor<>() {
-                    @Override
-                    public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                        if (result.size() >= MAX_FILES) {
-                            return FileVisitResult.TERMINATE;
-                        }
-                        if (file.getFileName().toString().endsWith(".json")) {
-                            result.put(file, attrs.lastModifiedTime().toMillis());
-                        }
+                Trees.walk(root, MAX_DEPTH, true, (file, attrs, link) -> {
+                    if (attrs.isDirectory()) {
                         return FileVisitResult.CONTINUE;
                     }
-
-                    @Override
-                    public FileVisitResult visitFileFailed(Path file, IOException exc) {
-                        return FileVisitResult.CONTINUE;
+                    if (result.size() >= MAX_FILES) {
+                        return FileVisitResult.TERMINATE;
                     }
+                    if (file.getFileName().toString().endsWith(".json")) {
+                        result.put(file, attrs.lastModifiedTime().toMillis());
+                    }
+                    return FileVisitResult.CONTINUE;
                 });
             } catch (IOException ignored) {
                 // partial snapshot is fine; the next tick catches up
