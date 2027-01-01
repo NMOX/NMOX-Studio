@@ -170,17 +170,21 @@ class GrammarRegexesCompileGateTest {
     }
 
     /** What a line may repeat: an opened bracket that is never closed, with and without something behind it, and what has no bracket. */
-    private static final List<String> REPEATED = List.of("(", "( ", "(a, ", "[", "[ ", "{", "{ ", "<", "< ", "<a, ", "a ", "a.", "\"", "'", " ", "a");
+    private static final List<String> REPEATED = List.of("(", "( ", "(a, ", "[", "[ ", "{", "{ ", "<", "< ", "<a, ", "a ", "a.", "\"", "'", " ", "a",
+            "[] ", "* ", "&", "1", ".a ", " a ", "a\\", ")\\", "\\aa", "/**/", ".a <b> ");
+
+    /** What the line has before them: a rule for a type's name begins at a name, and one for a class behind its word. */
+    private static final List<String> BEFORE = List.of("x = ", "", "List", "class A ");
 
     /**
-     * Whether the time doubles with each repetition of {@code unit}. Forty of
+     * Whether the time doubles with each repetition of {@code unit} behind {@code before}. Forty of
      * them are then more steps than a machine makes in a day, and some
      * thousand when it does not double, so the limit does not ask how fast
      * the machine is. The engine's own limit for a line does not help: it is
      * asked between two searches, and this is one.
      */
-    private static boolean doubles(String pattern, String unit, int seconds) throws ReflectiveOperationException {
-        byte[] line = ("x = " + unit.repeat(40) + "\n").getBytes(StandardCharsets.UTF_8);
+    private static boolean doubles(String pattern, String before, String unit, int seconds) throws ReflectiveOperationException {
+        byte[] line = (before + unit.repeat(40) + "\n").getBytes(StandardCharsets.UTF_8);
         var compiled = OnigRegExp.class.getDeclaredField("regex"); // the engine's own, as it compiled and rewrote it
         compiled.setAccessible(true);
         try {
@@ -194,9 +198,10 @@ class GrammarRegexesCompileGateTest {
     }
 
     @Test
-    @DisplayName("no pattern takes twice as long for each bracket that a line opens and does not close (3.24.22)")
+    @DisplayName("no pattern takes twice as long for each piece that a line repeats: an open bracket (3.24.22), a star, a digit (3.24.23)")
     void nothingDoubles() throws Exception {
-        assertThat(doubles("(?<tuple>\\s*\\((?:[^\\(\\)]|\\g<tuple>)+\\))", "( ", 1)).as("as the C# grammar had it").isTrue();
+        assertThat(doubles("(?<tuple>\\s*\\((?:[^\\(\\)]|\\g<tuple>)+\\))", "x = ", "( ", 1)).as("as the C# grammar had it").isTrue();
+        assertThat(doubles("([0-9]+(_?))+(\\.)([0-9]+)", "x = ", "1", 1)).as("as the V grammar had a number").isTrue();
 
         Registered set = GrammarDependenciesLoadGateTest.registered();
         List<Pattern> all = new ArrayList<>();
@@ -210,9 +215,11 @@ class GrammarRegexesCompileGateTest {
         assertThat(all.size()).as("patterns read").isGreaterThan(10_000);
         List<String> doubling = new ArrayList<>();
         for (Pattern p : all) {
-            for (String unit : REPEATED) {
-                if (doubling.size() < 5 && doubles(asCompiled(p), unit, 5)) {
-                    doubling.add(p.grammar() + " " + p.where() + "/" + p.key() + " on '" + unit + "': " + p.source());
+            for (String before : BEFORE) {
+                for (String unit : REPEATED) {
+                    if (doubling.size() < 5 && doubles(asCompiled(p), before, unit, 5)) {
+                        doubling.add(p.grammar() + " " + p.where() + "/" + p.key() + " on '" + before + "' and '" + unit + "': " + p.source());
+                    }
                 }
             }
         }

@@ -308,6 +308,25 @@ class RackAnswersTest {
     }
 
     @Test
+    @DisplayName("a late save that is refused in the project just left does not take away why the next one's file is not written over")
+    void refusedBehindALock() throws Exception {
+        String newer = patch("http").replace("\"version\":1", "\"version\":" + (RackIO.FORMAT + 1));
+        Files.writeString(blog.resolve(RackIO.DEFAULT_FILENAME), newer);
+        unsavedDevice();
+        CountDownLatch go = holdLane();
+        edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+        rack.setProjectDir(blog.toFile());
+        Files.writeString(shop.resolve(RackIO.DEFAULT_FILENAME), patch("tempo") + "\n\n");
+        go.countDown();
+        settle();
+
+        edt(() -> button(Bundle.RackTopComponent_savePatch()).doClick());
+        settle();
+        assertThat(person.told).hasSize(2);
+        assertThat(Files.readString(blog.resolve(RackIO.DEFAULT_FILENAME))).as("written by a newer NMOX Studio").isEqualTo(newer);
+    }
+
+    @Test
     @DisplayName("Save Patch while another project is being opened on a thread of its own does not give it the rack of the one before")
     void savedWhileOpening() throws Exception {
         String shopBefore = Files.readString(shop.resolve(RackIO.DEFAULT_FILENAME));

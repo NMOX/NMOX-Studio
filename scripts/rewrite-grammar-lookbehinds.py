@@ -129,7 +129,44 @@ REWRITES["csharp.tmLanguage.json"] += [
 REWRITES["cpp.tmLanguage.json"] = [
     ("(?:[^\\[\\]]*+\\g<3>?)++", "(?:[^\\[\\]]++|\\g<3>)*+"),
 ]
-REWRITES["less.tmLanguage.json"] = [("(?:\\N|[[:^xdigit:]]", "(?:[^\\n]|[[:^xdigit:]]")]
+# What may stand behind a type, `*` and `[]` and the commas inside, took the
+# space between two of them as the end of the one or as the beginning of the
+# other. Fourteen `[] ` behind a name took a second, and each one more doubled
+# it. The space now belongs to the next one when there is a next one.
+REWRITES["csharp.tmLanguage.json"] += [
+    ("(?:\\s*\\*\\s*)*", "(?:\\s*\\*(?:\\s*\\*)*\\s*)?"),
+    ("(?:\\s*,\\s*)*", "(?:\\s*,(?:\\s*,)*\\s*)?"),
+] + [
+    ("\\]\n" + inner + "\\s*\n" + inner + "(?:\\?)? # arrays can be nullable reference types\n" + inner + "\\s*\n",
+     "\\]\n" + inner + "(?:\\s*\\?)? # arrays can be nullable reference types\n" + inner + "(?:(?!\\s*\\[(?:\\s*,(?:\\s*,)*\\s*)?\\])\\s*)?\n")
+    for inner in (" " * 6, " " * 8)
+]
+# The same between a name, what stands in `<>` behind it, and the next point
+REWRITES["csharp.tmLanguage.json"] += [
+    ("(?:\\s*\\.\\s*\\g<name_and_type_args>)*", "(?:\\.\\s*\\g<name_and_type_args>)*"),
+] + [
+    ("\\g<identifier>\\s*\n" + inner + "(?<type_args>",
+     "\\g<identifier>(?:\\s*+(?=<)|\\s*(?!\\s*<))\n" + inner + "(?<type_args>")
+    for inner in (" " * 6, " " * 8, " " * 10)
+]
+# Behind a `*` or `&` there is always the end of a word, and this asked for it
+# in six ways that take no character
+REWRITES["cpp.tmLanguage.json"] += [
+    ("|(?:\\s++)|(?<=\\W)|(?=\\W)|^|(?:\\n?$)|\\A|\\Z)))*(?:&|\\*)", "|(?:\\s++)|(?<=\\W))))*(?:&|\\*)"),
+]
+# A number of forty digits without a point held the editor for good: each
+# digit could go on with the run before it or begin one of its own
+REWRITES["vlang.tmLanguage.json"] = [("([0-9]+(_?))+(\\.)", "([0-9](_?))+(\\.)")]
+# An escape with hexadecimal digits: its first digit was also any character,
+# and its last ones were also the next characters of the name
+REWRITES["less.tmLanguage.json"] = [
+    ("(?:\\N|[[:^xdigit:]]|[[:xdigit:]]{1,6}[\\s\\R])",
+     "(?:[[:^xdigit:]]|[[:xdigit:]](?:(?>[[:xdigit:]]{0,5})[\\s\\R])??)"),
+]
+for name in ("css.tmLanguage.json", "scss.tmLanguage.json"):
+    REWRITES.setdefault(name, []).append(
+        ("\\\\(?:[0-9a-fA-F]{1,6}|.)", "\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])"))
+REWRITES["purescript.tmLanguage.json"].append(("(?:\\s*(?:\\s+)\\s*(?:", "(?:\\s+(?:"))
 # a heredoc in a language that has no grammar here is a string
 NO_GRAMMAR = {"ruby.tmLanguage.json": [('"contentName": "%s"' % scope, '"contentName": "string.unquoted.heredoc.ruby"')
                                        for scope in ("source.sql", "text.haml", "text.slim")]}

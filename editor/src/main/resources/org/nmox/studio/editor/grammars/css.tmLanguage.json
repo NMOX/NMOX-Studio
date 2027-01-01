@@ -271,7 +271,7 @@
 											]
 										}
 									},
-									"match": "(?x)\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:[0-9a-fA-F]{1,6}|.)\n)*",
+									"match": "(?x)\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n)*",
 									"name": "variable.parameter.style-name.css"
 								}
 							]
@@ -423,7 +423,7 @@
 											]
 										}
 									},
-									"match": "(?x)\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:[0-9a-fA-F]{1,6}|.)\n)*",
+									"match": "(?x)\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n)*",
 									"name": "variable.parameter.keyframe-list.css"
 								}
 							]
@@ -660,7 +660,7 @@
 									]
 								}
 							},
-							"match": "(?xi)\n(?:\\G|^|(?<=\\s))\n(?=\n  (?<=\\s|^)                             # Starts with whitespace\n  (?:[-a-zA-Z_]|[^\\x00-\\x7F])          # Then a valid identifier character\n  |\n  \\s*                                   # Possible adjoining whitespace\n  /\\*(?:[^*]|\\*[^/])*\\*/              # Injected comment\n)\n(.*?)                                    # Grouped to embed #comment-block\n(\n  (?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n  (?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n    |\\\\(?:[0-9a-fA-F]{1,6}|.)\n  )*\n)"
+							"match": "(?xi)\n(?:\\G|^|(?<=\\s))\n(?=\n  (?<=\\s|^)                             # Starts with whitespace\n  (?:[-a-zA-Z_]|[^\\x00-\\x7F])          # Then a valid identifier character\n  |\n  \\s*                                   # Possible adjoining whitespace\n  /\\*(?:[^*]|\\*[^/])*\\*/              # Injected comment\n)\n(.*?)                                    # Grouped to embed #comment-block\n(\n  (?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n  (?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n    |\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n  )*\n)"
 						},
 						{
 							"include": "#comment-block"
@@ -805,7 +805,7 @@
 							]
 						}
 					},
-					"match": "(?x)\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:[0-9a-fA-F]{1,6}|.)\n)*",
+					"match": "(?x)\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n)*",
 					"name": "variable.parameter.layer-name.css"
 				}
 			]
@@ -953,7 +953,7 @@
 									]
 								}
 							},
-							"match": "(?x)\n(?: [-a-zA-Z_]    | [^\\x00-\\x7F] )   # First letter\n(?: [-a-zA-Z0-9_] | [^\\x00-\\x7F]     # Remainder of identifier\n  | \\\\(?:[0-9a-fA-F]{1,6}|.)\n)*",
+							"match": "(?x)\n(?: [-a-zA-Z_]    | [^\\x00-\\x7F] )   # First letter\n(?: [-a-zA-Z0-9_] | [^\\x00-\\x7F]     # Remainder of identifier\n  | \\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n)*",
 							"name": "variable.font-feature.css"
 						},
 						{
@@ -1203,7 +1203,7 @@
 					"include": "#url"
 				},
 				{
-					"begin": "(?x) (?<![\\w-])\n(\n  --\n  (?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n  (?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n    |\\\\(?:[0-9a-fA-F]{1,6}|.)\n  )*\n)\n(\\()",
+					"begin": "(?x) (?<![\\w-])\n(\n  --\n  (?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n  (?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n    |\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n  )*\n)\n(\\()",
 					"beginCaptures": {
 						"1": {
 							"name": "support.function.custom.css"
@@ -1245,7 +1245,7 @@
 					"patterns": [
 						{
 							"name": "variable.argument.css",
-							"match": "(?x)\n--\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:[0-9a-fA-F]{1,6}|.)\n)*"
+							"match": "(?x)\n--\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n)*"
 						},
 						{
 							"include": "#property-values"
@@ -1337,7 +1337,7 @@
 					},
 					"patterns": [
 						{
-							"match": "(?<=[(,\\s])[a-zA-Z]+(-[a-zA-Z0-9]*|\\\\(?:[0-9a-fA-F]{1,6}|.))*(?=[),\\s])",
+							"match": "(?<=[(,\\s])[a-zA-Z]+(-[a-zA-Z0-9]*|\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n]))*(?=[),\\s])",
 							"name": "support.constant.language-range.css"
 						},
 						{
@@ -1742,7 +1742,7 @@
 					"include": "#font-features"
 				},
 				{
-					"match": "(?x) (?<![\\w-])\n--\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:[0-9a-fA-F]{1,6}|.)\n)*",
+					"match": "(?x) (?<![\\w-])\n--\n(?:[-a-zA-Z_]    | [^\\x00-\\x7F])     # First letter\n(?:[-a-zA-Z0-9_] | [^\\x00-\\x7F]      # Remainder of identifier\n  |\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n)*",
 					"name": "variable.css"
 				},
 				{
@@ -1789,7 +1789,7 @@
 			]
 		},
 		"selector": {
-			"begin": "(?xi)\n# Match must be preceded by one of the following:\n(?<=\n    ^                             # Start of line\n  | ^\\s | [^\\:]\\s                 # Whitespace, after the start of a line or any character except a colon (which denotes a property)\n  | ;                             # Semicolon (condensed property list syntax)\n  | [{}]                          # Opening or closing brace (condensed property list syntax)\n  | \\*/                          # Comment end\n  | \\\\. | \\\\[0-9a-fA-F]{2} | \\\\[0-9a-fA-F]{3} | \\\\[0-9a-fA-F]{4} | \\\\[0-9a-fA-F]{5} | \\\\[0-9a-fA-F]{6}    # Escape sequence\n)\n\n# Match may contain any of the following:\n(?=\n  (?:\n    # Match must start with one of the following:\n      &                           # Nesting selector\n    | \\*                         # Universal selector\n    | [>~+]                       # Selector combinator\n    | \\|                         # Selector namespace separator\n    | \\[                         # Attribute selector opening bracket\n    | [a-zA-Z]                    # Letter\n    | [^\\x00-\\x7F]              # Non-ASCII symbols\n    | \\\\(?:[0-9a-fA-F]{1,6}|.)  # Escape sequence\n\n    # Or one of the following symbols, followed by a word character, hyphen, or escape sequence:\n    | (?:\n          \\.                     # Class selector\n        | \\#                     # ID selector\n      )\n      (?:\n          [\\w-]                  # Word character or hyphen\n        | \\\\(?:                 # Escape sequence\n                [0-9a-fA-F]{1,6}\n              | .\n            )\n      )\n\n    # Or one of the following symbols, followed a letter or hyphen:\n    | (?:\n          \\:                     # Pseudo-class\n        | \\:\\:                  # Pseudo-element\n      )\n      [a-zA-Z-]                   # Letter or hyphen\n  )\n)\n\n# Match must NOT contain any of the following:\n(?!\n    [\\w-]*[\\:]+\\s              # One or more colons immediately followed by a whitespace (denotes a property or invalid sequence)\n  | [^{]*;                        # Any characters and a semicolon before an opening bracket (denotes the end of a property)\n  | [^{]*}                        # A closing bracket before an opening bracket (denotes a property)\n  | [^\\:]+(\\:\\:):+             # More than two colons (invalid sequence)\n)",
+			"begin": "(?xi)\n# Match must be preceded by one of the following:\n(?<=\n    ^                             # Start of line\n  | ^\\s | [^\\:]\\s                 # Whitespace, after the start of a line or any character except a colon (which denotes a property)\n  | ;                             # Semicolon (condensed property list syntax)\n  | [{}]                          # Opening or closing brace (condensed property list syntax)\n  | \\*/                          # Comment end\n  | \\\\. | \\\\[0-9a-fA-F]{2} | \\\\[0-9a-fA-F]{3} | \\\\[0-9a-fA-F]{4} | \\\\[0-9a-fA-F]{5} | \\\\[0-9a-fA-F]{6}    # Escape sequence\n)\n\n# Match may contain any of the following:\n(?=\n  (?:\n    # Match must start with one of the following:\n      &                           # Nesting selector\n    | \\*                         # Universal selector\n    | [>~+]                       # Selector combinator\n    | \\|                         # Selector namespace separator\n    | \\[                         # Attribute selector opening bracket\n    | [a-zA-Z]                    # Letter\n    | [^\\x00-\\x7F]              # Non-ASCII symbols\n    | \\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])  # Escape sequence\n\n    # Or one of the following symbols, followed by a word character, hyphen, or escape sequence:\n    | (?:\n          \\.                     # Class selector\n        | \\#                     # ID selector\n      )\n      (?:\n          [\\w-]                  # Word character or hyphen\n        | \\\\(?:                 # Escape sequence\n                [0-9a-fA-F]{1,6}\n              | .\n            )\n      )\n\n    # Or one of the following symbols, followed a letter or hyphen:\n    | (?:\n          \\:                     # Pseudo-class\n        | \\:\\:                  # Pseudo-element\n      )\n      [a-zA-Z-]                   # Letter or hyphen\n  )\n)\n\n# Match must NOT contain any of the following:\n(?!\n    [\\w-]*[\\:]+\\s              # One or more colons immediately followed by a whitespace (denotes a property or invalid sequence)\n  | [^{]*;                        # Any characters and a semicolon before an opening bracket (denotes the end of a property)\n  | [^{]*}                        # A closing bracket before an opening bracket (denotes a property)\n  | [^\\:]+(\\:\\:):+             # More than two colons (invalid sequence)\n)",
 			"end": "(?x)\n# Match must end with:\n(?=\n  \\s*                            # Optional whitespace and one of the following:\n  (?:\n      \\/                         # Comment\n    | @                           # At-rule\n    | {                           # Opening property list brace\n    | \\)                         # Closing function brace (for passing test on `some-edgy-new-function(`)\n    | $                           # End of line\n  )\n)",
 			"name": "meta.selector.css",
 			"patterns": [
@@ -1821,7 +1821,7 @@
 							"name": "punctuation.separator.css"
 						}
 					},
-					"match": "(?x)\n(?:^|(?<=[\\s,(};]))         # Follows whitespace, comma, semicolon, or bracket\n(?!\n  [-\\w*]+\n  \\|\n  (?!\n      [-\\[:.*&\\#a-zA-Z_]   # Make sure there's a selector to match\n    | [^\\x00-\\x7F]\n  )\n)\n(\n  (?: [-a-zA-Z_]    | [^\\x00-\\x7F] )   # First letter\n  (?: [-a-zA-Z0-9_] | [^\\x00-\\x7F]     # Remainder of identifier\n    | \\\\(?:[0-9a-fA-F]{1,6}|.)\n  )*\n  |\n  \\*     # Universal namespace\n)?\n(\\|)     # Namespace separator"
+					"match": "(?x)\n(?:^|(?<=[\\s,(};]))         # Follows whitespace, comma, semicolon, or bracket\n(?!\n  [-\\w*]+\n  \\|\n  (?!\n      [-\\[:.*&\\#a-zA-Z_]   # Make sure there's a selector to match\n    | [^\\x00-\\x7F]\n  )\n)\n(\n  (?: [-a-zA-Z_]    | [^\\x00-\\x7F] )   # First letter\n  (?: [-a-zA-Z0-9_] | [^\\x00-\\x7F]     # Remainder of identifier\n    | \\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])\n  )*\n  |\n  \\*     # Universal namespace\n)?\n(\\|)     # Namespace separator"
 				},
 				{
 					"include": "#tag-names"
@@ -1847,7 +1847,7 @@
 							]
 						}
 					},
-					"match": "(?x) (?<![@\\w-])\n([.\\#])\n# Invalid identifier\n(\n  (?:\n    # Starts with ASCII digits, with possible hyphen preceding it\n    -?[0-9]\n    |\n    # Consists of a hyphen only\n    -                                      # Terminated by either:\n    (?= $                                  # - End-of-line\n      | [\\s,.\\#)\\[:{>+~|&]              # - Followed by another selector\n      | /\\*                               # - Followed by a block comment\n    )\n    |\n    # Name contains unescaped ASCII symbol\n    (?:                                    # Check for acceptable preceding characters\n        [-a-zA-Z_0-9]|[^\\x00-\\x7F]       # - Valid selector character\n      | \\\\(?:[0-9a-fA-F]{1,6}|.)         # - Escape sequence\n    )*\n    (?:                                    # Invalid punctuation\n      [!\"'%(*;<?@^`|\\]}]                  # - NOTE: We exempt `)` from the list of checked\n      |                                    #   symbols to avoid matching `:not(.invalid)`\n      / (?!\\*)                            # - Avoid invalidating the start of a comment\n      |\n      &(?=[-a-zA-Z_0-9]|[^\\x00-\\x7F])    # - & followed by an identifier is invalid\n    )+\n  )\n  # Mark remainder of selector invalid\n  (?: [-a-zA-Z_0-9]|[^\\x00-\\x7F]         # - Otherwise valid identifier characters\n    | \\\\(?:[0-9a-fA-F]{1,6}|.)           # - Escape sequence\n  )*\n)",
+					"match": "(?x) (?<![@\\w-])\n([.\\#])\n# Invalid identifier\n(\n  (?:\n    # Starts with ASCII digits, with possible hyphen preceding it\n    -?[0-9]\n    |\n    # Consists of a hyphen only\n    -                                      # Terminated by either:\n    (?= $                                  # - End-of-line\n      | [\\s,.\\#)\\[:{>+~|&]              # - Followed by another selector\n      | /\\*                               # - Followed by a block comment\n    )\n    |\n    # Name contains unescaped ASCII symbol\n    (?:                                    # Check for acceptable preceding characters\n        [-a-zA-Z_0-9]|[^\\x00-\\x7F]       # - Valid selector character\n      | \\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])         # - Escape sequence\n    )*\n    (?:                                    # Invalid punctuation\n      [!\"'%(*;<?@^`|\\]}]                  # - NOTE: We exempt `)` from the list of checked\n      |                                    #   symbols to avoid matching `:not(.invalid)`\n      / (?!\\*)                            # - Avoid invalidating the start of a comment\n      |\n      &(?=[-a-zA-Z_0-9]|[^\\x00-\\x7F])    # - & followed by an identifier is invalid\n    )+\n  )\n  # Mark remainder of selector invalid\n  (?: [-a-zA-Z_0-9]|[^\\x00-\\x7F]         # - Otherwise valid identifier characters\n    | \\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])           # - Escape sequence\n  )*\n)",
 					"name": "invalid.illegal.bad-identifier.css"
 				},
 				{
@@ -1863,7 +1863,7 @@
 							]
 						}
 					},
-					"match": "(?x)\n(\\.)                                  # Valid class-name\n(\n  (?: [-a-zA-Z_0-9]|[^\\x00-\\x7F]     # Valid identifier characters\n    | \\\\(?:[0-9a-fA-F]{1,6}|.)       # Escape sequence\n  )+\n)                                      # Followed by either:\n(?= $                                  # - End of the line\n  | [\\s,.\\#)\\[:{>+~|&]              # - Another selector\n  | /\\*                               # - A block comment\n)",
+					"match": "(?x)\n(\\.)                                  # Valid class-name\n(\n  (?: [-a-zA-Z_0-9]|[^\\x00-\\x7F]     # Valid identifier characters\n    | \\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n])       # Escape sequence\n  )+\n)                                      # Followed by either:\n(?= $                                  # - End of the line\n  | [\\s,.\\#)\\[:{>+~|&]              # - Another selector\n  | /\\*                               # - A block comment\n)",
 					"name": "entity.other.attribute-name.class.css"
 				},
 				{
@@ -1879,7 +1879,7 @@
 							]
 						}
 					},
-					"match": "(?x)\n(\\#)\n(\n  -?\n  (?![0-9])\n  (?:[-a-zA-Z0-9_]|[^\\x00-\\x7F]|\\\\(?:[0-9a-fA-F]{1,6}|.))+\n)\n(?=$|[\\s,.\\#)\\[:{>+~|&]|/\\*)",
+					"match": "(?x)\n(\\#)\n(\n  -?\n  (?![0-9])\n  (?:[-a-zA-Z0-9_]|[^\\x00-\\x7F]|\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n]))+\n)\n(?=$|[\\s,.\\#)\\[:{>+~|&]|/\\*)",
 					"name": "entity.other.attribute-name.id.css"
 				},
 				{
@@ -1946,7 +1946,7 @@
 									]
 								}
 							},
-							"match": "(?x)\n# Qualified namespace prefix\n( -?(?!\\d)(?:[\\w-]|[^\\x00-\\x7F]|\\\\(?:[0-9a-fA-F]{1,6}|.))+\n| \\*\n)\n# Lookahead to ensure there's a valid identifier ahead\n(?=\n  \\| (?!\\s|=|$|\\])\n  (?: -?(?!\\d)\n   |   [\\\\\\w-]\n   |   [^\\x00-\\x7F]\n   )\n)"
+							"match": "(?x)\n# Qualified namespace prefix\n( -?(?!\\d)(?:[\\w-]|[^\\x00-\\x7F]|\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n]))+\n| \\*\n)\n# Lookahead to ensure there's a valid identifier ahead\n(?=\n  \\| (?!\\s|=|$|\\])\n  (?: -?(?!\\d)\n   |   [\\\\\\w-]\n   |   [^\\x00-\\x7F]\n   )\n)"
 						},
 						{
 							"captures": {
@@ -1959,7 +1959,7 @@
 									]
 								}
 							},
-							"match": "(?x)\n(-?(?!\\d)(?>[\\w-]|[^\\x00-\\x7F]|\\\\(?:[0-9a-fA-F]{1,6}|.))+)\n\\s*\n(?=[~|^\\]$*=]|/\\*)"
+							"match": "(?x)\n(-?(?!\\d)(?>[\\w-]|[^\\x00-\\x7F]|\\\\(?:(?>[0-9a-fA-F]{1,6})|[^0-9a-fA-F\\n]))+)\n\\s*\n(?=[~|^\\]$*=]|/\\*)"
 						}
 					]
 				},
