@@ -238,6 +238,18 @@ class GitFiltersPlatformTest {
         return files;
     }
 
+    /** The files the index holds, as the repository stores them. */
+    private Map<String, String> staged() throws Exception {
+        Map<String, String> files = new TreeMap<>();
+        try (Git git = Git.open(work.toFile())) {
+            var index = git.getRepository().readDirCache();
+            for (int i = 0; i < index.getEntryCount(); i++) {
+                files.put(index.getEntry(i).getPathString(), new String(git.getRepository().open(index.getEntry(i).getObjectId()).getBytes()));
+            }
+        }
+        return files;
+    }
+
     /** The files on the disk. */
     private Map<String, String> there() throws Exception {
         Map<String, String> files = new TreeMap<>();
@@ -511,6 +523,7 @@ class GitFiltersPlatformTest {
         assertThat(ran()).isEmpty();
         assertThat(dir.resolve("hooks-ran")).doesNotExist();
         if (all) {
+            assertThat(there()).as("the files are written and wait for the commit").isEqualTo(staged());
             assertThat(thrown).isInstanceOf(Exception.class);
             assertThat(said).containsExactly(FilterGate.without(work.toFile()));
         } else {

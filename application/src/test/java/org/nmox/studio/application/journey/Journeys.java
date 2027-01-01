@@ -680,11 +680,16 @@ final class Journeys {
         }
     }
 
-    /** Merge in the git window with hooks nobody trusted: Keep Safe runs none, and the person reads what is left to do. */
+    /**
+     * Merge in the git window with a filter and hooks nobody trusted: one
+     * question names them, Keep Safe runs none, and the person reads what is
+     * left to do.
+     */
     private static void merged(Runner.Stage stage) throws Exception {
         Journal journal = stage.journal();
         Path project = Fixtures.merged(stage.work());
         Path ran = project.resolve(".git/hook-ran");
+        Path filtered = project.resolve(".git/filter-ran");
         try (App app = stage.start("--aim", project.toString())) {
             opened(app, journal, project);
             Hands hands = new Hands(app, journal, project);
@@ -693,26 +698,32 @@ final class Journeys {
             hands.dialog("Merge Revision");
             app.ask("fill", "dialog:Merge Revision", "Revision:", "side");
             hands.button("dialog:Merge Revision", "Merge");
-            // JGit runs hooks on Windows only where it finds Cygwin; without it there is nothing to ask about
-            journal.await("the merge asks about the hooks", 30, () -> trustAsked(app)
-                    || App.windows() && Files.readAllLines(project.resolve(".git/logs/HEAD")).getLast().contains("merge side"));
-            if (trustAsked(app)) {
-                Journal.check(!Files.exists(ran), "a hook ran before the answer");
-                app.ask("act", "dialog:" + TRUST, "push button", "Keep Safe");
-                journal.await("the git window says that the merge waits", 30,
-                        () -> app.ask("dialogs").stream().anyMatch(d -> Wire.words(d).contains("is not finished")));
+            journal.await("the merge asks about the filter", 30, () -> trustAsked(app));
+            Journal.check(app.ask("dialogs").stream().anyMatch(d -> Wire.words(d).contains("filter-ran")), "the filter is not named: " + app.ask("dialogs"));
+            app.picture("merged-asks");
+            Journal.check(!Files.exists(ran) && !Files.exists(filtered), "a hook or a filter ran before the answer");
+            app.ask("act", "dialog:" + TRUST, "push button", "Keep Safe");
+            // JGit runs hooks on Windows only where it finds Cygwin; without it the merge is done now
+            journal.await("the git window says that the merge waits for its hooks", 30,
+                    () -> app.ask("dialogs").stream().anyMatch(d -> Wire.words(d).contains("is not finished"))
+                            || App.windows() && Files.readAllLines(project.resolve(".git/logs/HEAD")).getLast().contains("merge side"));
+            Journal.check(!Files.exists(filtered), "the filter ran after Keep Safe");
+            if (Files.exists(project.resolve(".git/MERGE_HEAD"))) {
                 app.picture("merged");
                 hands.button("dialog:Git Command Failed", "OK");
                 Journal.check(!Files.exists(ran), "a hook ran after Keep Safe");
-                Journal.check(Files.exists(project.resolve(".git/MERGE_HEAD")), "there is no merge to finish");
                 journal.await("nothing else is asked or said", 10, () -> app.ask("dialogs").isEmpty());
                 // the hooks were there to be run, and a commit does finish it: git itself, from outside
                 Outside.run(stage.work(), project, "git", "commit", "--quiet", "--no-edit");
                 Journal.check(Files.readAllLines(ran).equals(List.of("pre-commit", "commit-msg", "post-commit")), "the hooks of this journey are no hooks");
             }
-            Journal.check(Files.exists(project.resolve("side.md")), "the other branch's file is not there");
+            Journal.check(Files.readString(project.resolve("side.md")).strip().equals("# side"), "the other branch's file is not there as it was stored");
+            Journal.check(!Files.exists(project.resolve(".git/MERGE_HEAD")), "the merge is still open");
+            // the filter was there to be run as well
+            Files.delete(project.resolve("side.md"));
+            Outside.run(stage.work(), project, "git", "checkout", "--quiet", "--", "side.md");
+            Journal.check(Files.exists(filtered), "the filter of this journey is no filter");
         }
-        Journal.check(!Files.exists(project.resolve(".git/MERGE_HEAD")), "the merge is still open");
     }
 
     // ---- with real installs ------------------------------------------
