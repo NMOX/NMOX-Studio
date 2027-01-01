@@ -242,7 +242,10 @@ const jobs = (modes.length ? modes : ['as-started', 'told-no']).flatMap(mode => 
 // a name that leads nowhere would make its case silent, whatever was asked
 for (const [name, , host] of jobs) if ((await lookup(host).catch(() => null))?.address !== '127.0.0.1') { console.log(`${host} (${name}) does not lead here: setup.sh makes too few names`); process.exit(1); }
 // many at a time: the cases wait more than they work, and each has a name of its own at the trap
-await Promise.all(Array.from({ length: 10 }, () => 0).map(async () => { for (let j; (j = jobs.shift());) results.push([j[1], j[0], await run(...j).catch(e => 'BROKEN ' + e.message)]); }));
+// TypeScript 7 goes last: it was seen to open the links in other cases' folders, and that is then put down to them
+const alone = ([name]) => /\btsc\b/.test(name);
+for (const wave of [jobs.filter(j => !alone(j)), jobs.filter(alone)])
+  await Promise.all(Array.from({ length: 10 }, () => 0).map(async () => { for (let j; (j = wave.shift());) results.push([j[1], j[0], await run(...j).catch(e => 'BROKEN ' + e.message)]); }));
 console.log('\n' + results.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1])).map(([m, c, v]) => `${m.padEnd(11)} ${v.padEnd(13)} ${c}`).join('\n'));
 for (const h of heard) if (!/\bc\d+\.nmox-probe\.test/.test(h)) console.log('HEARD, AND NO CASE HAS THE NAME: ' + h);
 process.exit(0);

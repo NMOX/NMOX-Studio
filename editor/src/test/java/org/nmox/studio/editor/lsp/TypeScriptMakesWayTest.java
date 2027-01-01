@@ -244,7 +244,9 @@ class TypeScriptMakesWayTest {
         java.util.function.BooleanSupplier system = ServerTrust.windows;
         java.util.concurrent.CountDownLatch looking = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch back = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger looks = new java.util.concurrent.atomic.AtomicInteger();
         LinksElsewhere.target = link -> {
+            looks.incrementAndGet();
             try {
                 looking.await();
             } catch (InterruptedException stopped) {
@@ -258,6 +260,7 @@ class TypeScriptMakesWayTest {
             Files.createSymbolicLink(project.resolve("far"), Path.of("beside"));
             ServerTrust.windows = () -> true;
             ServerHello.platformWaits = () -> true;
+            ServerHello.noMillis = 0;
             ServerHello.again = () -> {
                 back.countDown();
                 return true;
@@ -269,6 +272,12 @@ class TypeScriptMakesWayTest {
             assertThat(back.await(30, java.util.concurrent.TimeUnit.SECONDS)).as("the editors are sent round").isTrue();
             assertThat(served(project)).isEqualTo("none");
             assertThat(ServerTrust.tookRefusal()).as("now it waits for trust").isTrue();
+            for (Thread look : Thread.getAllStackTraces().keySet()) {
+                if (look.getName().startsWith("nmox-lsp-ask-links in ")) {
+                    look.join(30_000);
+                }
+            }
+            assertThat(looks).as("a big folder is not looked through again each time the editors ask").hasValue(1);
         } finally {
             looking.countDown();
             LinksElsewhere.target = real;

@@ -113,12 +113,14 @@ class NoSharesTest {
             const fs = require('fs'), path = require('path'), cp = require('child_process'), windows = process.platform === 'win32';
             const [, , there, here] = process.argv, file = there + '/s.json';
             const now = (how, f) => { try { console.log(how + (f() ? ' read' : ' nothing')); } catch { console.log(how + ' nothing'); } };
+            // "nothing" is only said of a name that was not looked at: one that was found and then refused fails otherwise
+            const tries = (how, name) => { try { require(path.join(here, name)); console.log(how + ' read'); } catch (e) { console.log(how + (e.code === 'MODULE_NOT_FOUND' ? ' nothing' : ' looked at')); } };
             const meets = list => list.some(f => /folder.s.json/.test(f));
             const child = env => cp.spawnSync(process.execPath, ['-e', "require('fs').readFileSync(process.argv[1])", file], { env }).status === 0;
             now('to the bottom', () => meets(fs.readdirSync(here, { recursive: true })));
             now('copied whole', () => { fs.cpSync(here, here + '-copy', { recursive: true, dereference: true }); return fs.existsSync(here + '-copy/folder/s.json'); });
-            now('require tries .json', () => require(path.join(here, 'lib')));
-            now('require tries index', () => require(path.join(here, 'pack')) === 1);
+            tries('require tries .json', 'lib');
+            tries('require tries index', 'pack');
             now('a child without options', () => child({ ...process.env, NODE_OPTIONS: undefined }));
             now('a child with its own', () => child({ NODE_OPTIONS: '--no-warnings' }));
             if (!windows) now('a program', () => cp.spawnSync(there + '/runs').status === 0);
@@ -127,7 +129,7 @@ class NoSharesTest {
             // a file to watch may come, so this one waits and is not told of an error
             fs.watchFile(file, { interval: 20 }, (now, before) => { console.log('watched ' + (now.size === 0 && before.size === 0 ? 'nothing' : 'read')); fs.unwatchFile(file); });
             setTimeout(() => fs.unwatchFile(file), 2000);
-            try { fs.watch(there, () => {}).close(); console.log('watch read'); } catch { console.log('watch nothing'); }
+            try { fs.watch(there, () => {}).close(); console.log('watch read'); } catch (e) { console.log(e.code === 'ENOENT' ? 'watch nothing' : 'watch gave nothing to close'); }
             """;
 
     /** Runs the guard's own text with Windows' rules for paths and a pretended disk, and says what each path comes to. */
@@ -292,6 +294,8 @@ class NoSharesTest {
         Map<String, String> unread = new java.util.HashMap<>();
         unread.put("c:\\p\\far", null);
         assertThat(asWindows("C:\\p", "C:\\s.js", unread, "C:\\p\\far\\f")).as("a link nobody can read").containsExactly("refused");
+        unread.put("c:\\p", null);
+        assertThat(asWindows("C:\\p", "C:\\s.js", unread, "C:\\p\\far\\f")).as("the project's own link is unread too").containsExactly("refused");
         String[] here = {"C:\\p\\a", "\\\\?\\C:\\p\\a", "..\\a", "D:/x/../y", "\\a", "\\\\?\\Volume{1}\\a"};
         assertThat(asWindows("C:\\p", "C:\\s.js", Map.of("c:\\p", "\\??\\D:\\real"), here)).containsOnly("opened");
         assertThat(asWindows("\\\\nas\\w", "C:\\s.js", Map.of(), "\\\\NAS\\w\\a", "\\\\evil\\s", "//?/UNC/nas/../evil/s")).as("a project on a share").containsExactly("opened", "refused", "refused");
