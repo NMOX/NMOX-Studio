@@ -114,7 +114,7 @@ Atajos que conviene aprender el primer día (también aparecen todos en la pesta
 
 **El árbol de archivos** es el Estudio de proyecto (⇧⌘E). Haz clic derecho en un archivo o una carpeta para Nuevo, Cortar, Copiar, Pegar, Eliminar y Renombrar y, como en el Explorer de VS Code, **Copiar ruta**, **Copiar ruta relativa** (relativa al proyecto) y **Mostrar en Finder** (**Mostrar en el Explorador de archivos** en Windows, **Abrir la carpeta contenedora** en Linux). Para el archivo que estás editando, **Edición ▸ Copiar ruta** (⌥⌘C, Ctrl+Alt+C en Windows y Linux) y **Edición ▸ Copiar ruta relativa** hacen lo mismo, también desde la terminal o el árbol, para el editor en el que escribiste por última vez.
 
-**Cambiar de proyecto es seguro:** si hay dispositivos en marcha (un servidor de desarrollo, un observador), el IDE pregunta antes de cambiar y los detiene con limpieza. Nada sigue ejecutándose a tus espaldas, nunca. Ni siquiera forzar el cierre del IDE puede dejar un proceso huérfano.
+**Cambiar de proyecto es seguro:** si hay dispositivos en marcha (un servidor de desarrollo, un observador), el IDE pregunta antes de cambiar y los detiene con limpieza. Al salir, el IDE detiene todo lo que arrancó. Un cierre forzado no puede: un programa al que matan no tiene tiempo de detener a otros, así que un servidor de desarrollo puede seguir en marcha.
 
 **Los experimentos** son la forma más rápida de probar una tecnología. **Archivo ▸ Nuevo experimento…** (⌥⌘K) elige una plantilla y genera un proyecto desechable en `~/.nmox/experiments`: sin git, sin recientes, ya confiado y con las dependencias instaladas, para que la **primera ejecución funcione**. Se abre con su propio recorrido `EXPERIMENT.md`, que te dice qué pulsar, qué archivo cambiar y dónde vive la inteligencia del IDE para esa tecnología. Conserva lo que prospere: **Archivo ▸ Experimentos…** ▸ **Promocionar…** lo saca e inicia git, **Duplicar** crea una copia para probar otro enfoque y **Descartar** elimina el resto. El estante muestra la edad de cada uno y su coste real en disco. ¿Prefieres el camino guiado? El diálogo presenta los 93 espacios de aprendizaje.
 
@@ -175,7 +175,7 @@ El rack es el corazón del producto. Cada herramienta de tu flujo de trabajo —
 
 KVASIR responde en el idioma en que está configurado NMOX Studio.
 
-**Elige tu IA y pon tu clave.** KVASIR funciona con **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)** — tu clave, tu elección. Pulsa **KEY…** para escoger el proveedor y pegar su clave; la elección se recuerda y la clave vive solo en el llavero del sistema operativo. También se leen las variables de entorno habituales de cada proveedor, y una clave guardada gana a una del entorno.
+**Elige tu IA y pon tu clave.** KVASIR funciona con **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)** — tu clave, tu elección. Pulsa **KEY…** para escoger el proveedor y pegar su clave; la elección se recuerda y la clave vive en el llavero del sistema operativo (en Windows, cifrada en los ajustes de la aplicación). También se leen las variables de entorno habituales de cada proveedor, y una clave guardada gana a una del entorno.
 
 **O tu propio servidor de modelos.** La cuarta opción de la misma lista es un servidor de modelos propio (Ollama, LM Studio, cualquiera compatible con OpenAI): da su dirección y el nombre de un modelo. No hace falta clave salvo que tu servidor la pida. El `http://` sin cifrar solo se acepta para esta máquina (`localhost`, `127.0.0.1`, `[::1]`); cualquier otro host debe ser `https://`. El consentimiento nombra el servidor, y se vuelve a pedir cuando la dirección cambia a otro.
 
@@ -296,7 +296,7 @@ Colecciones, peticiones, entornos con `{{variables}}` y pruebas, guardado en `.n
 
 ### Estudio de bases de datos (⌥⌘7)
 
-SQLite, PostgreSQL, MySQL, MariaDB, MongoDB y CouchDB, con sus controladores incluidos y las contraseñas solo en el llavero. La consola conoce el motor, cada sentencia trae su propia rejilla de resultados, y las filas se editan en la propia rejilla cuando hay clave primaria — con vista previa de las UPDATE exactas antes de aplicarlas, y una razón honesta cuando algo es de solo lectura. Exporta a CSV o JSON, con las fórmulas neutralizadas.
+SQLite, PostgreSQL, MySQL, MariaDB, MongoDB y CouchDB, con sus controladores incluidos y las contraseñas en el llavero. La consola conoce el motor, cada sentencia trae su propia rejilla de resultados, y las filas se editan en la propia rejilla cuando hay clave primaria — con vista previa de las UPDATE exactas antes de aplicarlas, y una razón honesta cuando algo es de solo lectura. Exporta a CSV o JSON, con las fórmulas neutralizadas.
 
 ### Estudio de contratos (⌥⌘6)
 
@@ -472,9 +472,9 @@ Todo lo que el IDE guarda de un proyecto es un archivo JSON legible en la raíz 
 | Archivo | Qué lleva dentro | ¿Versionarlo? |
 |---|---|---|
 | `.nmoxapi.json` | Colecciones, peticiones, entornos y pruebas del Estudio de API | **Sí** — tu compañero recibe todo tu espacio de trabajo |
-| `.nmoxdb.json` | Conexiones, consultas guardadas e historial | **Sí** — las contraseñas *nunca* están ahí (solo en el llavero) |
-| `.nmoxweb3.json` | Redes y libreta de direcciones del Estudio de contratos | **Sí** — las URL secretas *nunca* están ahí (solo en el llavero) |
-| `.nmoxinfra.json` | El lienzo de infraestructura: nodos, cables y propiedades | **Sí** — los tokens *nunca* están ahí (solo en el llavero) |
+| `.nmoxdb.json` | Conexiones, consultas guardadas e historial | **Sí** — las contraseñas *nunca* están ahí (están en el llavero) |
+| `.nmoxweb3.json` | Redes y libreta de direcciones del Estudio de contratos | **Sí** — las URL secretas *nunca* están ahí (están en el llavero) |
+| `.nmoxinfra.json` | El lienzo de infraestructura: nodos, cables y propiedades | **Sí** — los tokens *nunca* están ahí (están en el llavero) |
 | `.nmoxtasks.json` | El Tablero de tareas: columnas, tarjetas y límites | **Sí** — el equipo comparte un tablero; ignóralo si lo quieres personal |
 | `.gas-snapshot` | Las referencias de gas de Foundry (GOVERNOR las vigila) | **Sí** — así se cazan las regresiones de gas en la revisión |
 | `.env` | Tus variables de entorno | **No** — para eso existe `.env` |

@@ -114,7 +114,7 @@ Sie kommen von VS Code? [Von VS Code kommend](coming-from-vscode.de.md) ordnet d
 
 **Der Dateibaum** ist das Projekt-Studio (⇧⌘E). Ein Rechtsklick auf eine Datei oder einen Ordner bietet Neu, Ausschneiden, Kopieren, Einfügen, Löschen und Umbenennen und — wie im Explorer von VS Code — **Pfad kopieren**, **Relativen Pfad kopieren** (relativ zum Projekt) und **Im Finder anzeigen** (**Im Datei-Explorer anzeigen** unter Windows, **Übergeordneten Ordner öffnen** unter Linux). Für die Datei, die Sie bearbeiten, tun **Bearbeiten ▸ Pfad kopieren** (⌥⌘C, Strg+Alt+C unter Windows und Linux) und **Bearbeiten ▸ Relativen Pfad kopieren** dasselbe — auch aus dem Terminal oder dem Baum heraus, für den Editor, in dem Sie zuletzt getippt haben.
 
-**Der Projektwechsel ist sicher:** Laufen Geräte (ein Entwicklungsserver, ein Watcher), fragt die IDE vor dem Wechsel und fährt sie sauber herunter. Nichts läuft hinter Ihrem Rücken weiter, nie. Selbst ein erzwungenes Beenden der IDE kann keinen Prozess verwaisen lassen.
+**Der Projektwechsel ist sicher:** Laufen Geräte (ein Entwicklungsserver, ein Watcher), fragt die IDE vor dem Wechsel und fährt sie sauber herunter. Beim Beenden hält die IDE alles an, was sie gestartet hat. Bei einem erzwungenen Beenden kann sie das nicht: Ein Programm, das abgeschossen wird, hält nichts mehr an, und ein Entwicklungsserver läuft dann womöglich weiter.
 
 **Experimente** sind der schnellste Weg, einen Stack auszuprobieren. **Datei ▸ Neues Experiment…** (⌥⌘K) wählt eine Vorlage und erzeugt ein Wegwerfprojekt unter `~/.nmox/experiments`: kein Git, keine zuletzt geöffneten Einträge, bereits vertraut, Abhängigkeiten installiert — damit der **erste Start einfach funktioniert**. Es öffnet sich mit seinem eigenen `EXPERIMENT.md`-Rundgang, der sagt, was zu drücken ist, welche Datei zu ändern ist und wo die IDE-Intelligenz für diesen Stack wohnt. Behalten Sie, woraus etwas wird: **Datei ▸ Experimente…** ▸ **Übernehmen** holt es heraus und legt ein Git-Repository an, **Duplizieren** legt eine Kopie für einen zweiten Ansatz daneben, **Verwerfen** räumt den Rest weg. Das Regal zeigt das Alter jedes Eintrags und seine gemessenen Speicherkosten. Lieber der geführte Weg? Der Dialog stellt die 93 Lernräume voran.
 
@@ -175,7 +175,7 @@ Das Rack ist das Herz des Produkts. Jedes Werkzeug Ihres Arbeitsablaufs — npm,
 
 KVASIR antwortet in der Sprache, auf die NMOX Studio eingestellt ist.
 
-**Wählen Sie Ihre KI, hinterlegen Sie Ihren Schlüssel.** KVASIR arbeitet mit **Claude (Anthropic)**, **ChatGPT (OpenAI)** oder **Gemini (Google)** — Ihr Schlüssel, Ihre Wahl. Drücken Sie **KEY…**, um den Anbieter zu wählen und seinen Schlüssel einzufügen; die Wahl wird gemerkt, und der Schlüssel wohnt allein im Schlüsselbund des Systems. Die üblichen Umgebungsvariablen jedes Anbieters werden ebenfalls gelesen, und ein hinterlegter Schlüssel schlägt einen aus der Umgebung.
+**Wählen Sie Ihre KI, hinterlegen Sie Ihren Schlüssel.** KVASIR arbeitet mit **Claude (Anthropic)**, **ChatGPT (OpenAI)** oder **Gemini (Google)** — Ihr Schlüssel, Ihre Wahl. Drücken Sie **KEY…**, um den Anbieter zu wählen und seinen Schlüssel einzufügen; die Wahl wird gemerkt, und der Schlüssel wohnt im Schlüsselbund des Systems (unter Windows verschlüsselt in den Einstellungen der App). Die üblichen Umgebungsvariablen jedes Anbieters werden ebenfalls gelesen, und ein hinterlegter Schlüssel schlägt einen aus der Umgebung.
 
 **Oder Ihr eigener Modellserver.** Die vierte Wahl in derselben Liste ist ein eigener Modellserver (Ollama, LM Studio, alles OpenAI-Kompatible): Geben Sie seine Adresse und einen Modellnamen an. Ein Schlüssel ist nur nötig, wenn Ihr Server einen verlangt. Einfaches `http://` wird nur für diesen Rechner angenommen (`localhost`, `127.0.0.1`, `[::1]`); jeder andere Host muss `https://` sein. Die Einwilligung nennt den Server und wird erneut erfragt, wenn die Adresse auf einen anderen zeigt.
 
@@ -296,7 +296,7 @@ Sammlungen, Anfragen, Umgebungen mit `{{Variablen}}` und Tests, gesichert in `.n
 
 ### Datenbank-Studio (⌥⌘7)
 
-SQLite, PostgreSQL, MySQL, MariaDB, MongoDB und CouchDB, mit mitgelieferten Treibern und Kennwörtern allein im Schlüsselbund. Die Konsole kennt die Maschine, jede Anweisung hat ihr eigenes Ergebnisgitter, und Zeilen lassen sich im Gitter selbst bearbeiten, sofern ein Primärschlüssel da ist — mit einer Vorschau der genauen UPDATEs vor dem Anwenden und einem ehrlichen Grund, wenn etwas nur lesbar ist. Ausgabe als CSV oder JSON, Formeln entschärft.
+SQLite, PostgreSQL, MySQL, MariaDB, MongoDB und CouchDB, mit mitgelieferten Treibern und Kennwörtern im Schlüsselbund. Die Konsole kennt die Maschine, jede Anweisung hat ihr eigenes Ergebnisgitter, und Zeilen lassen sich im Gitter selbst bearbeiten, sofern ein Primärschlüssel da ist — mit einer Vorschau der genauen UPDATEs vor dem Anwenden und einem ehrlichen Grund, wenn etwas nur lesbar ist. Ausgabe als CSV oder JSON, Formeln entschärft.
 
 ### Smart-Contract-Studio (⌥⌘6)
 
@@ -472,9 +472,9 @@ Alles, was die IDE zu einem Projekt aufbewahrt, ist eine lesbare JSON-Datei in d
 | Datei | Was darin steht | Einchecken? |
 |---|---|---|
 | `.nmoxapi.json` | Sammlungen, Anfragen, Umgebungen und Tests des API-Studios | **Ja** — Ihr Gegenüber bekommt Ihren ganzen Arbeitsstand |
-| `.nmoxdb.json` | Verbindungen, gespeicherte Abfragen und Verlauf | **Ja** — Passwörter stehen *nie* darin (nur im Schlüsselbund) |
-| `.nmoxweb3.json` | Netze und Adressbuch des Vertrags-Studios | **Ja** — geheime URLs stehen *nie* darin (nur im Schlüsselbund) |
-| `.nmoxinfra.json` | Die Infrastruktur-Leinwand: Knoten, Verdrahtung, Eigenschaften | **Ja** — Zugriffsmarken stehen *nie* darin (nur im Schlüsselbund) |
+| `.nmoxdb.json` | Verbindungen, gespeicherte Abfragen und Verlauf | **Ja** — Passwörter stehen *nie* darin (sondern im Schlüsselbund) |
+| `.nmoxweb3.json` | Netze und Adressbuch des Vertrags-Studios | **Ja** — geheime URLs stehen *nie* darin (sondern im Schlüsselbund) |
+| `.nmoxinfra.json` | Die Infrastruktur-Leinwand: Knoten, Verdrahtung, Eigenschaften | **Ja** — Zugriffsmarken stehen *nie* darin (sondern im Schlüsselbund) |
 | `.nmoxtasks.json` | Die Aufgabentafel: Spalten, Karten, Grenzen | **Ja** — das Team teilt eine Tafel; ignorieren Sie sie, wenn sie persönlich bleiben soll |
 | `.gas-snapshot` | Foundrys Gas-Bezugswerte (GOVERNOR wacht darüber) | **Ja** — so werden Gas-Rückschritte in der Durchsicht gefunden |
 | `.env` | Ihre Umgebungsvariablen | **Nein** — genau dafür gibt es `.env` |

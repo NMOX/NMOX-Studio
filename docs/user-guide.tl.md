@@ -114,7 +114,7 @@ Galing sa VS Code? Itinutugma ng [Galing sa VS Code](coming-from-vscode.tl.md) a
 
 **Ang puno ng file** ay ang Studio ng Proyekto (⇧⌘E). I-right-click ang isang file o folder para sa Bago, Gupitin, Kopyahin, I-paste, Tanggalin at Palitan ang pangalan, at — gaya ng Explorer ng VS Code — **Kopyahin ang Path**, **Kopyahin ang Relative Path** (kaugnay ng proyekto) at **Ipakita sa Finder** (**Ipakita sa File Explorer** sa Windows, **Buksan ang Folder na Kinalalagyan** sa Linux). Para sa file na ine-edit mo, ganoon din ang ginagawa ng **Baguhin ▸ Kopyahin ang Path** (⌥⌘C, Ctrl+Alt+C sa Windows at Linux) at ng **Baguhin ▸ Kopyahin ang Relative Path** — mula rin sa terminal o sa puno, para sa editor na huli mong tinipahan.
 
-**Ligtas ang paglipat:** kung may tumatakbong mga kagamitan (isang development server, isang tagamasid), nagtatanong ang IDE bago lumipat at malinis itong pinapatay. Walang patuloy na tumatakbo sa likod mo — kailanman. Kahit ang sapilitang pagsasara ng IDE ay hindi makakaiwan ng ulilang proseso.
+**Ligtas ang paglipat:** kung may tumatakbong mga kagamitan (isang development server, isang tagamasid), nagtatanong ang IDE bago lumipat at malinis itong pinapatay. Sa paglabas, pinapatay ng IDE ang lahat ng sinimulan nito. Hindi nito magagawa iyon sa sapilitang pagsasara: walang oras ang pinatay na programa para patayin ang iba, kaya maaaring tumakbo pa ang isang development server.
 
 **Ang mga eksperimento** ang pinakamabilis na paraan para subukan ang isang stack. Ang **Talaksan ▸ Bagong Eksperimento…** (⌥⌘K) ay pumipili ng template at gumagawa ng pansamantalang proyekto sa `~/.nmox/experiments`: walang git, walang kamakailan, pinagkakatiwalaan na, nakainstall na ang mga dependency — para **gumana agad ang unang Patakbuhin**. Bumubukas ito sa sarili nitong gabay na `EXPERIMENT.md`, na nagsasabi kung ano ang pipindutin, aling file ang babaguhin, at kung saan naroon ang talino ng IDE para sa stack na iyon. Itago ang nagiging kapaki-pakinabang: **Talaksan ▸ Mga Eksperimento…** ▸ **I-promote…** ang naglalabas nito at nag-uumpisa ng git, **I-duplicate** ang gumagawa ng kopya sa tabi para sa pangalawang paraan, at **Itapon…** ang nag-aalis ng iba. Ipinapakita ng istante ang edad ng bawat isa at ang nasukat nitong laki sa disk. Mas gusto mo ang gabay na landas? Inuuna ng dialog ang 93 espasyo ng pagkatuto.
 
@@ -175,7 +175,7 @@ Ang **KVASIR** ay tulong ng AI sa paraan ng rack: isang kagamitang nagpapaliwana
 
 Sumasagot ang KVASIR sa wikang nakatakda sa NMOX Studio.
 
-**Piliin ang iyong AI, ilagay ang iyong susi.** Gumagana ang KVASIR sa **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)** — iyong susi, iyong pili. Pindutin ang **KEY…** upang piliin ang tagapaglaan at idikit ang susi nito; naaalala ang pinili, at nakatira ang susi sa keychain lamang ng operating system. Binabasa rin ang karaniwang mga environment variable ng bawat tagapaglaan, at nananaig ang naimbak na susi sa isang mula sa kapaligiran.
+**Piliin ang iyong AI, ilagay ang iyong susi.** Gumagana ang KVASIR sa **Claude (Anthropic)**, **ChatGPT (OpenAI)** o **Gemini (Google)** — iyong susi, iyong pili. Pindutin ang **KEY…** upang piliin ang tagapaglaan at idikit ang susi nito; naaalala ang pinili, at nakatira ang susi sa keychain ng operating system (sa Windows, naka-encrypt sa mga setting ng app). Binabasa rin ang karaniwang mga environment variable ng bawat tagapaglaan, at nananaig ang naimbak na susi sa isang mula sa kapaligiran.
 
 **O ang sarili mong model server.** Ang ikaapat na pagpipilian sa parehong listahan ay ang sarili mong model server (Ollama, LM Studio, anumang compatible sa OpenAI): ibigay ang address nito at ang pangalan ng model. Hindi kailangan ng susi maliban kung hinihingi ito ng server mo. Ang payak na `http://` ay tinatanggap para sa makinang ito lamang (`localhost`, `127.0.0.1`, `[::1]`); `https://` dapat ang anumang ibang host. Pinapangalanan ng pahintulot ang server, at hinihingi itong muli kapag lumipat ang address sa ibang server.
 
@@ -296,7 +296,7 @@ Ang **Gumamit ng OAuth 2 Sign-In** sa tab na “Auth” ay nagpapadala ng token 
 
 ### Studio ng Database (⌥⌘7)
 
-SQLite, PostgreSQL, MySQL, MariaDB, MongoDB at CouchDB, kasama na ang mga driver at ang mga password sa keychain lamang. Kilala ng console ang makina, may sariling grid ng resulta ang bawat pahayag, at ang mga hanay ay ine-edit sa mismong grid kapag may pangunahing susi — may silip sa mismong mga UPDATE bago ilapat, at may tapat na dahilan kapag basahin-lamang ang isang bagay. Mag-export sa CSV o JSON, na pinawalang-bisa ang mga pormula.
+SQLite, PostgreSQL, MySQL, MariaDB, MongoDB at CouchDB, kasama na ang mga driver at ang mga password sa keychain. Kilala ng console ang makina, may sariling grid ng resulta ang bawat pahayag, at ang mga hanay ay ine-edit sa mismong grid kapag may pangunahing susi — may silip sa mismong mga UPDATE bago ilapat, at may tapat na dahilan kapag basahin-lamang ang isang bagay. Mag-export sa CSV o JSON, na pinawalang-bisa ang mga pormula.
 
 ### Studio ng Kontrata (⌥⌘6)
 
@@ -472,9 +472,9 @@ Lahat ng itinatago ng IDE tungkol sa isang proyekto ay mababasang talaksang JSON
 | Talaksan | Ano ang laman | Isama sa imbakan? |
 |---|---|---|
 | `.nmoxapi.json` | Mga koleksyon, kahilingan, kapaligiran, at pagsubok ng Studio ng API | **Oo** — makukuha ng kasama ninyo ang buong lugar ng inyong trabaho |
-| `.nmoxdb.json` | Mga koneksyon, naitagong tanong, at kasaysayan | **Oo** — *hindi kailanman* naroon ang mga hudyat (nasa susian lamang) |
-| `.nmoxweb3.json` | Mga network at aklat ng adres ng Studio ng Kontrata | **Oo** — *hindi kailanman* naroon ang lihim na adres (nasa susian lamang) |
-| `.nmoxinfra.json` | Ang lienso ng imprastruktura: buko, kableng, at katangian | **Oo** — *hindi kailanman* naroon ang mga token (nasa susian lamang) |
+| `.nmoxdb.json` | Mga koneksyon, naitagong tanong, at kasaysayan | **Oo** — *hindi kailanman* naroon ang mga hudyat (nasa keychain) |
+| `.nmoxweb3.json` | Mga network at aklat ng adres ng Studio ng Kontrata | **Oo** — *hindi kailanman* naroon ang lihim na adres (nasa keychain) |
+| `.nmoxinfra.json` | Ang lienso ng imprastruktura: buko, kableng, at katangian | **Oo** — *hindi kailanman* naroon ang mga token (nasa keychain) |
 | `.nmoxtasks.json` | Ang Pisara ng Gawain: hanay, kard, at hangganan | **Oo** — iisang pisara ang hawak ng pangkat; huwag isama kung nais pansarili |
 | `.gas-snapshot` | Ang panukat ng gas ng Foundry (binabantayan ito ng GOVERNOR) | **Oo** — gayon nahuhuli ang paurong na gas sa pagsusuri |
 | `.env` | Ang inyong mga pabago ng kapaligiran | **Hindi** — iyan mismo ang dahilan ng `.env` |

@@ -114,7 +114,7 @@ Vindo do VS Code? [Vindo do VS Code](coming-from-vscode.pt.md) mapeia os atalhos
 
 **A árvore de arquivos** é o Estúdio de projeto (⇧⌘E). Clique com o botão direito num arquivo ou numa pasta para Novo, Recortar, Copiar, Colar, Excluir e Renomear e, como no Explorer do VS Code, **Copiar caminho**, **Copiar caminho relativo** (relativo ao projeto) e **Mostrar no Finder** (**Mostrar no Explorador de Arquivos** no Windows, **Abrir a pasta que contém** no Linux). Para o arquivo que você está editando, **Editar ▸ Copiar caminho** (⌥⌘C, Ctrl+Alt+C no Windows e no Linux) e **Editar ▸ Copiar caminho relativo** fazem o mesmo — também a partir do terminal ou da árvore, para o editor em que você digitou por último.
 
-**Trocar de projeto é seguro:** se há dispositivos rodando (um servidor de desenvolvimento, um observador), a IDE pergunta antes de trocar e os desliga com limpeza. Nada continua rodando pelas suas costas, nunca. Nem forçar o encerramento da IDE deixa um processo órfão.
+**Trocar de projeto é seguro:** se há dispositivos rodando (um servidor de desenvolvimento, um observador), a IDE pergunta antes de trocar e os desliga com limpeza. Ao sair, a IDE para tudo o que iniciou. Num encerramento forçado ela não consegue: um programa que é morto não tem tempo de parar os outros, então um servidor de desenvolvimento pode continuar rodando.
 
 **Experimentos** são o jeito mais rápido de experimentar uma pilha. **Arquivo ▸ Novo experimento…** (⌥⌘K) escolhe um modelo e gera um projeto descartável em `~/.nmox/experiments`: sem git, sem recentes, já confiado, dependências instaladas — para que a **primeira execução simplesmente funcione**. Ele abre no próprio roteiro `EXPERIMENT.md`, que diz o que apertar, qual arquivo mudar e onde mora a inteligência da IDE para aquela pilha. Guarde o que virar alguma coisa: **Arquivo ▸ Experimentos…** ▸ **Promover** o tira de lá e inicia o git, **Duplicar** cria uma cópia ao lado para uma segunda abordagem, **Descartar** limpa o resto. A prateleira mostra a idade de cada um e seu custo medido em disco. Prefere o caminho guiado? A caixa de diálogo põe à frente os 93 espaços de aprendizado.
 
@@ -175,7 +175,7 @@ O rack é o coração do produto. Cada ferramenta do seu fluxo de trabalho — n
 
 O KVASIR responde no idioma configurado no NMOX Studio.
 
-**Escolha sua IA, ponha sua chave.** O KVASIR funciona com **Claude (Anthropic)**, **ChatGPT (OpenAI)** ou **Gemini (Google)** — sua chave, sua escolha. Aperte **KEY…** para escolher o provedor e colar a chave dele; a escolha fica lembrada e a chave mora só no chaveiro do sistema operacional. As variáveis de ambiente usuais de cada provedor também são lidas, e uma chave guardada vence uma do ambiente.
+**Escolha sua IA, ponha sua chave.** O KVASIR funciona com **Claude (Anthropic)**, **ChatGPT (OpenAI)** ou **Gemini (Google)** — sua chave, sua escolha. Aperte **KEY…** para escolher o provedor e colar a chave dele; a escolha fica lembrada e a chave mora no chaveiro do sistema operacional (no Windows, criptografada nas configurações do aplicativo). As variáveis de ambiente usuais de cada provedor também são lidas, e uma chave guardada vence uma do ambiente.
 
 **Ou o seu próprio servidor de modelos.** A quarta opção da mesma lista é um servidor de modelos seu (Ollama, LM Studio, qualquer um compatível com OpenAI): informe o endereço dele e o nome de um modelo. Não é preciso chave, a menos que o seu servidor peça uma. O `http://` simples só é aceito para esta máquina (`localhost`, `127.0.0.1`, `[::1]`); qualquer outro host precisa ser `https://`. O consentimento nomeia o servidor, e é pedido de novo quando o endereço muda para outro.
 
@@ -296,7 +296,7 @@ Coleções, requisições, ambientes com `{{variáveis}}` e testes, salvos em `.
 
 ### Estúdio de banco de dados (⌥⌘7)
 
-SQLite, PostgreSQL, MySQL, MariaDB, MongoDB e CouchDB, com os drivers inclusos e as senhas só no chaveiro. O console conhece o motor, cada instrução tem sua própria grade de resultados, e as linhas se editam na própria grade quando há chave primária — com prévia dos UPDATEs exatos antes de aplicar, e um motivo honesto quando algo é somente leitura. Exporta para CSV ou JSON, com as fórmulas neutralizadas.
+SQLite, PostgreSQL, MySQL, MariaDB, MongoDB e CouchDB, com os drivers inclusos e as senhas no chaveiro. O console conhece o motor, cada instrução tem sua própria grade de resultados, e as linhas se editam na própria grade quando há chave primária — com prévia dos UPDATEs exatos antes de aplicar, e um motivo honesto quando algo é somente leitura. Exporta para CSV ou JSON, com as fórmulas neutralizadas.
 
 ### Estúdio de contratos (⌥⌘6)
 
@@ -472,9 +472,9 @@ Tudo o que o IDE guarda de um projeto é um arquivo JSON legível na raiz do pro
 | Arquivo | O que tem dentro | Versionar? |
 |---|---|---|
 | `.nmoxapi.json` | Coleções, requisições, ambientes e testes do Estúdio de API | **Sim** — o colega recebe toda a sua bancada |
-| `.nmoxdb.json` | Conexões, consultas salvas e histórico | **Sim** — as senhas *nunca* estão ali (só no chaveiro) |
-| `.nmoxweb3.json` | Redes e caderno de endereços do Estúdio de contratos | **Sim** — os endereços secretos *nunca* estão ali (só no chaveiro) |
-| `.nmoxinfra.json` | A tela de infraestrutura: nós, fiação, propriedades | **Sim** — os tokens *nunca* estão ali (só no chaveiro) |
+| `.nmoxdb.json` | Conexões, consultas salvas e histórico | **Sim** — as senhas *nunca* estão ali (ficam no chaveiro) |
+| `.nmoxweb3.json` | Redes e caderno de endereços do Estúdio de contratos | **Sim** — os endereços secretos *nunca* estão ali (ficam no chaveiro) |
+| `.nmoxinfra.json` | A tela de infraestrutura: nós, fiação, propriedades | **Sim** — os tokens *nunca* estão ali (ficam no chaveiro) |
 | `.nmoxtasks.json` | O Quadro de tarefas: colunas, cartões, limites | **Sim** — o time divide um quadro; ignore se quiser pessoal |
 | `.gas-snapshot` | As referências de gás do Foundry (o GOVERNOR vigia) | **Sim** — é assim que as regressões de gás aparecem na revisão |
 | `.env` | As suas variáveis de ambiente | **Não** — é exatamente para isso que existe o `.env` |
