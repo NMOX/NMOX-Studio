@@ -53,6 +53,8 @@ It was two tests.
   not say why. On some of GitHub's Windows machines Docker's service stands
   still: one of ten that were asked four times each. The test says now what
   Docker answered, and both workflows start the service first.
+  Started, its first answer once took longer than the eight seconds the test
+  allowed, in one Windows build of nine; the test allows thirty.
 
 ## Closed by 3.24.23 (2027-01-01)
 

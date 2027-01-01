@@ -16,7 +16,8 @@ class DockerIntegrationTest {
 
     @BeforeAll
     static void requireDaemon() throws Exception {
-        DockerClient.Result asked = DockerClient.getDefault().run(8, "version", "--format", "{{.Server.Version}}");
+        // the first answer on a busy Windows machine took longer than eight seconds; where there is no daemon it is refused at once
+        DockerClient.Result asked = DockerClient.getDefault().run(30, "version", "--format", "{{.Server.Version}}");
         assumeTrue(asked.ok() && !asked.stdout().isBlank(),
                 () -> "no docker daemon answers: exit " + asked.exit() + ", " + asked.stderr().strip());
     }
