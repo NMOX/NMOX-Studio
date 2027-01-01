@@ -76,7 +76,7 @@ class NoSharesTest {
             (async () => {
               now('require', () => require(file));
               now('require.resolve', () => require.resolve('./s.json', { paths: [there] }));
-              now('glob', () => fs.globSync([path.join(process.cwd(), 'nothing'), file]).length);
+              now('glob', () => fs.globSync(['nothing', file.replaceAll(path.sep, '/')]).length); // a backslash is no separator in a pattern
               now('glob-from', () => fs.globSync('*.json', { cwd: there }).length);
               now('spawnSync', () => !cp.spawnSync(...quiet, { cwd: there }).error);
               said('spawn', await ended(cp.spawn(...quiet, { cwd: there })));
