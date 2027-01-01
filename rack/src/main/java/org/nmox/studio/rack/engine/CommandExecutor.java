@@ -75,12 +75,6 @@ public final class CommandExecutor {
         }
     }
 
-    /** {@code process} is ended when the app ends, should it run by then. */
-    static void endsWithTheApp(Process process) {
-        LIVE.add(process);
-        process.onExit().thenRun(() -> LIVE.remove(process));
-    }
-
     /**
      * The shutdown hook's body, callable directly by tests. Snapshot every
      * live tree first, TERM them all, then spend ONE bounded grace across
@@ -180,7 +174,9 @@ public final class CommandExecutor {
             // the JVM-exit reaper tracks every spawn until the OS reports
             // it gone; onExit rides the JDK's process-reaper thread, so
             // the set shrinks even for lanes that never call waitFor
-            endsWithTheApp(process);
+            LIVE.add(process);
+            Process spawned = process;
+            process.onExit().thenRun(() -> LIVE.remove(spawned));
         } catch (IOException | RuntimeException ex) {
             // RuntimeException too: ProcessBuilder refuses an environment
             // name holding '=' (on POSIX) or a NUL, and a NUL in a value, with an

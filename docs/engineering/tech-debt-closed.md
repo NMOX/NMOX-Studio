@@ -47,7 +47,8 @@ The space before a nested bracket could be a character of the group or the
 start of the call, so a bracket that is never closed doubled the time. A run of
 whitespace goes one way now (`scripts/rewrite-grammar-lookbehinds.py`).
 
-- **What is matched is the same:** old against new, place and every group, on
+- **What is matched is the same:** old against new, place and every group a
+  colour is taken from, on
   1,120,000 random lines of brackets, names and spaces, and on 400,000 for C++.
   A rewrite made wrong on purpose differed 120 times in 112,000.
 - **C++ had one too**, in a lambda's capture list, and nobody had seen it. It
@@ -84,8 +85,9 @@ Found while package S1 read SpotBugs' 79 findings about threads.
   on a worker. Opening the shelf and adding a device still read that one small
   folder, which is the person's own.
 - `saveTo` goes through `PlainStatus.text`.
-- A REPL taken out of the rack is ended on the lane STOP uses, and is one of
-  the processes that `CommandExecutor` ends when the app ends.
+- A REPL taken out of the rack is ended on the lane STOP uses, and is ended
+  with the app as any other (`InteractiveProcess.stopAllNow`): its input closes
+  first, so a program with an unwritten file can write it.
 
 ### 173. Run Container in the Dockerize tab reads the project on the event thread
 Status: closed v3.24.22

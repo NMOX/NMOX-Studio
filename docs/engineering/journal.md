@@ -35,8 +35,10 @@ switches (157) and the C# line that held the editor (186).
 3. **The sweep found the second one.** The item named C#. Timing every pattern
    of every grammar took a second, and C++ had the same in another shape.
 4. **A wait that is moved needs its end watched.** A REPL that ends on a worker
-   can outlive the app when the app ends first. It had to be told to the class
-   that ends what is left.
+   can outlive the app when the app ends first. The first build gave it to the
+   class that ends what is left, which begins with the TERM: a file the program
+   still held was empty in five quits of five. The test asked only whether the
+   program was gone, and the review asked what it had left behind.
 
 ## 2026-12-31: v3.24.21
 

@@ -641,7 +641,7 @@ public class ReplDevice extends RackDevice {
     public void dispose() {
         InteractiveProcess left = session;
         if (left != null) {
-            stopLane.execute(left::stop); // the window does not wait for it, and quitting ends it (CommandExecutor)
+            stopLane.execute(left::stop); // the window does not wait for it, and quitting ends it too (InteractiveProcess)
         }
         super.dispose();
     }

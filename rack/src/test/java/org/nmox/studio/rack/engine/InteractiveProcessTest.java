@@ -369,20 +369,59 @@ class InteractiveProcessTest {
         assertThat(repl.isAlive()).isFalse();
     }
 
+    /** An app that starts a session, types a line into it and quits; nobody stops the session. */
+    public static final class Quits {
+
+        public static void main(String[] args) throws Exception {
+            java.util.concurrent.CountDownLatch up = new java.util.concurrent.CountDownLatch(1);
+            InteractiveProcess session = InteractiveProcess.start(
+                    org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Remembers.class, args[0]),
+                    null, line -> up.countDown(), line -> {
+                    }, code -> {
+                    });
+            session.gracesForTest(60_000, 60_000); // on a slow machine too, only the end of its input may end it
+            up.await();
+            session.send("typed and not written yet");
+            System.exit(0);
+        }
+    }
+
     @Test
-    @DisplayName("quitting the app ends a session that nobody in the rack holds any more")
+    @DisplayName("quitting the app lets a session finish: what its program had not written yet is written")
+    void quittingLetsItFinish(@TempDir Path dir) throws Exception {
+        Path kept = dir.resolve("kept.txt");
+        Process app = new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(), "-Djava.awt.headless=true",
+                "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
+                Quits.class.getName(), kept.toString())
+                .redirectErrorStream(true).redirectOutput(dir.resolve("said.txt").toFile()).start();
+        assertThat(app.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        long limit = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(20);
+        while (!(Files.exists(kept) && Files.size(kept) > 0)) {
+            assertThat(System.nanoTime()).as("nothing was written; the app said: " + Files.readString(dir.resolve("said.txt"))).isLessThan(limit);
+            java.util.concurrent.locks.LockSupport.parkNanos(20_000_000);
+        }
+        assertThat(Files.readString(kept)).isEqualTo("typed and not written yet\n");
+    }
+
+    @Test
+    @DisplayName("the commands' reaper leaves a session alone, and its own asks before it ends one")
     void endsWithTheApp() throws Exception {
         InteractiveProcess session = InteractiveProcess.start(
-                org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Waits.class, "up"),
+                org.nmox.studio.rack.JavaChild.command(org.nmox.studio.rack.JavaChild.Repeats.class),
                 org.nmox.studio.rack.TrustedTempFolders.root(), line -> {
                 }, line -> {
                 }, code -> {
                 });
+        session.gracesForTest(60_000, 60_000); // however slow the machine, it is the end of input that ends it
         try {
-            assertThat(session.isAlive()).isTrue();
             CommandExecutor.reapLiveNow();
+            assertThat(session.isAlive()).as("the commands' reaper begins with the TERM").isTrue();
+            InteractiveProcess.stopAllNow();
+            session.stop();
             assertThat(session.isAlive()).isFalse();
+            assertThat(session.rungsTaken()).as("it was asked, and went by itself").containsOnly(InteractiveProcess.Rung.EOF);
         } finally {
+            session.gracesForTest(1, 1);
             session.stop();
         }
     }

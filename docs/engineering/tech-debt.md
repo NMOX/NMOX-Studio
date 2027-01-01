@@ -130,6 +130,17 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.22 (2027-01-01)
+
+### 189. Lines without an open bracket that still double the time
+Status: open [correctness] A line of C# with `List` and `[] ` fourteen times behind it, or of C++ with `class A` and fourteen `*`, takes more than a second to colour, and twice as long for each one more.
+
+Found by the review of item 186, and older than it. Nobody writes such a line,
+and a generated file could hold one. `GrammarRegexesCompileGateTest.nothingDoubles`
+begins each line with `x = `, so it does not reach these rules; 22 other
+beginnings were tried on C# and C++ only. The cure is the same: one way for
+each character.
+
 ## Added by 3.24.19 (2026-12-31)
 
 ## Added by 3.24.16 (2026-12-31)
