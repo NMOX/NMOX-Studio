@@ -1110,6 +1110,7 @@ final class Journeys {
             Map.entry("org.nmox.studio.rack.devices.CommandProbe", "the rack's devices ask it for a tool's version: rack() presses them"),
             Map.entry("org.nmox.studio.rack.engine.InteractiveProcess", "the REPL's START: rack() presses it"),
             Map.entry("org.nmox.studio.rack.service.GitStatusLine", "nobody presses it: it reads the repository when a project opens, which is every journey here"),
+            Map.entry("org.nmox.studio.rack.service.FilterPasses", "JGit's own way in, for a submodule or a file changed in the IDE, and only where the repository is trusted; merged() presses the way a command takes"),
             Map.entry("org.nmox.studio.rack.service.GitPullRequests", "it asks GitHub, and a journey uses no network"),
             Map.entry("org.nmox.studio.core.trust.GitWhere", "nobody presses it: the same reading"),
             Map.entry("org.nmox.studio.editor.lsp.LanguageServers", "nobody presses it: opening a file asks for its server, and a stand-in for each server that may not start is on the PATH"),

@@ -51,6 +51,7 @@ final class Starts {
             "org.nmox.studio.rack.projectstudio.NewProjectDialog",
             "org.nmox.studio.rack.projectstudio.ProjectConfigDialog",
             "org.nmox.studio.rack.projectstudio.ProjectTemplates",
+            "org.nmox.studio.rack.service.FilterPasses",
             "org.nmox.studio.rack.service.GitPullRequests",
             "org.nmox.studio.rack.service.GitStatusLine",
             "org.nmox.studio.tools.npm.NpmService",

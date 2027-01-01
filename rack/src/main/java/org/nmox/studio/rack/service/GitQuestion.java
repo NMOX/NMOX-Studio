@@ -32,7 +32,7 @@ import org.openide.util.NbBundle.Messages;
  */
 @Messages({
     "# Stands in the middle of a command that is too long to be shown. {0} - a number",
-    "GitQuestion_leftOut=[{0} characters are not shown]"
+    "GitQuestion_leftOut=[characters not shown: {0}]"
 })
 final class GitQuestion {
 

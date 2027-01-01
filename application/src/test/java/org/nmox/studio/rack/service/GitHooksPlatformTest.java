@@ -214,7 +214,7 @@ class GitHooksPlatformTest {
         assertThat(ran()).isEmpty();
         assertThat(asked).singleElement().asString().startsWith(work + "|");
         for (String hook : List.of("pre-commit", "commit-msg", "post-commit", "pre-push")) {
-            assertThat(asked.get(0).contains(".git/hooks/" + hook)).as("%s is named", hook).isEqualTo(RUNS.get(command).contains(hook));
+            assertThat(asked.get(0).contains(".git/hooks/" + hook)).as("%s is named in: %s", hook, asked.get(0)).isEqualTo(RUNS.get(command).contains(hook));
         }
         assertThat(askedOnce).isEmpty();
         try (Git git = Git.open(work.toFile())) {

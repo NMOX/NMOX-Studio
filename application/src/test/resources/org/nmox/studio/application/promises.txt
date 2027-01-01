@@ -23,7 +23,7 @@ AI | Off until you add your own key for Claude, ChatGPT or Gemini, or name a mod
   = KvasirConsentTest, KvasirKeysTest
 
 A folder you cloned | None of its code runs until you trust it
-  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 188
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitHooksPlatformTest, GitFiltersPlatformTest
 
 Licence | Apache-2.0, no paid tier
   = LicenseConsistencyGateTest
@@ -37,8 +37,8 @@ How, and everything else people ask first, is in the questions page.
 Private keys never touch the IDE.
   = NoPrivateKeyGateTest
 
-A cloned repo's code never runs without your yes; the one known gap, Git LFS in an unpacked archive, is in SECURITY.md.
-  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 188
+A cloned repo's code never runs without your yes.
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitHooksPlatformTest, GitFiltersPlatformTest
 
 Every read is bounded.
   = BoundedReadLedgerTest
@@ -55,7 +55,7 @@ Each law was paid for by a shipped bug and is held by a gate that fails the buil
 # --- SECURITY.md's promises
 
 A folder you have not trusted runs none of its code.
-  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 188
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitHooksPlatformTest, GitFiltersPlatformTest
 
 No rack device, version probe, debugger or task starts in an untrusted folder, and no language server that can run a project's code.
   = DevicePressesAskTrustTest, CommandProbeTrustTest, DebugTrustGateTest, SpawnTrustGateTest, ServerTrustLedgerTest
