@@ -56,7 +56,9 @@ class BlackboxReadsElsewhereTest {
         return text[0];
     }
 
+    /** The window has asked, the disk has answered, the window has heard it. */
     private static void disk() throws Exception {
+        SwingUtilities.invokeAndWait(() -> { });
         BlackboxDevice.DISK.post(() -> { }).waitFinished();
         SwingUtilities.invokeAndWait(() -> { });
     }
