@@ -121,6 +121,16 @@ public final class BlockIO {
     }
 
     /**
+     * The folder a saved component really lands in, when it is another one
+     * than {@code src/components} says: a link leads there, often to a
+     * shared package of the same repository. Null when it is where it says.
+     */
+    static Path behindALink(File projectDir, String tag) throws IOException {
+        Path folder = componentFile(projectDir, tag).toPath().getParent().toRealPath();
+        return folder.startsWith(projectDir.toPath().toRealPath()) ? null : folder;
+    }
+
+    /**
      * Writes the generated code. Refuses (returning false, writing
      * nothing) when the target exists without our marker — the studio
      * never clobbers a file it did not generate.

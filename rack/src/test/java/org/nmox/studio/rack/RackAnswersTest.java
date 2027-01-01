@@ -254,6 +254,41 @@ class RackAnswersTest {
         assertThat(types()).containsExactly("http", "sonar");
     }
 
+    @Test
+    @DisplayName("another project was opened and nothing in it was changed: nothing is unsaved, so nothing is asked")
+    void nothingUnsavedInTheNextProject() throws Exception {
+        unsavedDevice(); // the shop's, and gone with it
+        rack.setProjectDir(blog.toFile());
+        settle();
+        person.answers = false;
+
+        edt(() -> call("mountPreset", new Class<?>[]{RackPresets.class}, RackPresets.values()[0]));
+        assertThat(person.asked).isEmpty();
+        assertThat(types()).as("mounted").isNotEqualTo(List.of("http"));
+
+        unsavedDevice();
+        edt(() -> call("mountPreset", new Class<?>[]{RackPresets.class}, RackPresets.values()[0]));
+        assertThat(person.asked).as("the control: a change is asked about").hasSize(1);
+    }
+
+    @Test
+    @DisplayName("where no rack file was ever read, as at a first launch, a device that was added is asked about")
+    void unsavedWhereNothingWasRead() throws Exception {
+        java.lang.reflect.Field read = RackService.class.getDeclaredField("syncedJson");
+        read.setAccessible(true);
+        Object was = read.get(RackService.getDefault());
+        read.set(RackService.getDefault(), null);
+        try {
+            unsavedDevice();
+            person.answers = false;
+            edt(() -> call("mountPreset", new Class<?>[]{RackPresets.class}, RackPresets.values()[0]));
+            assertThat(person.asked).hasSize(1);
+            assertThat(types()).containsExactly("console", "sonar");
+        } finally {
+            read.set(RackService.getDefault(), was);
+        }
+    }
+
     // ---- the CI pipeline ----------------------------------------------------
 
     private void export() throws Exception {

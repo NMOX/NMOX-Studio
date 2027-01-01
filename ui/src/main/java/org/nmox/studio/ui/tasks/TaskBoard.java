@@ -452,6 +452,11 @@ public final class TaskBoard {
 
     // ---- card operations -------------------------------------------------
 
+    /** A title as the file gives it back: one space where there were several, and no line break. */
+    private static String oneLine(String title) {
+        return title.replaceAll("\\s+", " ").strip();
+    }
+
     /** Adds a card at the END of the column; blank titles refused. */
     public Card addCard(int column, String title, String notes) {
         if (title == null || title.strip().isEmpty()
@@ -459,7 +464,7 @@ public final class TaskBoard {
             return null;
         }
         long now = System.currentTimeMillis();
-        Card c = new Card(UUID.randomUUID().toString(), title.strip(),
+        Card c = new Card(UUID.randomUUID().toString(), oneLine(title),
                 notes == null ? "" : notes, now);
         c.done = column == columns.size() - 1 ? now : 0L;
         columns.get(column).cards.add(c);
@@ -474,7 +479,7 @@ public final class TaskBoard {
         if (c == null) {
             return false;
         }
-        c.title = title.strip();
+        c.title = oneLine(title);
         c.notes = notes == null ? "" : notes;
         return true;
     }
@@ -846,8 +851,12 @@ public final class TaskBoard {
                     JSONObject j = cards.getJSONObject(k);
                     String id = j.optString("id", "").strip();
                     if (id.isEmpty() || !seenIds.add(id)) {
-                        id = UUID.randomUUID().toString();
-                        seenIds.add(id);
+                        // made from its place and not by chance: a file that is
+                        // read again has to be the same board (3.24.23)
+                        for (int again = 0; id.isEmpty() || !seenIds.add(id); again++) {
+                            id = UUID.nameUUIDFromBytes((i + " " + k + " " + again)
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+                        }
                     }
                     // parse-time heal (v2.38.7): every gesture strips and
                     // refuses blank titles, but a hand-edited or
@@ -856,7 +865,7 @@ public final class TaskBoard {
                     // or a blank — heal, never drop: a keep-both merge's
                     // card must survive visibly (the v2.9.0 law's family)
                     String rawTitle = j.optString("title", "")
-                            .replaceAll("\\s+", " ").strip();
+                            .replaceAll("\\s+", " ").strip(); // as oneLine does, which writes it
                     Card card = new Card(
                             id,
                             rawTitle.isEmpty() ? "(untitled)" : rawTitle,

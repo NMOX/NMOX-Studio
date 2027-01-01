@@ -77,6 +77,17 @@ class BoardAnswersTest {
         CLOSE_SPRINT(t -> t.call("closeSprint")),
         EDIT_RETRO(t -> t.call("editRetroDialog"));
 
+        /** What a person wrote into its fields, or null where there is nothing to write. */
+        String typed() {
+            return switch (this) {
+                case DELETE_CARD, DELETE_COLUMN, CLOSE_SPRINT -> null;
+                case WIP_LIMIT -> "7";
+                case NEW_CARD, EDIT_CARD, MARK_BLOCKED -> "typed\ntyped";
+                case EDIT_SPRINT -> "typed\n1970-01-01\n1970-01-01";
+                default -> "typed";
+            };
+        }
+
         final Consumer<BoardAnswersTest> press;
 
         Gesture(Consumer<BoardAnswersTest> press) {
@@ -225,7 +236,7 @@ class BoardAnswersTest {
         edt(() -> gesture.press.accept(this));
         settle();
 
-        assertThat(person.asked).as("asked once, and nothing after an answer that came too late").hasSize(1);
+        assertWhatWasTypedIsGivenBack(gesture);
         assertThat(shown()).as("the blog's board is on screen").contains("blog card").doesNotContain("shop card");
         assertThat(text(blog)).as("the board nobody was asked about").isEqualTo(blogBefore);
         assertThat(text(shop)).isEqualTo(shopBefore);
@@ -250,6 +261,92 @@ class BoardAnswersTest {
 
         assertThat(text(shop)).isEqualTo(before);
         assertThat(refused).containsExactly(Bundle.TasksTopComponent_boardLeft());
+        assertWhatWasTypedIsGivenBack(gesture);
+    }
+
+    /** One question, and nothing after an answer that came too late but the person's own words. */
+    private void assertWhatWasTypedIsGivenBack(Gesture gesture) {
+        if (gesture.typed() == null) {
+            assertThat(person.asked).hasSize(1);
+            assertThat(person.givenBack).isEmpty();
+        } else {
+            assertThat(person.asked).hasSize(2).last().isEqualTo(Bundle.TasksTopComponent_whatWasTyped());
+            assertThat(person.givenBack).singleElement().asString()
+                    .matches("(?s)" + gesture.typed().replace("1970-01-01", "19(69|70)-\\d\\d-\\d\\d"));
+        }
+    }
+
+    @Test
+    @DisplayName("a dialog that was opened and not written in gives nothing back")
+    void nothingWasTyped() throws Exception {
+        person.writes = false;
+        person.meanwhile = () -> {
+            aim.at = blog;
+            readAgain();
+        };
+        edt(() -> button("New card").doClick());
+        edt(() -> cardMenuOfTheShop());
+        settle();
+        assertThat(person.givenBack).isEmpty();
+    }
+
+    private void cardMenuOfTheShop() {
+        aim.at = shop;
+        readAgain();
+        cardMenu("Edit…");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Gesture.class)
+    @DisplayName("a board that is only read is not asked about: the reason is said, and a card or the retro can be read")
+    void aBoardThatIsOnlyRead(Gesture gesture) throws Exception {
+        String newer = new org.json.JSONObject(text(shop)).put("version", TaskBoard.FORMAT + 1).toString();
+        put(shop, newer);
+        edt(() -> call("reload"));
+        settle();
+        assertThat(shown()).as("the control: shown as it was read").contains("shop card");
+        edt(() -> org.openide.awt.StatusDisplayer.getDefault().setStatusText("nothing yet"));
+
+        edt(() -> gesture.press.accept(this));
+        settle();
+
+        String[] line = new String[1];
+        edt(() -> line[0] = org.openide.awt.StatusDisplayer.getDefault().getStatusText());
+        assertThat(line[0]).isEqualTo(Bundle.TasksTopComponent_newer(TasksIO.FILENAME,
+                String.valueOf(TaskBoard.FORMAT + 1), String.valueOf(TaskBoard.FORMAT)));
+        assertThat(text(shop)).isEqualTo(newer);
+        if (gesture == Gesture.EDIT_CARD || gesture == Gesture.EDIT_RETRO) {
+            assertThat(person.asked).hasSize(1);
+            assertThat(person.editable).as("fields to read, not to write in").isFalse();
+            assertThat(person.options).containsExactly(NotifyDescriptor.CANCEL_OPTION);
+        } else {
+            assertThat(person.asked).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a file that is only touched is the same board, with a card that has no id, two cards of one id, and a title with two spaces")
+    void aTouchedFileIsTheSameBoard() throws Exception {
+        org.json.JSONObject file = new org.json.JSONObject(text(shop));
+        org.json.JSONArray cards = file.getJSONArray("columns").getJSONObject(0).getJSONArray("cards");
+        cards.getJSONObject(0).remove("id");
+        cards.put(new org.json.JSONObject().put("id", "one").put("title", "a  wide   title"));
+        cards.put(new org.json.JSONObject().put("id", "one").put("title", "its twin"));
+        cards.put(new org.json.JSONObject().put("title", "no id either"));
+        put(shop, file.toString());
+        edt(() -> call("reload"));
+        settle();
+        person.meanwhile = this::readAgain;
+        person.typed = "one  more";
+
+        edt(() -> button("New card").doClick());
+        settle();
+
+        assertThat(refused).isEmpty();
+        assertThat(text(shop)).contains("\"one more\"").contains("its twin");
+        assertThat(TasksIO.load(shop).board().columns().get(0).cards()).extracting(TaskBoard.Card::id).doesNotHaveDuplicates().hasSize(5);
+        String written = text(shop);
+        assertThat(TaskBoard.fromJson(written).toJson()).as("what is written is read as it was").isEqualTo(written.strip());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -528,16 +625,32 @@ class BoardAnswersTest {
         final List<String> asked = new ArrayList<>();
         Runnable meanwhile = () -> { };
         String typed = "typed";
+        boolean writes = true;
+        final List<String> givenBack = new ArrayList<>();
+        boolean editable = true;
+        Object[] options;
 
         @Override
         public Object notify(NotifyDescriptor question) {
             asked.add(question.getTitle());
+            if (Bundle.TasksTopComponent_whatWasTyped().equals(question.getTitle())) {
+                givenBack.add(find((Component) question.getMessage(), JTextComponent.class, f -> true).get(0).getText());
+                return NotifyDescriptor.CANCEL_OPTION;
+            }
             meanwhile.run();
             if (question instanceof NotifyDescriptor.InputLine in) {
                 in.setInputText("WIP Limit".equals(question.getTitle()) ? "7" : typed);
                 return NotifyDescriptor.OK_OPTION;
             }
             if (question instanceof DialogDescriptor form) {
+                editable = find((Component) form.getMessage(), JTextComponent.class, JTextComponent::isEditable).size() > 0;
+                options = form.getOptions();
+                if (!editable) {
+                    return NotifyDescriptor.CANCEL_OPTION;
+                }
+                if (!writes) {
+                    return NotifyDescriptor.OK_OPTION;
+                }
                 for (JTextComponent field : find((Component) form.getMessage(), JTextComponent.class, f -> true)) {
                     if (!(field instanceof JTextField) || !field.getText().matches("\\d{4}-\\d\\d-\\d\\d")) {
                         field.setText(typed);

@@ -115,6 +115,7 @@ import org.openide.windows.TopComponent;
     "CTL_TasksTopComponent=Task Board",
     "TasksTopComponent_tooltip=Per-project task board (.nmoxtasks.json)",
     "TasksTopComponent_changedOutside={0} changed outside the IDE — reloaded; repeat your change",
+    "TasksTopComponent_whatWasTyped=What you typed",
     "TasksTopComponent_boardLeft=The project or its board changed in the meantime — nothing was changed. Do it again.",
     "TasksTopComponent_unreadable={0} could not be read — the board is read-only so nothing overwrites it",
     "TasksTopComponent_conflicted={0} has unresolved merge conflicts — resolve them in git; NMOX Studio won’t write it until then",
@@ -442,6 +443,25 @@ public final class TasksTopComponent extends TopComponent {
      */
     private boolean left(AskedIn<TaskBoard> asked) {
         return asked.left(board, () -> SpokenRefusal.say(Bundle.TasksTopComponent_boardLeft()));
+    }
+
+    /** The same for a dialog a person typed in: what they typed is shown, to be taken along (3.24.23). */
+    private boolean left(AskedIn<TaskBoard> asked, String before, String typed) {
+        if (!left(asked)) {
+            return false;
+        }
+        if (!typed.equals(before) && !typed.isBlank()) {
+            WhatWasTyped.show(typed);
+        }
+        return true;
+    }
+
+    /** True, and said, when the board on screen cannot be changed: nothing is asked then. */
+    private boolean onlyRead() {
+        if (readOnly) {
+            status(readOnlyReason);
+        }
+        return readOnly;
     }
 
     /**
@@ -1022,6 +1042,9 @@ public final class TasksTopComponent extends TopComponent {
     // ---- dialogs ---------------------------------------------------------
 
     private void newCardDialog(TaskBoard.Column column) {
+        if (onlyRead()) {
+            return;
+        }
         AskedIn<TaskBoard> asked = AskedIn.reading(board);
         JPanel form = new JPanel(new BorderLayout(0, 6));
         JTextField title = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField(28));
@@ -1032,13 +1055,24 @@ public final class TasksTopComponent extends TopComponent {
         form.add(new JScrollPane(notes), BorderLayout.CENTER);
         form.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         DialogDescriptor d = new DialogDescriptor(form, Bundle.TasksTopComponent_newCardTitle());
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked)) {
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION
+                && !left(asked, "", WhatWasTyped.in(title, notes))) {
             if (title.getText().strip().isEmpty()) {
                 status(Bundle.TasksTopComponent_cardNeedsTitleNothingAdded());
                 return;
             }
             mutate(() -> board.addCard(board.indexOf(column), title.getText(),
                     notes.getText()) != null);
+        }
+    }
+
+    /** On a board that is only read a dialog shows what it has, can be closed, and says why. */
+    private void toRead(DialogDescriptor d, javax.swing.text.JTextComponent... fields) {
+        if (onlyRead()) {
+            for (javax.swing.text.JTextComponent field : fields) {
+                field.setEditable(false);
+            }
+            d.setOptions(new Object[]{NotifyDescriptor.CANCEL_OPTION});
         }
     }
 
@@ -1053,7 +1087,10 @@ public final class TasksTopComponent extends TopComponent {
         form.add(new JScrollPane(notes), BorderLayout.CENTER);
         form.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         DialogDescriptor d = new DialogDescriptor(form, Bundle.TasksTopComponent_editCardTitle());
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked)
+        toRead(d, title, notes);
+        String before = WhatWasTyped.in(title, notes);
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION
+                && !left(asked, before, WhatWasTyped.in(title, notes))
                 && !mutate(() -> board.editCard(card.id(), title.getText(),
                         notes.getText()))) {
             status(Bundle.TasksTopComponent_cardNeedsTitleUnchanged());
@@ -1061,6 +1098,9 @@ public final class TasksTopComponent extends TopComponent {
     }
 
     private void confirmRemoveCard(TaskBoard.Card card) {
+        if (onlyRead()) {
+            return;
+        }
         AskedIn<TaskBoard> asked = AskedIn.reading(board);
         // full ctor with NO as the initial value — a reflexive Enter must
         // not delete (v1.98.0)
@@ -1075,10 +1115,14 @@ public final class TasksTopComponent extends TopComponent {
     }
 
     private void newColumnDialog() {
+        if (onlyRead()) {
+            return;
+        }
         AskedIn<TaskBoard> asked = AskedIn.reading(board);
         NotifyDescriptor.InputLine in =
                 new NotifyDescriptor.InputLine(Bundle.TasksTopComponent_nameLabel(), Bundle.TasksTopComponent_newColumnTitle());
-        if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION && !left(asked)
+        if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
+                && !left(asked, "", in.getInputText())
                 && !mutate(() -> board.addColumn(in.getInputText(), 0))) {
             status(Bundle.TasksTopComponent_columnNeedsNameNothingAdded());
         }
@@ -1239,6 +1283,9 @@ public final class TasksTopComponent extends TopComponent {
     /** Non-null prefills override the defaults — the roll-over's seam. */
     private void editSprint(String prefillName, java.time.LocalDate prefillStart,
             java.time.LocalDate prefillEnd) {
+        if (onlyRead()) {
+            return;
+        }
         AskedIn<TaskBoard> asked = AskedIn.reading(board);
         javax.swing.JTextField name = org.nmox.studio.core.util.TextDirection.followsReader(new javax.swing.JTextField(prefillName != null
                 ? prefillName
@@ -1275,7 +1322,9 @@ public final class TasksTopComponent extends TopComponent {
             panel.add(new javax.swing.JLabel(""));
         }
         DialogDescriptor d = new DialogDescriptor(panel, Bundle.TasksTopComponent_sprintTitle());
-        if (DialogDisplayer.getDefault().notify(d) != DialogDescriptor.OK_OPTION || left(asked)) {
+        String before = WhatWasTyped.in(name, start, end);
+        if (DialogDisplayer.getDefault().notify(d) != DialogDescriptor.OK_OPTION
+                || left(asked, before, WhatWasTyped.in(name, start, end))) {
             return;
         }
         java.time.LocalDate s0;
@@ -1333,6 +1382,9 @@ public final class TasksTopComponent extends TopComponent {
     }
 
     private void closeSprint() {
+        if (onlyRead()) {
+            return;
+        }
         AskedIn<TaskBoard> asked = AskedIn.reading(board);
         // closing archives and clears — irreversible bookkeeping, so the
         // reflexive Enter lands on No (the v1.98.0 safe default)
@@ -1387,22 +1439,31 @@ public final class TasksTopComponent extends TopComponent {
         scroll.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         DialogDescriptor d = new DialogDescriptor(scroll,
                 Bundle.TasksTopComponent_retroTitle());
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked)) {
+        toRead(d, text);
+        String before = text.getText();
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked, before, text.getText())) {
             mutate(() -> { board.setRetro(text.getText()); return true; });
         }
     }
 
     private void setLabelDialog(TaskBoard.Card card) {
+        if (onlyRead()) {
+            return;
+        }
         AskedIn<TaskBoard> asked = AskedIn.reading(board);
         NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(
                 Bundle.TasksTopComponent_labelPrompt(), Bundle.TasksTopComponent_setLabelTitle());
         in.setInputText(card.label());
-        if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION && !left(asked)) {
+        if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
+                && !left(asked, card.label(), in.getInputText())) {
             mutate(() -> board.setLabel(card.id(), in.getInputText()));
         }
     }
 
     private void blockDialog(TaskBoard.Card card) {
+        if (onlyRead()) {
+            return;
+        }
         AskedIn<TaskBoard> asked = AskedIn.reading(board);
         JPanel form = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
         JTextField owner = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField(card.blockOwner(), 28));
@@ -1415,7 +1476,9 @@ public final class TasksTopComponent extends TopComponent {
         form.add(action);
         form.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         DialogDescriptor d = new DialogDescriptor(form, Bundle.TasksTopComponent_markBlockedTitle());
-        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION && !left(asked)) {
+        String before = WhatWasTyped.in(owner, action);
+        if (DialogDisplayer.getDefault().notify(d) == NotifyDescriptor.OK_OPTION
+                && !left(asked, before, WhatWasTyped.in(owner, action))) {
             if (action.getText().strip().isEmpty()) {
                 org.openide.awt.StatusDisplayer.getDefault().setStatusText(
                         Bundle.TasksTopComponent_blockerNeedsAction());
@@ -1432,13 +1495,14 @@ public final class TasksTopComponent extends TopComponent {
         JPopupMenu menu = new JPopupMenu();
         JMenuItem rename = new JMenuItem(Bundle.TasksTopComponent_rename());
         rename.addActionListener(e -> {
-            if (left(drawn)) {
+            if (left(drawn) || onlyRead()) {
                 return;
             }
             NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(
                     Bundle.TasksTopComponent_nameLabel(), Bundle.TasksTopComponent_renameColumnTitle());
             in.setInputText(col.name());
-            if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION && !left(drawn)
+            if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
+                    && !left(drawn, col.name(), in.getInputText())
                     && !mutate(() -> board.renameColumn(board.indexOf(col), in.getInputText()))) {
                 status(Bundle.TasksTopComponent_columnNeedsNameKept(
                         col.name()));
@@ -1446,13 +1510,14 @@ public final class TasksTopComponent extends TopComponent {
         });
         JMenuItem wip = new JMenuItem(Bundle.TasksTopComponent_setWipLimit());
         wip.addActionListener(e -> {
-            if (left(drawn)) {
+            if (left(drawn) || onlyRead()) {
                 return;
             }
             NotifyDescriptor.InputLine in = new NotifyDescriptor.InputLine(
                     Bundle.TasksTopComponent_wipLimitPrompt(), Bundle.TasksTopComponent_wipLimitTitle());
             in.setInputText(String.valueOf(col.wipLimit()));
-            if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION && !left(drawn)) {
+            if (DialogDisplayer.getDefault().notify(in) == NotifyDescriptor.OK_OPTION
+                    && !left(drawn, String.valueOf(col.wipLimit()), in.getInputText())) {
                 try {
                     int limit = Integer.parseInt(in.getInputText().strip());
                     mutate(() -> board.setWipLimit(board.indexOf(col), limit));
@@ -1466,7 +1531,7 @@ public final class TasksTopComponent extends TopComponent {
         });
         JMenuItem left = new JMenuItem(Bundle.TasksTopComponent_moveLeft());
         left.addActionListener(e -> {
-            if (left(drawn)) {
+            if (left(drawn) || onlyRead()) {
                 return;
             }
             if (!mutate(() -> board.moveColumn(board.indexOf(col), board.indexOf(col) - 1))) {
@@ -1475,7 +1540,7 @@ public final class TasksTopComponent extends TopComponent {
         });
         JMenuItem right = new JMenuItem(Bundle.TasksTopComponent_moveRight());
         right.addActionListener(e -> {
-            if (left(drawn)) {
+            if (left(drawn) || onlyRead()) {
                 return;
             }
             if (!mutate(() -> board.moveColumn(board.indexOf(col), board.indexOf(col) + 1))) {
@@ -1484,7 +1549,7 @@ public final class TasksTopComponent extends TopComponent {
         });
         JMenuItem remove = new JMenuItem(Bundle.TasksTopComponent_deleteColumn());
         remove.addActionListener(e -> {
-            if (left(drawn)) {
+            if (left(drawn) || onlyRead()) {
                 return;
             }
             int n = col.cards().size();

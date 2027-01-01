@@ -1279,6 +1279,15 @@ public class RackService {
         }
     }
 
+    /**
+     * EDT: the rack on screen is the one this project's file holds, or the
+     * one that stands for a file that is not there. False also where nothing
+     * was read, as in the default workspace of a first launch.
+     */
+    public boolean showsWhatWasRead() {
+        return syncedJson != null && !unsavedOnScreen();
+    }
+
     /** EDT: the rack differs from what was last read or written. */
     private boolean unsavedOnScreen() {
         return syncedJson != null && !syncedJson.equals(RackIO.toJson(rack).toString());
