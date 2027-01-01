@@ -12,7 +12,7 @@ jobs:
         with: { fetch-depth: 0 }
       - run: node --version
       - run: scripts/probes/servers-that-ask/setup.sh "$RUNNER_TEMP/probe"
-        env: { ONLY: 'json html scss yaml dockerfile shell php python typescript' }
+        env: { ONLY: 'json|yaml|dockerfile|shell|php|python|typescript' }
       - run: printf 'export const o = 1;\n' > /c/probe/o.d.ts; printf '{}' > /c/probe/tsconfig.json; printf '{"name":"far","types":"o.d.ts"}' > /c/probe/package.json
       - run: node scripts/probes/servers-that-ask/probe.mjs "$RUNNER_TEMP/a" as-started told-no | tail -40
       - if: always()
