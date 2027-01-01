@@ -4,6 +4,41 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.21] - Unreleased
+
+**The git window asks before it runs a filter program that a repository's
+settings name.** Git can send a file through a program on its way to the disk
+and back. A checkout, a merge, a pull, a rebase, a cherry-pick, a reset, a
+stash, a diff and the annotations ran such a program unasked, in a folder you
+had not trusted too.
+
+### Changed
+
+- **One command is one question**, and it names the programs, the filters and
+  the hooks together where both are known. In your home folder and `~/NMOX`,
+  **Allow Once** is for that command and nothing is stored.
+- **Keep Safe** runs none of them and the command goes on. The files are read
+  and written as they are stored, so git may take some of them for changed.
+  The status line says so. Nothing you wrote is lost.
+- **A filter of your own git settings**, Git LFS for most people, runs as
+  before and is not asked about.
+
+### Known
+
+- Git LFS reads the repository's settings as well, and those can name a program
+  that it starts (`lfs.extension`). If your own settings turn Git LFS on, a
+  command of the git window runs it without a question, and it runs that
+  program. A clone brings no such settings; an archive unpacked with its `.git`
+  folder can (ledger 188, SECURITY.md).
+
+### For contributors
+
+- `FilterRegistry` stands in front of JGit's list of its own filters, the one
+  thing JGit asks before it starts a filter program. `GitFiltersPlatformTest`
+  runs each command of the git window against it, with a yes, with a No and
+  without the gate.
+- The journey `merged` merges with a filter and with hooks.
+
 ## [3.24.20] - 2026-12-31
 
 **The git window asks before a merge, a push or a rebase runs a hook.** Hooks
@@ -29009,6 +29044,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.21]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.20...v3.24.21
 [3.24.20]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.19...v3.24.20
 [3.24.19]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.18...v3.24.19
 [3.24.18]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.17...v3.24.18

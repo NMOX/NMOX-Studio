@@ -20,6 +20,24 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.21
+
+The question before a filter program, for every command of the git window
+(ledger 187).
+
+1. **Stopping is not always the safe answer.** Where a hook is refused the
+   command stops, and the same was the first plan for a filter. Measured, it left
+   half a branch on the disk and a merge that the next commit would have finished
+   without the other side. Letting the file through unchanged lost nothing.
+2. **"Theirs" is a statement about a program, not about what it does.** A filter of
+   the person's own settings runs unasked, and Git LFS, the one most people have,
+   takes a program's name from the repository. That is ledger 188.
+3. **A question on the way to another question.** Reading the person's settings on
+   the thread JGit is on came by the gate for hooks again, and one merge asked
+   three times. A worker reads them now. The tests of the release before found it.
+4. **A sentence that was true alone can be false beside another.** "Nothing else was
+   left out" stood under a hook, and with a filter left out as well it was wrong.
+
 ## 2026-12-31: v3.24.20
 
 The question before a git hook, for every command of the git window (ledger 166).

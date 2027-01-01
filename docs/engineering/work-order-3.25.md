@@ -605,7 +605,7 @@ there (`CommitHooks`). It holds on every door. What is not a commit (merge,
 revert, cherry-pick, rebase, pull and push) asks since 3.24.20, at the place
 where JGit looks for a hook (`HookGate`), and so does a transfer that would
 start a program the settings name for a remote. What JGit runs besides, a
-repository's filter programs, is ledger 187.
+repository's filter programs, asks since 3.24.21 (`FilterGate`, ledger 187).
 
 ### T2. The trust rule moves to `core` (D5, part two)
 

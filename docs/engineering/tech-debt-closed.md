@@ -30,6 +30,72 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.21 (2026-12-31)
+
+### 187. Commands of the git window run the filter programs a repository names
+Status: closed v3.24.21
+
+Found while item 166 was closed. Git lets a repository's settings name a
+program that a file goes through on its way to the disk or back
+(`filter.<name>.smudge` and `.clean` in `.git/config`, asked for by a line in
+`.gitattributes`). JGit runs them.
+
+- **Measured on 2026-12-31** with the app's own copy and the client the git
+  window calls, on a file of the same length and another time, which is what
+  an unpacked archive holds:
+
+  | Runs a filter | Runs none |
+  |---|---|
+  | switching a branch, merge, cherry-pick, rebase, pull | status, conflicts, submodule status |
+  | reset (mixed, or of files), stash and its apply | commit, stage, remove, rename, reset (soft, hard) |
+  | annotations of the working file, a diff of index and working tree | a diff of anything else, log, fetch, push |
+  | taking back the changes to a file, a revert (`clean`, in some states of the file) | |
+
+- **Opening the folder runs none.** The status the platform asks for by itself
+  never ties its reader of the files to the walk (`setDirCacheIterator`), and
+  without that JGit looks up no filter. JGit's own `Git.status()` does run
+  one; nothing in the app calls it by itself.
+- **How far it reaches.** As with hooks: a clone brings no settings, an
+  unpacked archive with its `.git` folder does. The person has to start one of
+  these commands in it.
+- **The question before a hook does not help.** It comes when the merge is
+  about to be committed, and the files are written by then. JGit reads the
+  settings once for each walk, not before each filter.
+- **Where it can be asked.** Right before it starts a filter, and on the same
+  thread, JGit asks `FilterCommandRegistry.isRegistered` whether it has one of
+  its own by that name. The registry is a private map that is not final, so a
+  map of ours can stand there as `HookReader` stands in the settings: a yes
+  answers "no" and JGit starts the program, a No answers "yes" and hands out a
+  filter that changes nothing. Read from the 7.6.0 class file, not built yet.
+
+**2026-12-31, 3.24.21.** Every command in the left column asks. `FilterRegistry`
+stands in front of JGit's map, as the last point above proposed, and
+`FilterGate` asks the person, with the rule, the command and the answer that
+the hooks use (`GitCommand`, `GitAnswer`, `GitQuestion`). JGit starts a filter
+in three places, `DirCacheCheckout`, `WorkingTreeIterator` and `PatchApplier`,
+and each looks in that map first, on the same thread.
+
+- **One command is one question.** It names the filters of the repository's
+  settings, ten at the most, and the hooks with them where the command runs
+  both. A filter that was not named is a question of its own.
+- **Whose a filter is** is told by the line JGit is about to run. It has to be
+  a line that one of the person's own settings makes, with the file's name in
+  it quoted as JGit quotes it. `git-lfs smudge -- 'x'; other` is not.
+- **After a No the file passes through unchanged.** Stopping was measured
+  beside it, over fifteen commands. It left half of each branch on the disk in
+  a checkout and a rebase, and a merge and a pull that the next commit would
+  have finished without the other side. Passing through left no half-written
+  tree and lost nothing. `required` makes no difference, because JGit does not
+  read it.
+- **The commit, staging and the status run none**, as the table says. With a No
+  a file can look changed, because git compares it without its filter. The
+  status line says so.
+- **What is left** is item 188: a filter of the person's own that itself starts
+  what the repository names.
+
+Each row of the table is a case of `GitFiltersPlatformTest`, with a yes, with a
+No, and without the gate, where the filter runs.
+
 ## Closed by 3.24.20 (2026-12-31)
 
 ### 166. A merge, a revert or a push from the git window runs the repository's hooks unasked

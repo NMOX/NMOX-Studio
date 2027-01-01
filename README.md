@@ -68,7 +68,7 @@ Java and no restart.
 
 **The laws are tests, not intentions.** Private keys never touch the
 IDE. A cloned repo's code never runs without your yes; the one known gap,
-git filters in an unpacked archive, is in [SECURITY.md](SECURITY.md). Every
+Git LFS in an unpacked archive, is in [SECURITY.md](SECURITY.md). Every
 read is bounded. Secrets go to the system's keychain, or encrypted into the
 app's settings on Windows and on a Linux without one, and never into a
 project file. Quitting ends every process the app started, except a
