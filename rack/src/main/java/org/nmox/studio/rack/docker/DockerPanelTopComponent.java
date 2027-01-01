@@ -184,6 +184,7 @@ import org.openide.windows.TopComponent;
     "DockerPanelTopComponent_detectedItem=Detected ({0})",
     "DockerPanelTopComponent_confirmOverwrite=Overwrite existing {0}?",
     "DockerPanelTopComponent_wroteFiles=wrote {0} into {1}",
+    "DockerPanelTopComponent_noContainer=No container was started — another project was opened",
     "DockerPanelTopComponent_otherProject=Nothing was written — another project was opened; look at its preview first",
     "DockerPanelTopComponent_writeFailed=Could not write the Docker files: {0}",
     "DockerPanelTopComponent_madeMeanwhile={0} was made in the meantime and was left alone",

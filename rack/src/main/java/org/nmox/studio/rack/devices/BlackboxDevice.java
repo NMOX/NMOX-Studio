@@ -74,7 +74,7 @@ public class BlackboxDevice extends RackDevice {
     @Override
     protected void onAttached() {
         FlightRecorder.getDefault().addChangeListener(recorderListener);
-        refreshFaceplate();
+        onEdt(this::refreshFaceplate); // a restored rack comes up on another thread
     }
 
     @Override

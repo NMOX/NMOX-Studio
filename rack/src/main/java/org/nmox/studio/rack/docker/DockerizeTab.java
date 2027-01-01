@@ -133,7 +133,7 @@ final class DockerizeTab {
     /**
      * The port depends on what the project holds, which is read on the lane.
      * The container is for the project the button was pressed in: when
-     * another is open by then, nothing runs.
+     * another is open by then, nothing runs, and the status line says so.
      */
     private void runContainer() {
         File dir = projectDir();
@@ -141,7 +141,7 @@ final class DockerizeTab {
         DOCKERIZE_RP.post(() -> {
             int port = DockerizeGenerator.defaultPort(ProjectInspector.detectKind(dir), DockerizeGenerator.buildsStatic(dir));
             SwingUtilities.invokeLater(() -> {
-                if (dir.equals(projectDir())) {
+                if (!AskedIn.project(dir).left(projectDir(), () -> window.status(Bundle.DockerPanelTopComponent_noContainer()))) {
                     container.accept(new String[]{"run", "-d", "--name", image + "-dev", "-p", port + ":" + port, image});
                 }
             });

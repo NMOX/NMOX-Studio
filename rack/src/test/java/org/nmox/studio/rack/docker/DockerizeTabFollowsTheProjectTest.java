@@ -442,6 +442,7 @@ class DockerizeTabFollowsTheProjectTest {
         lane();
         SwingUtilities.invokeAndWait(() -> { });
         assertThat(ran).hasSize(1);
+        assertThat(text(window)).contains(Bundle.DockerPanelTopComponent_noContainer());
     }
 
     private static void await(java.util.concurrent.CountDownLatch latch) {
