@@ -20,6 +20,24 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.22
+
+Four small items of the ledger: the window and the disk (173, 184), the
+switches (157) and the C# line that held the editor (186).
+
+1. **A limit between two steps does not limit one step.** The engine has a time
+   for a line and asks it between two searches. The half minute was one search.
+   Where a limit is asked is a part of what it promises.
+2. **Two ways to take one character are two to the power of the brackets.** In a
+   pattern that calls itself, each character needs one place that may take it.
+   The rewrite was compared with the old pattern on random text, which takes a
+   minute and says more than reading both.
+3. **The sweep found the second one.** The item named C#. Timing every pattern
+   of every grammar took a second, and C++ had the same in another shape.
+4. **A wait that is moved needs its end watched.** A REPL that ends on a worker
+   can outlive the app when the app ends first. It had to be told to the class
+   that ends what is left.
+
 ## 2026-12-31: v3.24.21
 
 The question before a filter program, for every command of the git window

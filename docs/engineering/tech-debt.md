@@ -49,7 +49,7 @@ code again is a decision; one you only remember making is a guess.
 | 186 | correctness | A C# line with some two dozen nested open parentheses, each with a space behind it, takes half a minute to colour, and four times as long for each two more. |
 | 184 | correctness | BLACKBOX walks the project on the event thread while the last run is a failure, and taking a REPL out of the rack can hold the window for up to two seconds. |
 | 183 | correctness | MONITOR shows stderr in green and keeps its ERR lamp dark on a patched OUT cable, the editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored. |
-| 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX. |
+| 181 | correctness | A Task Board answer that was refused loses what was typed, and smaller points in Block Studio and the rack window. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and a refused delete brings the older secret back. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
 | 157 | correctness | `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it. |
@@ -136,15 +136,6 @@ code again is a decision; one you only remember making is a guess.
 
 ## Added by 3.24.19 (2026-12-31)
 
-### 186. A line of C# with two dozen open parentheses holds the editor
-Status: open [correctness] A C# line with some two dozen nested open parentheses, each with a space behind it, takes half a minute to colour, and four times as long for each two more.
-
-Found by the review of package U3, with VS Code's grammar of 1.95.0 and of
-1.151.1 alike: `( ` repeated 20, 22 and 24 times took 2, 9 and 36 seconds.
-Without the spaces it is quick. The time is spent in one search of one
-pattern, so the engine's limit for a line is never asked. Nobody has looked
-which pattern it is, or whether VS Code's own engine does better.
-
 ## Added by 3.24.16 (2026-12-31)
 
 ### 183. What the new pictures showed and did not mend
@@ -168,23 +159,6 @@ Found while the pictures of package H3 were staged.
   folders under `/tmp/nmox/.nmox` in the preferences of the person who ran
   it. It stores nothing now, and does not look for the old ones.
 
-### 184. What the reading of the threads left
-Status: open [correctness] BLACKBOX walks the project on the event thread while the last run is a failure, and taking a REPL out of the rack can hold the window for up to two seconds.
-
-Found while package S1 read SpotBugs' 79 findings about threads.
-
-- BLACKBOX walks the project (`ChangedSince.scan`, eight folders deep) on
-  the event thread at each change of the recorder while the latest run is a
-  failure.
-- The Ops Hub's worker asks the keychain before `moshOnPath`. The inspector
-  or a host's menu can be first, and then `PATH` is searched on the event
-  thread.
-- `UserDevices.all` reads the drop-in folder on whoever asks, at most once a
-  second. For a letter typed over the shelf that is the event thread.
-- `ResponsePane.saveTo` shows "Could not save" without `PlainStatus.text`.
-- Taking a REPL out of the rack, or changing the project, waits up to two
-  seconds for its program. STOP does not.
-
 ### 185. `nmox` on Windows, typed in PowerShell
 Status: open [security] From PowerShell, what follows an `&` in a file's name given to `nmox` is run as a command, a program of the current folder included.
 
@@ -203,7 +177,7 @@ of an option that ends in a backslash; an empty argument ends the list.
 ## Added by 3.24.13 (2026-12-31)
 
 ### 181. What the look at the questions left
-Status: open [correctness] A Task Board answer that was refused loses what was typed, and smaller points in Block Studio, the rack window and BLACKBOX.
+Status: open [correctness] A Task Board answer that was refused loses what was typed, and smaller points in Block Studio and the rack window.
 
 Found while packages G4 to G6 were built. No answer reaches another project
 through any of them.
@@ -228,7 +202,6 @@ through any of them.
   under a dialog, the answer is refused, and that is said.
 - A Block Studio edit that the disk refused is said and stays on screen, and
   it is gone after the window was closed and opened.
-- BLACKBOX writes its export on the event thread.
 
 ## Added by 3.24.12 (2026-12-30)
 
@@ -326,14 +299,6 @@ and the website. What is left, in fifteen languages where a page has them:
   `kitchen-sink.md`, say "only the OS keychain". On Windows, and on a Linux
   without a keyring service, secrets are encrypted in the app's settings
   (item 167).
-
-### 173. Run Container in the Dockerize tab reads the project on the event thread
-Status: open [structure] Run Container looks through the project folder for its port on the event thread, so a slow disk can hold the window still.
-
-From package G1. `DockerizeTab.currentPort` asks `ProjectInspector` and
-`DockerizeGenerator.buildsStatic` when the button is pressed. The preview and
-Write Files do the same work on the tab's own lane. The port belongs with the
-preview, which already knows it.
 
 ## Added by 3.24.7 (2026-12-30)
 
@@ -457,15 +422,6 @@ From package D3 and its one independent review:
 ## Added by 3.23.3 (2026-12-27)
 
 Both were found by the journeys, on their first day.
-
-### 157. A screen reader hears the rack's switches and cannot press them
-Status: open [correctness] `ToggleSwitch` names itself and says its position, and offers no accessible action, so assistive technology that presses through the accessibility API cannot turn it.
-
-`RackButton` and `LcdDisplay` offer one. The keyboard works:
-Space turns it. A journey could press all of the rack's buttons by role
-and name, and had to send its switches a mouse click. `Knob` can be worked: it
-offers its value with a setter (`Knob.java:432`, `AccessibleKnob`), and
-`ToggleSwitch.java:160` offers a name and a state only.
 
 ## Added by 3.23.1 (2026-12-25)
 
