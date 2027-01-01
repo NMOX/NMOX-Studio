@@ -95,7 +95,9 @@ class RunOneFolderDownTest {
             Thread.onSpinWait();
         }
         assertThat(Balloons.keysForTest()).as("the folder of the project itself goes on, and is the one that needs the install")
-                .containsExactly("install:" + dir.resolve("ours/app"));
+                .singleElement().asString().startsWith("install:")
+                .satisfies(key -> assertThat(Path.of(key.substring("install:".length())).toRealPath())
+                        .isEqualTo(dir.resolve("ours/app").toRealPath())); // Windows writes one folder in two ways
     }
 
     @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
