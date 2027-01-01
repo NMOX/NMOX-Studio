@@ -20,6 +20,29 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2026-12-31: v3.24.20
+
+The question before a git hook, for every command of the git window (ledger 166).
+
+1. **"It cannot be caught at one place" was read, not measured.** The ledger said
+   so for five days. A probe of fifty lines showed that JGit asks for the
+   settings right before each hook, on the thread that will run it.
+2. **Close the door, then count the doors.** The unit was about hooks, and its
+   review found a program that is not a hook and starts the same way: the one a
+   remote's `uploadpack` names. The list of every place where JGit starts a
+   program takes a minute to make, and it is a test now. It should have been
+   the first thing made.
+3. **A gate that fails closed can still be put up too late.** Everything about the
+   question answers No when in doubt, but it was put up by a worker that other
+   things can hold for good. Whatever puts a guard up needs a thread of its own.
+4. **Test that the app does it, not only that it works.** With the two lines that
+   put the gate up taken out, 85 tests stayed green, because each put it up
+   itself.
+5. **Text on a screen has lines.** The journey `merged` looked for three words of
+   a sentence that is broken at 70 characters, after a path. On Linux the path
+   put the break between them, on the Mac it did not. A check reads words
+   (`Wire.words`).
+
 ## 2026-12-31: v3.24.19
 
 The grammars of VS Code 1.151.1 (U3).

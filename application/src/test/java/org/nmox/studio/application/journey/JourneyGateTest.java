@@ -256,6 +256,14 @@ class JourneyGateTest {
     }
 
     @Test
+    @DisplayName("words are found where the text was broken between them, which a path of another length decides")
+    void wordsAreReadAcrossLines() {
+        String said = Wire.line(List.of("Git Command Failed", "The merge in /tmp/nmox-journey-10227721787844027405/journey-merged is\nnot finished", "OK"));
+        assertThat(said).doesNotContain("is not finished");
+        assertThat(Wire.words(said)).contains("is not finished");
+    }
+
+    @Test
     @DisplayName("Windows and Linux must pass, nothing is tried twice, and a missing verdict is a failure")
     void theWorkflowIsHonest() throws IOException {
         String workflow = Files.readString(REPO.resolve(".github/workflows/journey.yml")).replace("\r\n", "\n");

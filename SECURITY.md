@@ -31,10 +31,13 @@ These are the product's own promises. Breaking one is a vulnerability.
   Docker Hub, and nobody else, for an image's tags. On Windows a path can name another
   computer, and opening it signs in there as you: those servers open no such
   path, and the ones for Go and TOML, which cannot be kept from it, wait for
-  trust. A commit asks before a repository's own hooks run. One gap is known
-  and open: a merge, a revert, a cherry-pick, a rebase, a pull or a push that
-  you start in an untrusted repository runs its hooks unasked. A clone brings no hooks; an
-  archive unpacked with its `.git` folder can.
+  trust. Every command of the git window asks before a repository's own hooks
+  run, and before a program that its settings name for a remote does. One gap is known and open: a command that you start there in an
+  untrusted repository and that writes or compares files, a checkout, a
+  merge, a pull, a reset or annotations among them, runs the filter programs
+  that its own git settings name. Opening the folder runs none, nor does a
+  commit. A clone brings neither hooks nor settings; an archive unpacked with
+  its `.git` folder can.
   Anything else that makes a tool run in, or read its
   configuration from, an untrusted folder is in scope. So is a file in a
   folder above a trusted project that a tool the IDE starts would run, or

@@ -142,6 +142,26 @@
             <version>${netbeans.version}</version>
         </dependency>
 
+        <!-- JGit, for HookReader: a class of ours extends one of its. COMPILED
+             AGAINST ONLY: the platform ships it as a module of its own (an OSGi
+             bundle, for its git window), the manifest names that module below,
+             and "provided" keeps a second copy out of ours. The version is the
+             platform's, held by ShippedLibraryVersionGateTest. -->
+        <dependency>
+            <groupId>org.eclipse.jgit</groupId>
+            <artifactId>org.eclipse.jgit</artifactId>
+            <version>7.6.0.202603022253-r</version>
+            <scope>provided</scope>
+            <exclusions>
+                <!-- nothing here compiles against it, and its one pin is the application's
+                     (the tests that run JGit are there too) -->
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- JSON for patch persistence -->
         <dependency>
             <groupId>org.json</groupId>
@@ -239,6 +259,13 @@
                         <publicPackage>org.nmox.studio.rack.projectstudio</publicPackage>
                         <publicPackage>org.nmox.studio.rack.docker</publicPackage>
                     </publicPackages>
+                    <moduleDependencies>
+                        <dependency>
+                            <id>org.eclipse.jgit:org.eclipse.jgit</id>
+                            <type>loose</type>
+                            <explicitValue>org.eclipse.jgit</explicitValue>
+                        </dependency>
+                    </moduleDependencies>
                 </configuration>
             </plugin>
             <plugin>

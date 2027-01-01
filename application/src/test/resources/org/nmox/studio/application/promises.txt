@@ -23,7 +23,7 @@ AI | Off until you add your own key for Claude, ChatGPT or Gemini, or name a mod
   = KvasirConsentTest, KvasirKeysTest
 
 A folder you cloned | None of its code runs until you trust it
-  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 166
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 187
 
 Licence | Apache-2.0, no paid tier
   = LicenseConsistencyGateTest
@@ -37,8 +37,8 @@ How, and everything else people ask first, is in the questions page.
 Private keys never touch the IDE.
   = NoPrivateKeyGateTest
 
-A cloned repo's code never runs without your yes; the one known gap, git hooks in an unpacked archive, is in SECURITY.md.
-  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 166
+A cloned repo's code never runs without your yes; the one known gap, git filters in an unpacked archive, is in SECURITY.md.
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 187
 
 Every read is bounded.
   = BoundedReadLedgerTest
@@ -55,7 +55,7 @@ Each law was paid for by a shipped bug and is held by a gate that fails the buil
 # --- SECURITY.md's promises
 
 A folder you have not trusted runs none of its code.
-  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 166
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, ledger 187
 
 No rack device, version probe, debugger or task starts in an untrusted folder, and no language server that can run a project's code.
   = DevicePressesAskTrustTest, CommandProbeTrustTest, DebugTrustGateTest, SpawnTrustGateTest, ServerTrustLedgerTest
@@ -69,14 +69,17 @@ The Dockerfile server still asks Docker Hub, and nobody else, for an image's tag
 On Windows a path can name another computer, and opening it signs in there as you: those servers open no such path, and the ones for Go and TOML, which cannot be kept from it, wait for trust.
   = ServerTrustLedgerTest, NoWayOutTest, NoSharesTest
 
-A commit asks before a repository's own hooks run.
-  = CommitHooksTest, CommitHooksPlatformTest
+Every command of the git window asks before a repository's own hooks run, and before a program that its settings name for a remote does.
+  = CommitHooksTest, CommitHooksPlatformTest, HookGateTest, GitHooksPlatformTest
 
-One gap is known and open: a merge, a revert, a cherry-pick, a rebase, a pull or a push that you start in an untrusted repository runs its hooks unasked.
-  = ledger 166
+One gap is known and open: a command that you start there in an untrusted repository and that writes or compares files, a checkout, a merge, a pull, a reset or annotations among them, runs the filter programs that its own git settings name.
+  = ledger 187
 
-A clone brings no hooks; an archive unpacked with its .git folder can.
-  = ledger 166
+Opening the folder runs none, nor does a commit.
+  = ledger 187
+
+A clone brings neither hooks nor settings; an archive unpacked with its .git folder can.
+  = ledger 187
 
 Anything else that makes a tool run in, or read its configuration from, an untrusted folder is in scope.
   = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitDeviceTrustTest

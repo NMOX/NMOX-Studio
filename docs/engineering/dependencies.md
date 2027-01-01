@@ -48,11 +48,12 @@ that changes without the tree changing. Package C4 of
 | `netbeans.version`<br>org.netbeans.api, org.netbeans.cluster, org.netbeans.modules | RELEASE310 | `examples/uptime-device/pom.xml`<br>`pom.xml` | none | no (1) (2) | 2026-08-23 |
 | `orgjson.version`<br>org.json:json | 20261213 | `pom.xml` | `OrgJsonVersionGateTest` | yes | 2026-12-19 |
 | `snakeyaml.version`<br>org.yaml:snakeyaml | 2.7 | `pom.xml` | none | yes | 2026-09-03 |
+| org.eclipse.jgit:org.eclipse.jgit | 7.6.0.202603022253-r | `rack/pom.xml` | `ShippedLibraryVersionGateTest` | no (3) | 2026-12-31 |
 | org.mariadb.jdbc:mariadb-java-client | 4.0.0 | `dbstudio/pom.xml` | none | yes | 2026-10-30 |
 | org.mongodb:mongodb-driver-sync | 5.17.0 | `dbstudio/pom.xml` | none | yes | 2026-12-19 |
-| org.openjfx:javafx-swing, javafx-web | 26.0.2 | `ui/pom.xml` | `FxPinLockstepTest` | no (3) | 2026-08-03 |
+| org.openjfx:javafx-swing, javafx-web | 26.0.2 | `ui/pom.xml` | `FxPinLockstepTest` | no (4) | 2026-08-03 |
 | org.postgresql:postgresql | 42.7.15 | `dbstudio/pom.xml` | `OnePostgresDriverGateTest` | yes | 2026-12-19 |
-| org.slf4j:slf4j-api | 1.7.36 | `application/pom.xml` | `ShippedLibraryVersionGateTest` | no (4) | 2026-08-20 |
+| org.slf4j:slf4j-api | 1.7.36 | `application/pom.xml` | `ShippedLibraryVersionGateTest` | no (5) | 2026-08-20 |
 | org.xerial:sqlite-jdbc | 3.55.0.0 | `dbstudio/pom.xml` | none | yes | 2026-12-19 |
 
 ## Test libraries and build plugins
@@ -67,7 +68,7 @@ that changes without the tree changing. Package C4 of
 | org.apache.maven.plugins:maven-clean-plugin | 3.5.0 | `pom.xml` | `PluginVersionSingleHomeTest` | yes | 2026-10-02 |
 | org.apache.maven.plugins:maven-compiler-plugin | 3.16.0 | `examples/uptime-device/pom.xml`<br>`pom.xml` | `PluginVersionSingleHomeTest` | yes, not `examples/uptime-device/pom.xml` (2) | 2026-09-03 |
 | org.apache.maven.plugins:maven-deploy-plugin | 3.2.0 | `pom.xml` | `PluginVersionSingleHomeTest` | yes | 2026-09-24 |
-| org.apache.maven.plugins:maven-enforcer-plugin | 3.7.0 | `pom.xml` | `PluginVersionSingleHomeTest` | no (5) | 2026-11-06 |
+| org.apache.maven.plugins:maven-enforcer-plugin | 3.7.0 | `pom.xml` | `PluginVersionSingleHomeTest` | no (6) | 2026-11-06 |
 | org.apache.maven.plugins:maven-install-plugin | 3.2.0 | `pom.xml` | `PluginVersionSingleHomeTest` | yes | 2026-09-24 |
 | org.apache.maven.plugins:maven-jar-plugin | 3.5.1 | `examples/uptime-device/pom.xml`<br>`pom.xml` | `PluginVersionSingleHomeTest` | yes, not `examples/uptime-device/pom.xml` (2) | 2026-07-23 |
 | org.apache.maven.plugins:maven-resources-plugin | 3.5.0 | `pom.xml` | `PluginVersionSingleHomeTest` | yes | 2026-09-24 |
@@ -79,13 +80,13 @@ that changes without the tree changing. Package C4 of
 
 | What | Version | Where the pin is | Gate | A bot reads it | Last moved |
 |---|---|---|---|---|---|
-| `elixir-version` | 1.20 | `.github/workflows/template-journeys.yml` | none | no (6) | 2026-12-27 |
-| `otp-version` | 28 | `.github/workflows/template-journeys.yml` | none | no (6) | 2026-12-27 |
-| `requireJavaVersion` in pom.xml | [25,) | `pom.xml` | `ContributorFloorGateTest` | no (7) | 2026-09-24 |
-| `requireMavenVersion` in pom.xml | [3.9.0,) | `pom.xml` | `ContributorFloorGateTest` | no (7) | 2026-12-31 |
-| Java bytecode (`maven.compiler`) | 21 | `examples/uptime-device/pom.xml`<br>`pom.xml` | none | no (7) | 2026-06-18 |
-| JDK from `temurin` | 25 | `.github/workflows/`, more than three of them | `ContributorFloorGateTest` | no (6) | 2026-08-03 |
-| JDK from `zulu` | 25 | `.github/workflows/`, more than three of them | `ContributorFloorGateTest` | no (6) | 2026-08-03 |
+| `elixir-version` | 1.20 | `.github/workflows/template-journeys.yml` | none | no (7) | 2026-12-27 |
+| `otp-version` | 28 | `.github/workflows/template-journeys.yml` | none | no (7) | 2026-12-27 |
+| `requireJavaVersion` in pom.xml | [25,) | `pom.xml` | `ContributorFloorGateTest` | no (8) | 2026-09-24 |
+| `requireMavenVersion` in pom.xml | [3.9.0,) | `pom.xml` | `ContributorFloorGateTest` | no (8) | 2026-12-31 |
+| Java bytecode (`maven.compiler`) | 21 | `examples/uptime-device/pom.xml`<br>`pom.xml` | none | no (8) | 2026-06-18 |
+| JDK from `temurin` | 25 | `.github/workflows/`, more than three of them | `ContributorFloorGateTest` | no (7) | 2026-08-03 |
+| JDK from `zulu` | 25 | `.github/workflows/`, more than three of them | `ContributorFloorGateTest` | no (7) | 2026-08-03 |
 
 ## GitHub actions
 
@@ -106,118 +107,119 @@ that changes without the tree changing. Package C4 of
 
 | What | Version | Where the pin is | Gate | A bot reads it | Last moved |
 |---|---|---|---|---|---|
-| Chocolatey: innosetup | 6.7.1 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml` | `ReleaseSigningLanesGateTest` | no (8) | 2026-12-28 |
-| electron/rcedit | 2.0.0 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml` | `ReleaseSigningLanesGateTest` | no (8) | 2026-07-05 |
-| Go: github.com/go-delve/delve/cmd/dlv | v1.28.0 | `.github/workflows/journey.yml` | none | no (8) | 2026-12-31 |
-| Microsoft.Trusted.Signing.Client | 1.0.60 | `packaging/windows/authenticode-sign.ps1` | none | no (8) | 2026-09-19 |
-| npm: typescript | 5 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (8) | 2026-11-06 |
-| npm: typescript | 7 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (8) | 2026-11-06 |
-| npm: typescript-language-server | 5 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (8) | 2026-11-06 |
-| openjfx | 26.0.2 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml`<br>`NOTICE`<br>`packaging/tools/bundle-jre.sh` | `BundledRuntimeGateTest`<br>`FxPinLockstepTest` | no (8) | 2026-08-03 |
-| org.cyclonedx:cyclonedx-maven-plugin | 2.9.3 | `.github/workflows/release.yml` | none | no (8) | 2026-12-31 |
-| pip: debugpy | 1.8.23 | `.github/workflows/journey.yml` | none | no (8) | 2026-12-31 |
-| typescript | 7.1.2 | `.github/workflows/release.yml`<br>`NOTICE`<br>`packaging/tools/bundle-typescript.sh` | `BundledTypeScriptGateTest` | no (8) | 2026-12-25 |
+| Chocolatey: innosetup | 6.7.1 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml` | `ReleaseSigningLanesGateTest` | no (9) | 2026-12-28 |
+| electron/rcedit | 2.0.0 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml` | `ReleaseSigningLanesGateTest` | no (9) | 2026-07-05 |
+| Go: github.com/go-delve/delve/cmd/dlv | v1.28.0 | `.github/workflows/journey.yml` | none | no (9) | 2026-12-31 |
+| Microsoft.Trusted.Signing.Client | 1.0.60 | `packaging/windows/authenticode-sign.ps1` | none | no (9) | 2026-09-19 |
+| npm: typescript | 5 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (9) | 2026-11-06 |
+| npm: typescript | 7 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (9) | 2026-11-06 |
+| npm: typescript-language-server | 5 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (9) | 2026-11-06 |
+| openjfx | 26.0.2 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml`<br>`NOTICE`<br>`packaging/tools/bundle-jre.sh` | `BundledRuntimeGateTest`<br>`FxPinLockstepTest` | no (9) | 2026-08-03 |
+| org.cyclonedx:cyclonedx-maven-plugin | 2.9.3 | `.github/workflows/release.yml` | none | no (9) | 2026-12-31 |
+| pip: debugpy | 1.8.23 | `.github/workflows/journey.yml` | none | no (9) | 2026-12-31 |
+| typescript | 7.1.2 | `.github/workflows/release.yml`<br>`NOTICE`<br>`packaging/tools/bundle-typescript.sh` | `BundledTypeScriptGateTest` | no (9) | 2026-12-25 |
 
 ## Container images
 
 | What | Version | Where the pin is | Gate | A bot reads it | Last moved |
 |---|---|---|---|---|---|
-| couchdb | 3 | `scripts/live.sh` | none | no (9) | 2026-12-28 |
-| mariadb | 11, 12, 13 | `scripts/live.sh` | none | no (9) | 2026-12-28 |
-| mongo | 7.0, 8, 9 | `scripts/live.sh` | none | no (9) | 2026-12-28 |
-| mysql | 8.4, 9 | `scripts/live.sh` | none | no (9) | 2026-12-28 |
-| postgres | 16-alpine | `scripts/docs-shots.sh` | none | no (9) | 2026-09-16 |
-| postgres | 16-alpine, 17-alpine, 18-alpine, 19-alpine | `scripts/live.sh` | none | no (9) | 2026-12-28 |
-| quay.io/keycloak/keycloak | 26.8 | `scripts/live.sh` | none | no (9) | 2026-12-28 |
-| ubuntu | 24.04 | `scripts/live/server/Dockerfile` | none | no (9) | 2026-12-28 |
+| couchdb | 3 | `scripts/live.sh` | none | no (10) | 2026-12-28 |
+| mariadb | 11, 12, 13 | `scripts/live.sh` | none | no (10) | 2026-12-28 |
+| mongo | 7.0, 8, 9 | `scripts/live.sh` | none | no (10) | 2026-12-28 |
+| mysql | 8.4, 9 | `scripts/live.sh` | none | no (10) | 2026-12-28 |
+| postgres | 16-alpine | `scripts/docs-shots.sh` | none | no (10) | 2026-09-16 |
+| postgres | 16-alpine, 17-alpine, 18-alpine, 19-alpine | `scripts/live.sh` | none | no (10) | 2026-12-28 |
+| quay.io/keycloak/keycloak | 26.8 | `scripts/live.sh` | none | no (10) | 2026-12-28 |
+| ubuntu | 24.04 | `scripts/live/server/Dockerfile` | none | no (10) | 2026-12-28 |
 
 ## Files kept in the tree
 
 | What | Version | Where the pin is | Gate | A bot reads it | Last moved |
 |---|---|---|---|---|---|
-| alpinejs | 3.17.5 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-11-13 |
-| backbone | 1.6.1 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-11-13 |
-| htmx | 2.0.11 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-11-13 |
-| jquery | 3.8.0 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-12-31 |
-| knockout | 3.5.3 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-11-13 |
-| microsoft/vscode-js-debug | 1.151.0 | `.github/workflows/release.yml`<br>`editor/…/NOTICE` | `LicenseConsistencyGateTest` | no (10) | 2026-12-31 |
-| mootools-core | 1.6.0 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-07-05 |
-| prototype | 1.7.3 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-07-05 |
-| underscore | 1.13.8 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (10) | 2026-11-13 |
+| alpinejs | 3.17.5 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (11) | 2026-11-13 |
+| backbone | 1.6.1 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (11) | 2026-11-13 |
+| htmx | 2.0.11 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (11) | 2026-11-13 |
+| jquery | 3.8.0 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (11) | 2026-12-31 |
+| knockout | 3.5.3 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (11) | 2026-11-13 |
+| microsoft/vscode-js-debug | 1.151.0 | `.github/workflows/release.yml`<br>`editor/…/NOTICE` | `LicenseConsistencyGateTest` | no (11) | 2026-12-31 |
+| mootools-core | 1.6.0 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (11) | 2026-07-05 |
+| prototype | 1.7.3 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (11) | 2026-07-05 |
+| underscore | 1.13.8 | `rack/…/NOTICE-vendor.md` | `VendorResourcesTest` | no (11) | 2026-11-13 |
 
 ## Grammars kept in the tree
 
 | What | Version | Where the pin is | Gate | A bot reads it | Last moved |
 |---|---|---|---|---|---|
-| ada<br>textmate/ada.tmbundle | sha256 e97e649d | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| aiken<br>aiken-lang/vscode-aiken | sha256 f3a6c56e | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-24 |
-| apache<br>mrmlnc/vscode-apache | 1.2.0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-04 |
-| astro<br>withastro/language-tools | commit 8e55c37 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| cairo<br>software-mansion/vscode-cairo | sha256 3d4491db | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-23 |
-| clarity<br>hirosystems/clarity.tmbundle | sha256 e32cf9c7 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-24 |
-| cobol<br>spgennard/vscode_cobol | sha256 172a6c76 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| commonlisp<br>qingpeng9802/vscode-common-lisp | commit 79d04dc | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| crystal<br>crystal-lang-tools/vscode-crystal-lang | commit c920b09 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| d<br>Pure-D/code-d | sha256 66824108 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| elixir<br>elixir-lsp/vscode-elixir-ls | commit 088de57 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| elm<br>elm-tooling/elm-language-client-vscode | sha256 0f027bc8 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| erlang<br>erlang-ls/grammar | commit fe898be | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| fortran<br>fortran-lang/vscode-fortran-support | sha256 b8df797e | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| gitcommit<br>microsoft/vscode | commit f8c3f89 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-09-25 |
-| gitrebase<br>microsoft/vscode | commit f8c3f89 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-09-25 |
-| gleam<br>gleam-lang/vscode-gleam | sha256 837c3a23 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-12 |
-| graphql<br>graphql/graphiql | commit 7979bf5 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| haskell<br>JustusAdam/language-haskell | commit bb1b127 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| haxe<br>vshaxe/haxe-TmLanguage | sha256 c70988b8 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| http<br>Huachao/vscode-restclient | sha256 0f5d2d6f | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-25 |
-| janet<br>janet-lang/vscode-janet | sha256 fa3ec6a7 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| kotlin<br>fwcd/vscode-kotlin | commit 626e20d | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| liquid<br>Shopify/liquid-tm-grammar | commit 099adcf | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| move<br>damirka/move-syntax | sha256 957e0ca3 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-23 |
-| ng-expression<br>angular/vscode-ng-language-service | sha256 ea3d34fe | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
-| ng-let-declaration<br>angular/vscode-ng-language-service | sha256 97d6d32d | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
-| ng-template<br>angular/vscode-ng-language-service | sha256 123875eb | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
-| ng-template-blocks<br>angular/vscode-ng-language-service | sha256 69d05ab3 | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
-| ng-template-tag<br>angular/vscode-ng-language-service | sha256 b862cfed | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (10) | 2026-08-01 |
-| nginx<br>ahmadalli/vscode-nginx-conf | commit 49159c0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| nim<br>nim-lang/vscode-nim | sha256 c13fd45c | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| ocaml<br>ocamllabs/vscode-ocaml-platform | commit d4c231b | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| odin<br>DanielGavin/ols | sha256 d2a4331a | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| pascal<br>alefragnani/vscode-language-pascal | sha256 ca80c6f5 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| prisma<br>prisma/language-tools | commit eca96bf | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| prolog<br>arthwang/vsc-prolog | sha256 438a6fba | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| proto<br>zxh0/vscode-proto3 | commit 274be76 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| purescript<br>nwolverson/vscode-language-purescript | sha256 e99c6695 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| racket<br>Eugleo/magic-racket | sha256 b6ddad8e | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-29 |
-| rescript<br>rescript-lang/rescript-vscode | sha256 55230309 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| sass<br>TheRealSyler/vscode-sass-indented | sha256 b2c2e467 | `editor/…/NOTICE-grammars.md` | `SassVerticalTest` | no (10) | 2026-08-20 |
-| scala<br>scala/vscode-scala-syntax | commit 672fa16 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| scheme<br>sjhuangx/vscode-scheme | sha256 34fa0997 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| smalltalk<br>leocamello/vscode-smalltalk | sha256 8191beb9 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| solidity<br>juanfranblanco/vscode-solidity | 0.0.187 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-04 |
-| svelte<br>sveltejs/language-tools | commit 32bd44e | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| tact<br>tact-lang/tact-vscode | sha256 f817bcfe | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-24 |
-| tcl<br>bitwisecook/vscode-tcl | sha256 cd478026 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| vlang<br>vlang/vscode-vlang | sha256 b3b8a46c | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-07-16 |
-| VS Code's own<br>c, clojure, coffeescript, csharp, css, dart, fsharp, groovy, handlebars, html, html-derivative, ignore, ini, java, javascript, javascriptreact, json, julia, less, lua, makefile, perl, php, pug, python, ruby, rust, scss, shell, swift, typescript, typescriptreact, xml | 1.151.1 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| VS Code's own<br>cpp, r, yaml | 1.95.0 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-06-11 |
-| vue<br>vuejs/language-tools | commit cd7a6e5 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
-| vyper<br>tintinweb/vscode-vyper | commit 8cb5090 | `editor/…/NOTICE-grammars.md` | `VyperVerticalTest` | no (10) | 2026-09-14 |
-| wit<br>bytecodealliance/vscode-wit | sha256 426c1ef3 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-09-01 |
-| zig<br>ziglang/vscode-zig | commit 9c7bb76 | `editor/…/NOTICE-grammars.md` | none | no (10) | 2026-12-31 |
+| ada<br>textmate/ada.tmbundle | sha256 e97e649d | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| aiken<br>aiken-lang/vscode-aiken | sha256 f3a6c56e | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-24 |
+| apache<br>mrmlnc/vscode-apache | 1.2.0 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-04 |
+| astro<br>withastro/language-tools | commit 8e55c37 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| cairo<br>software-mansion/vscode-cairo | sha256 3d4491db | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-23 |
+| clarity<br>hirosystems/clarity.tmbundle | sha256 e32cf9c7 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-24 |
+| cobol<br>spgennard/vscode_cobol | sha256 172a6c76 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| commonlisp<br>qingpeng9802/vscode-common-lisp | commit 79d04dc | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| crystal<br>crystal-lang-tools/vscode-crystal-lang | commit c920b09 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| d<br>Pure-D/code-d | sha256 66824108 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| elixir<br>elixir-lsp/vscode-elixir-ls | commit 088de57 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| elm<br>elm-tooling/elm-language-client-vscode | sha256 0f027bc8 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| erlang<br>erlang-ls/grammar | commit fe898be | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| fortran<br>fortran-lang/vscode-fortran-support | sha256 b8df797e | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| gitcommit<br>microsoft/vscode | commit f8c3f89 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-09-25 |
+| gitrebase<br>microsoft/vscode | commit f8c3f89 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-09-25 |
+| gleam<br>gleam-lang/vscode-gleam | sha256 837c3a23 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-12 |
+| graphql<br>graphql/graphiql | commit 7979bf5 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| haskell<br>JustusAdam/language-haskell | commit bb1b127 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| haxe<br>vshaxe/haxe-TmLanguage | sha256 c70988b8 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| http<br>Huachao/vscode-restclient | sha256 0f5d2d6f | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-25 |
+| janet<br>janet-lang/vscode-janet | sha256 fa3ec6a7 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| kotlin<br>fwcd/vscode-kotlin | commit 626e20d | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| liquid<br>Shopify/liquid-tm-grammar | commit 099adcf | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| move<br>damirka/move-syntax | sha256 957e0ca3 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-23 |
+| ng-expression<br>angular/vscode-ng-language-service | sha256 ea3d34fe | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (11) | 2026-08-01 |
+| ng-let-declaration<br>angular/vscode-ng-language-service | sha256 97d6d32d | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (11) | 2026-08-01 |
+| ng-template<br>angular/vscode-ng-language-service | sha256 123875eb | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (11) | 2026-08-01 |
+| ng-template-blocks<br>angular/vscode-ng-language-service | sha256 69d05ab3 | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (11) | 2026-08-01 |
+| ng-template-tag<br>angular/vscode-ng-language-service | sha256 b862cfed | `editor/…/NOTICE-grammars.md` | `NgTemplateGrammarsTest` | no (11) | 2026-08-01 |
+| nginx<br>ahmadalli/vscode-nginx-conf | commit 49159c0 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| nim<br>nim-lang/vscode-nim | sha256 c13fd45c | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| ocaml<br>ocamllabs/vscode-ocaml-platform | commit d4c231b | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| odin<br>DanielGavin/ols | sha256 d2a4331a | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| pascal<br>alefragnani/vscode-language-pascal | sha256 ca80c6f5 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| prisma<br>prisma/language-tools | commit eca96bf | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| prolog<br>arthwang/vsc-prolog | sha256 438a6fba | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| proto<br>zxh0/vscode-proto3 | commit 274be76 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| purescript<br>nwolverson/vscode-language-purescript | sha256 e99c6695 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| racket<br>Eugleo/magic-racket | sha256 b6ddad8e | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-29 |
+| rescript<br>rescript-lang/rescript-vscode | sha256 55230309 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| sass<br>TheRealSyler/vscode-sass-indented | sha256 b2c2e467 | `editor/…/NOTICE-grammars.md` | `SassVerticalTest` | no (11) | 2026-08-20 |
+| scala<br>scala/vscode-scala-syntax | commit 672fa16 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| scheme<br>sjhuangx/vscode-scheme | sha256 34fa0997 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| smalltalk<br>leocamello/vscode-smalltalk | sha256 8191beb9 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| solidity<br>juanfranblanco/vscode-solidity | 0.0.187 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-04 |
+| svelte<br>sveltejs/language-tools | commit 32bd44e | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| tact<br>tact-lang/tact-vscode | sha256 f817bcfe | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-24 |
+| tcl<br>bitwisecook/vscode-tcl | sha256 cd478026 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| vlang<br>vlang/vscode-vlang | sha256 b3b8a46c | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-07-16 |
+| VS Code's own<br>c, clojure, coffeescript, csharp, css, dart, fsharp, groovy, handlebars, html, html-derivative, ignore, ini, java, javascript, javascriptreact, json, julia, less, lua, makefile, perl, php, pug, python, ruby, rust, scss, shell, swift, typescript, typescriptreact, xml | 1.151.1 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| VS Code's own<br>cpp, r, yaml | 1.95.0 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-06-11 |
+| vue<br>vuejs/language-tools | commit cd7a6e5 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
+| vyper<br>tintinweb/vscode-vyper | commit 8cb5090 | `editor/…/NOTICE-grammars.md` | `VyperVerticalTest` | no (11) | 2026-09-14 |
+| wit<br>bytecodealliance/vscode-wit | sha256 426c1ef3 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-09-01 |
+| zig<br>ziglang/vscode-zig | commit 9c7bb76 | `editor/…/NOTICE-grammars.md` | none | no (11) | 2026-12-31 |
 
 ## Why no bot reads it
 
 1. Dependabot is told to leave it alone. The reason in `.github/dependabot.yml`: The NetBeans Platform version is the product's FOUNDATION, not a dependency: the release assembles the whole platform cluster at this version, and the codebase carries decompiled-behavior assumptions pinned against it (LSPBindings' instance-keyed server reuse and MultiMime handling — ledger 83; the rename refactoring collecting every binding's edits — ledger 81; the autoupdate catalog resolution — v1.51.0; FileElement$Type.accept — v1.217.0). A platform major rides its own dossier-first upgrade project with those assumptions re-verified against the new jars and the full gauntlet rerun (tech-debt ledger 84), never a grouped deps PR.
 2. The example's pom is not a module of the root pom, and Dependabot is told to read the root and follows its modules.
-3. Dependabot is told to leave it alone. The reason in `.github/dependabot.yml`: The org.openjfx deps in ui/pom.xml are PROVIDED-scope compile-time halves of the FX runtime that the release workflow jlinks from sha256-pinned jmods (v1.199.0). Bumping the pom alone compiles against a newer FX API than the app ships — skew no CI lane can see, because tests run with the maven dep, not the jlinked runtime. An FX upgrade moves BOTH pins together as its own browser-gauntleted release (tech-debt ledger 74).
-4. Dependabot is told to leave it alone. The reason in `.github/dependabot.yml`: slf4j-api is the v2.21.6 OSGi-placement pin: jgit imports org.slf4j [1.7.0,3.0.0) and this ONE explicit dependency is what makes the platform wrap it as a bundle on RELEASE300 AND 310. A 1.7→2.x major swaps the binding mechanism (static binder → ServiceLoader); whether the wrapped 2.x bundle still satisfies jgit under Netigso is a BOOT question no CI lane answers — the bump is its own boot-gauntleted release, never a group ride-along (the org.openjfx precedent above).
-5. Dependabot is told to leave it alone. The reason in `.github/dependabot.yml`: From 3.8.0 on the enforcer needs Maven 3.9.0 itself. Its one work here is to tell a contributor with an older Maven what to install, and Maven would refuse the plugin before it could (2026-12-31).
-6. The version is an input of an action. Dependabot moves the action and never its inputs.
-7. It is a floor or a target set by decision, not a version that ages.
-8. The version stands in a script, or in a step of a workflow. Dependabot reads poms and `uses:` lines and has no reader for these.
-9. The tags name a major or a line on purpose, and each pull brings the newest of it. A new major is a new line that somebody writes. Dependabot's docker reader is not switched on.
-10. It is a file in the tree. No manifest names it, so there is nothing for a bot to read.
+3. Dependabot is told to leave it alone. The reason in `.github/dependabot.yml`: The rack compiles against the JGit that the platform ships as a module of its own, and bundles none. It moves with the platform, and ShippedLibraryVersionGateTest fails on any other version.
+4. Dependabot is told to leave it alone. The reason in `.github/dependabot.yml`: The org.openjfx deps in ui/pom.xml are PROVIDED-scope compile-time halves of the FX runtime that the release workflow jlinks from sha256-pinned jmods (v1.199.0). Bumping the pom alone compiles against a newer FX API than the app ships — skew no CI lane can see, because tests run with the maven dep, not the jlinked runtime. An FX upgrade moves BOTH pins together as its own browser-gauntleted release (tech-debt ledger 74).
+5. Dependabot is told to leave it alone. The reason in `.github/dependabot.yml`: slf4j-api is the v2.21.6 OSGi-placement pin: jgit imports org.slf4j [1.7.0,3.0.0) and this ONE explicit dependency is what makes the platform wrap it as a bundle on RELEASE300 AND 310. A 1.7→2.x major swaps the binding mechanism (static binder → ServiceLoader); whether the wrapped 2.x bundle still satisfies jgit under Netigso is a BOOT question no CI lane answers — the bump is its own boot-gauntleted release, never a group ride-along (the org.openjfx precedent above).
+6. Dependabot is told to leave it alone. The reason in `.github/dependabot.yml`: From 3.8.0 on the enforcer needs Maven 3.9.0 itself. Its one work here is to tell a contributor with an older Maven what to install, and Maven would refuse the plugin before it could (2026-12-31).
+7. The version is an input of an action. Dependabot moves the action and never its inputs.
+8. It is a floor or a target set by decision, not a version that ages.
+9. The version stands in a script, or in a step of a workflow. Dependabot reads poms and `uses:` lines and has no reader for these.
+10. The tags name a major or a line on purpose, and each pull brings the newest of it. A new major is a new line that somebody writes. Dependabot's docker reader is not switched on.
+11. It is a file in the tree. No manifest names it, so there is nothing for a bot to read.
 
 ## Taken at the newest there is that day
 

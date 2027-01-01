@@ -4,6 +4,49 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.20] - 2026-12-31
+
+**The git window asks before a merge, a push or a rebase runs a hook.** Hooks
+are programs that lie in the repository. A commit has asked since 3.24.14 where
+you have not trusted the folder. A merge, a revert, a cherry-pick, a rebase, a
+pull and a push ran them unasked. So did a fetch, a pull or a push with a
+program that the repository's settings name for a remote.
+
+### Changed
+
+- **One command is one question**, and it names the hooks. A program for a
+  remote is a question of its own, and trusting the folder answers both. In
+  your home folder and `~/NMOX`, which are never trusted as a whole, **Allow
+  Once** is for that command and nothing is stored.
+- **Keep Safe** runs none of them. A push sends nothing. A merge or a revert
+  waits with its changes staged, and a commit finishes it. The git window says
+  so. A cherry-pick or a rebase has made its commit by then, and only the
+  `post-commit` hook is left out. A rebase that goes on after a conflict stays
+  open, and continuing it finishes it.
+- **A fetch, a pull, a push and the list of remote branches** ask before they
+  start a program that the repository's settings name for a remote
+  (`uploadpack`, `receivepack`). That happens only where the remote is a path
+  on this computer. **Keep Safe** stops the command before it reaches the
+  remote.
+- **A hook that is written while the commit window is open** is asked about
+  before the commit runs it.
+
+### Known
+
+- Commands of the git window that write or compare files (a checkout, a merge,
+  a pull, a rebase, a cherry-pick, a reset, a stash, a diff, annotations) run
+  the filter programs that a repository's own git settings name, and do not
+  ask. Opening the folder runs none. A clone brings no such settings; an
+  archive unpacked with its `.git` folder can (ledger 187, SECURITY.md).
+
+### For contributors
+
+- The rack compiles against the platform's JGit, and
+  `ShippedLibraryVersionGateTest` holds the pin to the version that ships.
+- `GitHooksPlatformTest` lists every place in JGit that starts a program, so a
+  platform bump that adds one fails the build.
+- The journey `merged` presses Merge in a repository nobody trusted.
+
 ## [3.24.19] - 2026-12-31
 
 **Ruby's method calls are coloured, with and without parentheses.** The colouring
@@ -28966,6 +29009,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.20]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.19...v3.24.20
 [3.24.19]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.18...v3.24.19
 [3.24.18]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.17...v3.24.18
 [3.24.17]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.16...v3.24.17

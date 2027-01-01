@@ -303,6 +303,7 @@
                                 <exclude>**/NamesAsStringsGateTest.java</exclude>
                                 <exclude>**/CloneRepositoryReflectionTest.java</exclude>
                                 <exclude>**/CommitHooksPlatformTest.java</exclude>
+                                <exclude>**/GitHooksPlatformTest.java</exclude>
                                 <exclude>**/SystemLocaleReachTest.java</exclude>
                                 <exclude>**/WayfindingVocabularyTest.java</exclude>
                                 <exclude>**/WindowMenuIsUnambiguousTest.java</exclude>
@@ -372,6 +373,7 @@
                                 <include>**/NamesAsStringsGateTest.java</include>
                                 <include>**/CloneRepositoryReflectionTest.java</include>
                                 <include>**/CommitHooksPlatformTest.java</include>
+                                <include>**/GitHooksPlatformTest.java</include>
                                 <include>**/SystemLocaleReachTest.java</include>
                                 <include>**/WayfindingVocabularyTest.java</include>
                                 <include>**/WindowMenuIsUnambiguousTest.java</include>

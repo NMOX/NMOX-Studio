@@ -24,6 +24,11 @@ final class Wire {
         return sb.toString();
     }
 
+    /** What a line says, without where its text was broken: a long path before a sentence moves the break into it. */
+    static String words(String line) {
+        return String.join(" ", fields(line)).replaceAll("\\s+", " ");
+    }
+
     static List<String> fields(String line) {
         List<String> out = new ArrayList<>();
         StringBuilder field = new StringBuilder();

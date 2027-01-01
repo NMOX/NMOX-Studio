@@ -230,6 +230,24 @@ final class Fixtures {
         return dir;
     }
 
+    /** The same with a branch beside main that has a file of its own, and a hook for each step of a merge. */
+    static Path merged(Path parent) throws IOException, InterruptedException {
+        Path made = committed(parent);
+        Path dir = Files.move(made, made.resolveSibling("journey-merged"));
+        for (String branch : List.of("side", "main")) {
+            Outside.run(parent, dir, "git", "checkout", "--quiet", "-B", branch, "main");
+            Files.writeString(dir.resolve(branch + ".md"), "# " + branch + "\n");
+            Outside.run(parent, dir, "git", "add", branch + ".md");
+            Outside.run(parent, dir, "git", "commit", "--quiet", "--no-verify", "-m", branch);
+        }
+        for (String name : List.of("pre-commit", "commit-msg", "post-commit")) {
+            Path hook = dir.resolve(".git/hooks").resolve(name);
+            Files.writeString(hook, "#!/bin/sh\necho " + name + " >> .git/hook-ran\n");
+            hook.toFile().setExecutable(true);
+        }
+        return dir;
+    }
+
     /** A project that chose Prettier and has installed it, from the registry. */
     static Path formatted(Path parent) throws IOException, InterruptedException {
         Path dir = Files.createDirectories(parent.resolve("journey-formatted"));

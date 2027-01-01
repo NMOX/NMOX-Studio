@@ -1527,9 +1527,25 @@ Your home folder and `~/NMOX` are never trusted as a whole. In a repository
 kept there, and wherever it cannot be found out in time whether the folder is
 trusted, the question is about this one commit instead. **Allow Once** leaves
 the commit window open and remembers nothing, so the next commit asks again.
-A merge, a revert, a cherry-pick, a rebase, a pull and a push run hooks too
-and do not ask yet: leave them alone in a repository that came as an archive
-and that you do not trust.
+A merge, a revert, a cherry-pick, a rebase, a pull and a push run hooks too.
+They ask when the first hook is about to run, once for each command, and name
+the hooks. After **Keep Safe** a merge or a revert waits with its changes
+staged, and a commit finishes it; a push sends nothing. A cherry-pick and a
+rebase have made their commit by then: it stands, and its `post-commit` hook
+does not run. A rebase that you continue after a conflict stays open instead,
+and continuing it again finishes it.
+
+A repository's settings can also name a program for a remote (`uploadpack`,
+`receivepack`). Where the remote is a path on this computer, a fetch, a pull,
+a push and the list of its branches start that program. They ask first in the
+same way, and after **Keep Safe** the command stops before it reaches the
+remote.
+
+Git can also send files through filter programs that a repository's own
+settings name. Commands that write or compare files run those and do not ask:
+a checkout, a merge, a pull, a rebase, a cherry-pick, a reset, a stash, a diff
+and the annotations. Leave them alone in a repository that came as an archive
+and that you do not trust. Opening its folder runs none of them.
 
 ![The platform's Show History window opened from the git chip, with the branch and dirty count in the status line](images/git-history.png)
 
@@ -2835,8 +2851,10 @@ keeps a chord in that profile too.
 
 - **A folder you have not trusted starts nothing.** Open a repository
   somebody else wrote and none of its code runs: no language server that
-  executes the project, no git hook, no task. (A merge or a push that you
-  start there yourself is [the one gap](../SECURITY.md).) That covers the folder's
+  executes the project, no git hook, no task. ([The one gap](../SECURITY.md)
+  is a git command that you start there yourself, a checkout or a merge for
+  example: it runs the filter programs that the repository's own git settings
+  name.) That covers the folder's
   own saved rack too. A `.nmoxrack.json` that came with the clone mounts
   **at rest**: every switch that starts something by itself (TEMPO's
   clock, REFLEX armed to fire on save, TAIL following a log, a drop-in
