@@ -200,6 +200,7 @@ class FilterGateTest {
         assertThat(asked).hasSize(1);
         assertThat(FilterGate.mayRun("program-9.")).isTrue();
         assertThat(asked).hasSize(2);
+        assertThat(asked.get(1)).as("what was said yes to is not asked about again").contains("program-9.").doesNotContain("program-8.");
     }
 
     @Test
