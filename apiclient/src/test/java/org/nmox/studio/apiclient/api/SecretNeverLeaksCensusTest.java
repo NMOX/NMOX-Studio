@@ -377,9 +377,6 @@ class SecretNeverLeaksCensusTest {
                 "once for each name whose slot the edit moves or writes over: to write a renamed one under its new"
                 + " name, to know whether a retyped one is another value, and to keep in Pending what a refused"
                 + " write puts back; and once to know the keychain kept what was written");
-        row("api/SecretVariables.discard(" + PENDING + ")Ljava/util/List;", "api/ApiSecrets.readVariable", 1,
-                "reads a slot back after deleting it, to know the delete took: compared with empty, returned"
-                + " as the NAMES that are gone");
         row(SEND + "dispatch(L" + MODULE + "model/ApiModel$Request;L" + MODULE + "model/ApiModel$Environment;L"
                         + MODULE + "ui/SendPath$Landing;)V", "api/SecretVariables.resolve", 1,
                 "Send, on the send worker, after every refusal that needs no value and after the host question");

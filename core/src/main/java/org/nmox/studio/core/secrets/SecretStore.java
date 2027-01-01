@@ -56,7 +56,7 @@ import org.openide.util.NbBundle.Messages;
  */
 @Messages({
     "SecretStore_stillThereTitle=A secret you removed is still in the keychain",
-    "SecretStore_stillThereDetail=The system did not delete it. NMOX Studio does not use it any more, and asks again after the next start. You can delete it in the system's keychain yourself: its name begins with \"nmox\"."
+    "SecretStore_stillThereDetail=The system did not delete it. NMOX Studio does not use it any more, and asks again after the next start. In the system's keychain its name begins with nmox, if you want to delete it there yourself."
 })
 public final class SecretStore {
 
