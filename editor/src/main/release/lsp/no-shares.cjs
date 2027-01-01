@@ -130,7 +130,7 @@ function kept(options) {
   return !bare && !away ? options : { ...options, ...(bare && { env: { ...env, NODE_OPTIONS: process.env.NODE_OPTIONS } }), ...(away && { cwd: NOT_THERE }) };
 }
 function withThisFile(args) {
-  return args.map(a => a && typeof a === 'object' && !Array.isArray(a) && !(a instanceof URL) ? kept(a) : a);
+  return args.map(a => a && typeof a === 'object' && !Array.isArray(a) ? kept(a) : a);
 }
 const promised = require('util').promisify.custom;
 for (const name of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) {

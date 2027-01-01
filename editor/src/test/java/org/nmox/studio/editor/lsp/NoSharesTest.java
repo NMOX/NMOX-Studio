@@ -140,7 +140,10 @@ class NoSharesTest {
         Files.writeString(Files.createDirectories(project.resolve("node_modules/small")).resolve("index.js"), "module.exports = 1;");
         Path link = linkTo(dir.resolve("other"), project.resolve("folder"));
         for (String there : List.of(elsewhere(dir.resolve("other")), link.toString())) {
-            assertThat(run(program, there, project, false, null)).as("without the guard").hasSize(11).allMatch(l -> l.endsWith(" read"));
+            // on Windows Node finds nothing by a pattern that names another machine, with the guard or without it
+            boolean byPattern = !BaseUtilities.isWindows() || there.equals(link.toString());
+            assertThat(run(program, there, project, false, null)).as("without the guard").hasSize(11)
+                    .allMatch(l -> l.endsWith(" read") || !byPattern && l.equals("glob nothing"));
             List<String> guarded = run(program, there, project, true, project.toString());
             assertThat(guarded.subList(0, 7)).as(there).allMatch(l -> l.endsWith(" nothing"));
             assertThat(guarded.subList(7, 11)).as("this project's own").allMatch(l -> l.endsWith(" read"));

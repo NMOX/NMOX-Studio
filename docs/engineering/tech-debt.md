@@ -218,22 +218,6 @@ It is closed by a run that keeps headless mode and says so in its log.
 `OwnFolderStartsLedgerTest.onlyListedDevicesStartInTheDefaultWorkspace`
 leaves `docker` in its folder for about 0.1 s. It is waited for, not mended.
 
-## Added by 3.24.9 (2026-12-30)
-
-### 171. The guide promises more about quitting and secrets than the code keeps
-Status: open [words] The user guide says that even a force-quit orphans no process, and that secrets go only to the OS keychain; the first is true of quitting only, the second not on Windows.
-
-From package H1, which corrected the README, SECURITY.md, the questions page
-and the website. What is left, in fifteen languages where a page has them:
-
-- The guide's part on switching projects says "Even force-quitting the IDE
-  can't orphan a process". The reaper is a shutdown hook, and a killed
-  process runs none (item 125).
-- The guide on IRC and on KVASIR, and `features.md`, `tour.md` and
-  `kitchen-sink.md`, say "only the OS keychain". On Windows, and on a Linux
-  without a keyring service, secrets are encrypted in the app's settings
-  (item 167).
-
 ## Added by 3.24.7 (2026-12-30)
 
 ### 170. What the split of the three windows left
@@ -328,26 +312,6 @@ message, and all mended in 3.24.16:
 
 What is left is the junction. Our tests make symbolic links, which the
 build's Windows machine may do and a person's often may not.
-
-### 164. What the project files still do not do
-Status: open [words] Two messages about a rack file could say more.
-
-From package D3 and its one independent review:
-
-- ~~A linked file stops being one.~~ Closed in 3.24.12, for one of the
-  studios' own files that links to an existing file of the same name. Any
-  other link is still replaced: a repository can carry a link, and following
-  it to a file of another kind, or to another project's component, would
-  write that file. A link whose target is away for a moment, on a disk that
-  is not plugged in, is replaced too.
-- **A `package.json` that starts with a byte-order mark reads as broken.**
-  The studios' own files may carry one since 3.24.1. This one may not, on
-  purpose: Prettier does not accept it either and then takes the settings of
-  the folder above, so an IDE that accepted it would stop asking for trust
-  where the tool still needs it. What npm does with one is not measured.
-- **Load Patch** says why a file cannot be read in the parser's own English.
-- A rack file of a newer version, in a shape this one cannot read, "could
-  not be read". The Task Board says that it is a newer version's.
 
 ## Added by 3.24.0 (2026-12-28)
 
