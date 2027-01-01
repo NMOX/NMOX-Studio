@@ -1,13 +1,9 @@
 package org.nmox.studio.rack.service;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.util.AbstractMap;
 import java.util.Map;
 import java.util.Set;
-import org.eclipse.jgit.attributes.FilterCommand;
 import org.eclipse.jgit.attributes.FilterCommandFactory;
 import org.eclipse.jgit.attributes.FilterCommandRegistry;
 
@@ -17,9 +13,11 @@ import org.eclipse.jgit.attributes.FilterCommandRegistry;
  *
  * <p>Right before JGit starts a filter it asks this table, on the thread that
  * will start it, whether the command is one of its own. What the former table
- * holds is answered as before. For any other command a yes of the person is
- * "not here", and JGit starts the program itself; without one the answer is
- * "here", and JGit is handed a filter that changes nothing.
+ * holds is answered as before. For any other command a yes is "not here", and
+ * JGit starts the program itself. Everything else is "here", and JGit asks
+ * for the filter and hands over the repository it works in: that is the
+ * first place where it is known for a submodule and for what the platform
+ * does without a command of the git window ({@link FilterGate#filter}).
  *
  * <p>JGit has no way in for that, and the field is private. That it is there,
  * that it is a map, and that JGit asks at each of its three places is held by
@@ -56,7 +54,7 @@ final class FilterRegistry extends AbstractMap<String, FilterCommandFactory> {
     @Override
     public FilterCommandFactory get(Object command) {
         FilterCommandFactory theirs = former.get(command);
-        return theirs != null ? theirs : (repository, in, out) -> new Unchanged(in, out);
+        return theirs != null ? theirs : (repository, in, out) -> FilterGate.filter((String) command, repository, in, out);
     }
 
     @Override
@@ -77,21 +75,5 @@ final class FilterRegistry extends AbstractMap<String, FilterCommandFactory> {
     @Override
     public Set<Entry<String, FilterCommandFactory>> entrySet() {
         return former.entrySet();
-    }
-
-    /** Lets the content through as it is. */
-    private static final class Unchanged extends FilterCommand {
-
-        Unchanged(InputStream in, OutputStream out) {
-            super(in, out);
-        }
-
-        @Override
-        public int run() throws IOException {
-            try (InputStream from = in; OutputStream to = out) {
-                from.transferTo(to);
-            }
-            return -1; // JGit's word for the end
-        }
     }
 }

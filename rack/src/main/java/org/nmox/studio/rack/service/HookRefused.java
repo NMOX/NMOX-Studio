@@ -25,6 +25,16 @@ final class HookRefused extends AbortedByHookException {
         this.sentence = inLines(sentence);
     }
 
+    /** Throws one. JGit declares no exception where it is asked and hands this one on: it is its own, for a hook that refuses. */
+    static void refuse(String sentence, String hook) {
+        HookRefused.<RuntimeException>sneak(new HookRefused(sentence, hook));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> void sneak(Throwable refused) throws T {
+        throw (T) refused;
+    }
+
     /** What fits on a line of the git window's box, in letters of the Latin kind: about 75. */
     private static final int LINE = 70;
 

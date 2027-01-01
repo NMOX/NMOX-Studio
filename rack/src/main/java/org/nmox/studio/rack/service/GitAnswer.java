@@ -4,7 +4,6 @@ import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -23,8 +22,8 @@ import java.util.stream.Stream;
  */
 final class GitAnswer {
 
-    /** One command is one task on one thread. */
-    private static final ThreadLocal<GitAnswer> LAST = new ThreadLocal<>();
+    /** One command is one task on one thread. One for each repository it comes to: its own and the submodules. */
+    private static final ThreadLocal<List<GitAnswer>> LAST = ThreadLocal.withInitial(List::of);
 
     /** Said yes to so far, where nothing was: covers no hook. */
     static final CommitHooks.Runs NO_HOOK = new CommitHooks.Runs(List.of(), null, true);
@@ -33,9 +32,9 @@ final class GitAnswer {
     private final WeakReference<Object> command;
     private final File repository;
     private boolean no;
+    private CommitHooks.Runs atTheWindow = NO_HOOK;
     private CommitHooks.Runs hooks = NO_HOOK;
     private List<String> filters = List.of();
-    private List<String> own;
     private boolean remotesAsked;
     private boolean remotesYes;
     private boolean filterLeftOut;
@@ -48,20 +47,23 @@ final class GitAnswer {
 
     /** What was said so far about {@code command}, here or at the commit window that started it. */
     static GitAnswer about(GitCommand command) {
-        GitAnswer last = LAST.get();
-        if (last != null && command.itself() != null && last.command.refersTo(command.itself())
-                && Objects.equals(last.repository, command.repository())) {
-            return last;
+        List<GitAnswer> last = command.itself() == null ? List.of()
+                : LAST.get().stream().filter(answer -> answer.command.refersTo(command.itself())).toList();
+        for (GitAnswer answer : last) {
+            if (Objects.equals(answer.repository, command.repository())) {
+                return answer;
+            }
         }
         GitAnswer fresh = new GitAnswer(command);
         CommitHooks.Runs said = command.fromCommitWindow() ? CommitHooks.yesOfTheWindow(command.repository()) : null;
         if (said != null) {
+            fresh.atTheWindow = said;
             fresh.hooks = said;
         }
         if (command.itself() == null) {
             LAST.remove();
         } else {
-            LAST.set(fresh);
+            LAST.set(Stream.concat(last.stream(), Stream.of(fresh)).toList());
         }
         return fresh;
     }
@@ -75,9 +77,9 @@ final class GitAnswer {
         return no;
     }
 
-    /** The hooks the person said yes to. */
+    /** The hooks the person said yes to. A No that came after the commit window does not take back what was said there. */
     CommitHooks.Runs hooks() {
-        return no ? NO_HOOK : hooks;
+        return no ? atTheWindow : hooks;
     }
 
     /** The filters the person said yes to, as the settings hold them. */
@@ -93,14 +95,6 @@ final class GitAnswer {
                     ? new CommitHooks.Runs(Stream.concat(hooks.files().stream(), shownHooks.files().stream()).toList(), null, true) : shownHooks;
         }
         filters = Stream.concat(filters.stream(), shownFilters.stream()).toList();
-    }
-
-    /** The person's own filters, read once for a command. */
-    List<String> own(Supplier<List<String>> read) {
-        if (own == null) {
-            own = read.get();
-        }
-        return own;
     }
 
     boolean remotesAsked() {

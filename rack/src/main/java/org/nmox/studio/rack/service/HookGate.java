@@ -105,19 +105,29 @@ final class HookGate {
 
     /** From here on JGit asks. Any thread but the event thread: it loads JGit. */
     static void stand() {
-        try {
+        stand("hooks", () -> {
             quiet();
             HookReader.stand();
             if (HookReader.standsOnATransfer()) {
                 LANE.post(HookGate::stand, TRANSFER_MS);
             }
-        } catch (RuntimeException | LinkageError ex) {
-            LOG.log(Level.WARNING, "the git window's commands run hooks unasked: JGit could not be reached", ex);
-        }
-        try {
-            FilterRegistry.stand();
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
-            LOG.log(Level.WARNING, "the git window's commands run a repository's filter programs unasked: JGit could not be reached", ex);
+        }, "filter programs", FilterRegistry::stand);
+    }
+
+    /** What puts a question in JGit's way. */
+    interface Standing {
+
+        void up() throws Exception;
+    }
+
+    /** Each by itself: when one cannot be put up the other still is. */
+    static void stand(String one, Standing first, String other, Standing second) {
+        for (Map.Entry<String, Standing> each : List.of(Map.entry(one, first), Map.entry(other, second))) {
+            try {
+                each.getValue().up();
+            } catch (Exception | LinkageError ex) {
+                LOG.log(Level.WARNING, "the git window's commands run " + each.getKey() + " unasked: JGit could not be reached", ex);
+            }
         }
     }
 
@@ -218,13 +228,7 @@ final class HookGate {
     // ---- no yes ------------------------------------------------------
 
     private static void stop(String hook, File repository) {
-        HookGate.<RuntimeException>sneak(new HookRefused(sentence(hook, repository, GitCommand.committing()), hook));
-    }
-
-    /** JGit declares no exception here and hands this one on: it is its own, for a hook that refuses. */
-    @SuppressWarnings("unchecked")
-    private static <T extends Throwable> void sneak(Throwable refused) throws T {
-        throw (T) refused;
+        HookRefused.refuse(sentence(hook, repository, GitCommand.committing()), hook);
     }
 
     /** What is left behind, in words. */

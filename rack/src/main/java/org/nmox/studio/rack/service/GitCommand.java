@@ -65,6 +65,20 @@ record GitCommand(Object itself, File repository, boolean fromCommitWindow) {
                 .reduce((inner, outer) -> outer)).orElse("");
     }
 
+    /**
+     * Whether JGit reads files into a stash and has not changed one yet. It
+     * puts the files back to the last commit in the same call, when the
+     * stash is made.
+     */
+    static boolean fillsAStash() {
+        List<String> types = STACK.walk(frames -> frames.map(StackWalker.StackFrame::getClassName).toList());
+        return types.contains(STASH) && !types.contains(WRITES_FILES);
+    }
+
+    /** JGit's names. {@code GitFiltersPlatformTest} drives a real stash. */
+    private static final String STASH = "org.eclipse.jgit.api.StashCreateCommand";
+    private static final String WRITES_FILES = "org.eclipse.jgit.dircache.DirCacheCheckout";
+
     /** The command of the git window that this thread runs. */
     static GitCommand ofThisThread() {
         try {

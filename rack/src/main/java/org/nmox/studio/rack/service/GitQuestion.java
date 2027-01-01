@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.nmox.studio.core.trust.TrustRule;
+import org.openide.util.NbBundle.Messages;
 
 /**
  * The question that a git command waits for on its own thread: about hooks
@@ -29,6 +30,10 @@ import org.nmox.studio.core.trust.TrustRule;
  * could answer: the wait ends after {@link #STUCK_MS} without a sign of life
  * and counts as no yes.
  */
+@Messages({
+    "# Stands in the middle of a command that is too long to be shown. {0} - a number",
+    "GitQuestion_leftOut=[{0} characters are not shown]"
+})
 final class GitQuestion {
 
     private static final Logger LOG = Logger.getLogger(GitQuestion.class.getName());
@@ -42,8 +47,9 @@ final class GitQuestion {
     /** How long the git thread waits for a look at the disk. */
     static final long LOOK_MS = 10_000;
 
-    /** How much of one command is shown. */
+    /** How much of one command is shown: all of it, or its two ends and how much is between them. */
     private static final int LONGEST = 300;
+    private static final int LAST = 100;
 
     private GitQuestion() {
     }
@@ -91,17 +97,46 @@ final class GitQuestion {
 
     /** Commands as the settings hold them, one to a line: text and never markup. */
     static String lines(List<String> commands) {
-        return commands.stream().map(command -> "<code>" + WorkspaceTrust.leftToRight(WorkspaceTrust.plainly(command, LONGEST)) + "</code>")
+        return commands.stream().map(command -> "<code>" + WorkspaceTrust.leftToRight(shown(command)) + "</code>")
                 .collect(Collectors.joining("<br>"));
+    }
+
+    /**
+     * A command for the eyes of the person who is to say yes to it. Nothing
+     * may hide in it: many spaces are one, and where something is left out
+     * it is said how much.
+     */
+    static String shown(String command) {
+        String all = WorkspaceTrust.plainly(command, Integer.MAX_VALUE).replaceAll("[\\s\\p{Z}\u2800\u3164]+", " ");
+        int[] letters = all.codePoints().toArray();
+        if (letters.length <= LONGEST) {
+            return all;
+        }
+        int first = LONGEST - LAST;
+        return new String(letters, 0, first) + " " + Bundle.GitQuestion_leftOut(letters.length - LONGEST) + " "
+                + new String(letters, letters.length - LAST, LAST);
     }
 
     /** The disk is read by a worker. {@code unknown} when it does not answer in time, which is a reason to ask. */
     static <T> T briefly(Supplier<T> look, T unknown) {
+        return briefly(look, unknown, LOOK_MS);
+    }
+
+    /**
+     * A command that the person cancelled is looked for as well: it still has
+     * to be told truly what would have run.
+     */
+    static <T> T briefly(Supplier<T> look, T unknown, long forMs) {
         AtomicReference<T> answer = new AtomicReference<>(unknown);
+        boolean cancelled = Thread.interrupted();
         try {
-            TrustRule.later(() -> answer.set(look.get())).waitFinished(LOOK_MS);
+            TrustRule.later(() -> answer.set(look.get())).waitFinished(Math.max(1, forMs));
         } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
+            cancelled = true;
+        } finally {
+            if (cancelled) {
+                Thread.currentThread().interrupt();
+            }
         }
         return answer.get();
     }
