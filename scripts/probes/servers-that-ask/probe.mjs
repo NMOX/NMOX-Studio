@@ -170,8 +170,9 @@ if (windows) {
 
 async function run(name, mode, host) {
   const [command, lang, file, text, others = {}] = CASES[name](`http://${host}:${PORT}/s.json`, `https://${host}/s.json`, host);
-  const dir = path.join(work, host.split('.')[0]);
-  fs.rmSync(dir, { recursive: true, force: true });
+  // a folder above it that is its own: TypeScript 7 watches that one too, and opens what comes up beside its project
+  const own = path.join(work, host.split('.')[0]), dir = path.join(own, 'project');
+  fs.rmSync(own, { recursive: true, force: true });
   put(dir, file, text);
   for (const [f, t] of Object.entries(others)) put(dir, f, t);
   const program = found(command[0]);

@@ -37,7 +37,7 @@ what is true about quitting and about secrets.
 ### For contributors
 
 - `scripts/probes/servers-that-ask` asks through links too, on Windows, and
-  takes no connection of the run before for an answer of this one.
+  takes nothing that another case or the run before did for an answer.
 
 ## [3.24.24] - 2027-01-01
 

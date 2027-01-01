@@ -24,8 +24,8 @@ import org.nmox.studio.core.util.GitFacts;
  * before the server starts there without trust, and only one with such a
  * link, or one too large to look through, waits.
  *
- * <p>The links are read and never followed. One that is made later, by a pull
- * say, is not seen (ledger 176). Reads the disk: not on the event thread.
+ * <p>The links are read and never followed. One that arrives while the server runs,
+ * in the project or beside it, is not seen (ledger 176). Reads the disk: not on the event thread.
  */
 final class LinksElsewhere {
 

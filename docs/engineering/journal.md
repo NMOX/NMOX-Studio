@@ -29,9 +29,12 @@ Ledger 176 (links on Windows), and the words of 164 and 171.
    One run on Windows showed that nearly every server followed it.
 2. **A guard is proven per kind of program.** What Node loads first keeps eight
    servers, and the ninth is a Go program that no such file reaches.
-3. **A probe's own traces can answer for the next run.** A connection to another
-   computer stays open for a while after its program has ended, and the next run
-   used the same names.
+3. **A case can answer for its neighbour.** One run said that the servers for
+   JSON and SCSS got past the guard, and the guard's own log said that it had
+   refused them. Folders that no server was given settled it: TypeScript 7
+   watches the folder above its project and opens what comes up there. So each
+   case has a folder above it of its own now, and a finding is put to a folder
+   where nothing should happen before it is believed.
 4. **A built-in can look like your own field.** The probe asked `text.link`, and
    every string has a function of that name.
 

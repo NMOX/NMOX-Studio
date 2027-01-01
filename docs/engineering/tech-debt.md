@@ -186,8 +186,14 @@ From package H2, which measured every server that starts without trust.
   of a package; no server was seen to use one with a path from a file.
 - TypeScript 7 is no program of Node's, so nothing keeps it from a link. The
   folder is looked through before it starts (`LinksElsewhere`), and one with
-  such a link waits for trust. A link that a pull brings while it runs is not
-  seen, and neither is one beside a lone file that belongs to no project.
+  such a link waits for trust. It also watches the folder above the project
+  by itself, for our client has no file watching to offer it, and opens what
+  comes up there: on Windows two of five folders with such a link, made beside
+  its project while it ran, were opened in each of four runs, and none that
+  lay there before. So a link that arrives while it runs, in the project or
+  beside it, is followed. Waiting for trust everywhere, as Go's server does,
+  would end that and take TypeScript from every folder without trust. A lone
+  file that belongs to no project is not looked around either.
 - The app's own code follows such a link too: the Explorer, the search and
   git ask the system about the files of a folder that is open. That is so for
   every program that shows a folder on Windows, and nobody has measured what
