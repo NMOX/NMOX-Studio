@@ -22,6 +22,8 @@ dostawcy — `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /
 `CHATGPT_API_KEY` albo `GEMINI_API_KEY` / `GOOGLE_API_KEY`. Wybór dostawcy
 obejmuje każde oblicze KVASIR i jest też w Opcje ▸ Stojak i chmura.
 
+Aby używać modelu na tym komputerze, przejdź na [jego własną stronę](local-model.pl.md).
+
 ## Kroki
 
 1. **Wywołaj porażkę.** Uruchom coś, co pada — budowanie z błędem

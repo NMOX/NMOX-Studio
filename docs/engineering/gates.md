@@ -83,6 +83,7 @@ Every read has a ceiling, the paint thread does no disk or process work, and eve
 - [`StudioSafetyGateTest`](../../web3/src/test/java/org/nmox/studio/web3/engine/StudioSafetyGateTest.java): Contract Studio confirms before broadcasting off-loopback with the safe button default, reloads off the EDT, and a stopped watch revokes its cursors (v1.100.0).
 - [`Ledger55GateTest`](../../editor/src/test/java/org/nmox/studio/editor/debug/Ledger55GateTest.java): Prettier's timeout kills the whole process tree, the debug port probe binds loopback, the completion harvest is windowed, and interrupted Chrome profiles are reaped (v1.123.0).
 - [`McpTransportGateTest`](../../rack/src/test/java/org/nmox/studio/rack/mcp/McpTransportGateTest.java): The Agent Port answers JSON-RPC -32603 on a throw instead of dropping the connection (v2.56.1).
+- [`AgentClientsGateTest`](../../rack/src/test/java/org/nmox/studio/rack/mcp/AgentClientsGateTest.java): Every agent the Agent Port's window offers has a row in the tutorial, in all fifteen languages, with its file, the page its form was read on and the day; and the entry the window shows carries the address and the token whole (3.24.31).
 - [`StaleRunGateTest`](../../rack/src/test/java/org/nmox/studio/rack/model/StaleRunGateTest.java): A replaced run's exit cannot drop the SERVING gate of the run that replaced it: press DEV twice (v2.186.0).
 
 ## Boot costs nothing

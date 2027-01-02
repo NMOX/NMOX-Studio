@@ -22,6 +22,8 @@ hoặc export biến môi trường của nhà cung cấp —
 `CHATGPT_API_KEY`, hoặc `GEMINI_API_KEY` / `GOOGLE_API_KEY`. Lựa chọn nhà cung
 cấp áp dụng cho mọi gương mặt của KVASIR và cũng nằm ở Tùy chọn ▸ Giá & Đám mây.
 
+Để dùng một mô hình trên máy tính này, hãy theo [trang riêng của nó](local-model.vi.md).
+
 ## Các bước
 
 1. **Gây ra một lần hỏng.** Chạy thứ gì đó thất bại — một lần dựng có lỗi cú

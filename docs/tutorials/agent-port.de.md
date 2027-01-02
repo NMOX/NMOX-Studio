@@ -51,6 +51,32 @@ im Ordner eines Projekts landet meistens in Git. Die Zeile für Claude Code
 bewahrt den Token in `~/.claude.json` auf, in Ihrem Home-Ordner und nur für
 dieses Projekt.
 
+Führen Sie diese Zeile in dem Ordner aus, in dem Sie Claude Code starten, denn
+sie gilt für diesen Ordner. Sagt Claude Code, dass es `nmox-studio` schon gibt,
+führen Sie zuerst `claude mcp remove nmox-studio` aus. Soll sich ein Agent auch
+morgen noch verbinden, setzen Sie vor dem Kopieren die beiden Häkchen, die unten
+beschrieben sind.
+
+Andere Agenten schreiben denselben Eintrag mit anderen Worten. Wählen Sie Ihren im
+Fenster, dann zeigt es den Eintrag in der Form dieses Agenten und die Datei, in die
+er gehört. Jede Form wurde in der Dokumentation des Agenten gelesen:
+
+| Agent | Datei | Dokumentation | Gelesen am |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+Hat die Datei schon Einträge, fügen Sie diesen dazwischen ein. Ein Agent, der nicht
+in der Liste steht und sich über HTTP verbinden kann, nimmt Adresse und Header aus
+*Die meisten Agenten*.
+
+Der Port spricht die Protokollversionen 2025-11-25, 2025-06-18 und 2025-03-26 und
+antwortet in der, nach der der Agent fragt. Ein Agent, der eine neuere kennt,
+beginnt von selbst in einer älteren noch einmal.
+
 Das Token wird nie protokolliert. Sofern Sie nichts anderes verlangen,
 existiert es nur in diesem Dialog und stirbt mit dem Port, sodass der nächste
 Start eine neue Adresse und ein neues Token bekommt. Aktivieren Sie **Diese
@@ -82,12 +108,18 @@ prüft das Schema gegen die echte Ausgabe) und ist mit
 | `live_servers` | Jeder Entwicklungsserver, von dem die IDE weiß, dass er ausliefert, mit seiner URL | — |
 | `live_runs` | Jeder gerade laufende Befehl (das, was das ■ der Werkzeugleiste anhalten würde), mit seiner Startzeit | — |
 | `last_failure` | Der jüngste fehlgeschlagene Lauf: Gerät, Befehl, Exit-Code, bis zu fünf Zeilen seiner Ausgabe, die sagen, was schiefging | — |
-| `diagnostics` | Was Linter und Prüfer derzeit melden | `file` (Teilstring-Filter) |
+| `diagnostics` | Was Linter und Prüfer derzeit melden: jeder Befund mit seinem `path` ab dem Projektordner, seiner Zeile und seiner Spalte | `file` (Teilstring-Filter), `limit` |
 | `find_symbol` | Wo ein Name deklariert ist — derselbe Index wie Gehe zu Symbol… (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Die Struktur einer Datei — die Einträge des Navigators selbst | `file` |
 | `search_text` | Zeilen, die eine wörtliche Zeichenkette enthalten, ohne Beachtung der Groß- und Kleinschreibung, begrenzt und mit jeder Kappung gemeldet; `.env`- und `.mcp.json`-Dateien, rc-Dateien von Paketmanagern, Variablen und Zustand von Terraform sowie private Schlüssel werden nie durchsucht | `query`, `limit` |
 | `editor_state` | Die bearbeitete Datei (der Editor-Tab mit Fokus, sonst der im Editorbereich sichtbare) und jeder offene Tab, ungespeicherte markiert | — |
 | `rack_devices` | Die im Task-Rack eingebauten Geräte, in ihrer Reihenfolge | — |
+
+Eine Antwort über einen Lauf nennt unter `directory` den Ordner, in dem er
+gestartet wurde. Die IDE kennt die Läufe, die sie selbst gestartet hat; was ein
+Agent in seiner eigenen Shell ausführt, gehört nicht dazu. Um Ihnen eine Stelle zu
+zeigen, führt der Agent dort `nmox <file>:<line>` aus, und die Datei öffnet sich im
+Editor.
 
 Jede Liste ist begrenzt und sagt das: `find_symbol` und `outline` melden
 einen unvollständigen Index, `search_text` meldet `truncated` nur, wenn es
@@ -208,7 +240,7 @@ in der IDE, während es lauscht, und die Protokollmeldungen kommen an.
 
 | Sie tun | Der Port sagt |
 |--------|---------------|
-| Aufruf ohne Token oder mit einem veralteten | `401` — sonst nichts, nicht einmal die Werkzeugliste |
+| Aufruf ohne Token oder mit einem veralteten | `401` und eine Zeile, die sagt, wo der gültige Token steht; nicht einmal die Werkzeugliste |
 | Aufruf aus einer Seite im Browser (irgendein `Origin`) | `403` |
 | Ein einfaches `GET` | `405` — der Port ist keine Seite; bedient wird nur das SSE-`GET` (mit `Accept: text/event-stream`) als Abonnement-Stream |
 | `nmox://nonesuch` abonnieren, oder eine Gliederung außerhalb des Projekts | JSON-RPC `-32002` (Ressource nicht gefunden) |

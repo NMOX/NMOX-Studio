@@ -126,9 +126,9 @@ class McpSchemaContractTest {
             new ServingRegistry.Serving("velocity", "VELOCITY",
                     "http://localhost:5173", ServingRegistry.Kind.WEB, new File("/p")));
 
-    private static final Optional<FailureContext> FAILURE = Optional.of(
-            new FailureContext("VERITAS", "npm test", 1,
-                    List.of("FAIL src/cart.test.js", "Expected 2, got 3"), "demo", 1200));
+    private static final Optional<McpTools.Failure> FAILURE = Optional.of(
+            new McpTools.Failure(new FailureContext("VERITAS", "npm test", 1,
+                    List.of("FAIL src/cart.test.js", "Expected 2, got 3"), "demo", 1200), "/p"));
 
     private static final Map<String, List<DiagnosticsBus.Problem>> DIAGS = Map.of(
             "eslint", List.of(
@@ -241,9 +241,9 @@ class McpSchemaContractTest {
     @Test
     @DisplayName("diagnostics validates unfiltered, filtered, and filtered-to-nothing")
     void diagnostics() {
-        assertValid("diagnostics", McpTools.diagnostics(DIAGS, null));
-        assertValid("diagnostics", McpTools.diagnostics(DIAGS, "cart"));
-        assertValid("diagnostics", McpTools.diagnostics(DIAGS, "nonesuch"));
+        assertValid("diagnostics", McpTools.diagnostics(null, DIAGS, null, 5));
+        assertValid("diagnostics", McpTools.diagnostics(null, DIAGS, "cart", 5));
+        assertValid("diagnostics", McpTools.diagnostics(null, DIAGS, "nonesuch", 5));
     }
 
     @Test

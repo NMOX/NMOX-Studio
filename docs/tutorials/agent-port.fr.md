@@ -49,6 +49,31 @@ Ce bloc contient le jeton, ne le mettez donc pas dans un commit : un
 pour Claude Code garde le jeton dans `~/.claude.json`, dans votre dossier
 personnel, et pour ce projet seulement.
 
+Exécutez cette ligne dans le dossier où vous lancez Claude Code, car elle vaut
+pour ce dossier. Si Claude Code dit que `nmox-studio` existe déjà, exécutez
+d’abord `claude mcp remove nmox-studio`. Pour qu’un agent se reconnecte encore
+demain, cochez les deux cases décrites plus bas avant de copier.
+
+D’autres agents écrivent la même entrée avec d’autres mots. Choisissez le vôtre
+dans la fenêtre : elle montre l’entrée dans la forme propre à cet agent et le
+fichier où elle va. Chaque forme a été lue dans la documentation de l’agent :
+
+| Agent | Fichier | Documentation | Lue le |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+Si le fichier contient déjà des entrées, ajoutez celle-ci parmi elles. Un agent qui
+n’est pas dans la liste et sait se connecter en HTTP prend l’adresse et l’en-tête de
+*La plupart des agents*.
+
+Le port parle les versions 2025-11-25, 2025-06-18 et 2025-03-26 du protocole et
+répond dans celle que l’agent demande. Un agent qui en connaît une plus récente
+recommence de lui-même dans une plus ancienne.
+
 Le jeton n’est jamais journalisé. Sauf demande contraire, il n’existe que dans
 cette boîte de dialogue et meurt avec le port, si bien que le démarrage suivant
 a une nouvelle adresse et un nouveau jeton. Cochez **Conserver cette adresse et
@@ -78,12 +103,18 @@ le schéma contre la sortie réelle), et porte l’annotation
 | `live_servers` | Chaque serveur de développement dont l’IDE sait qu’il sert, avec son URL | — |
 | `live_runs` | Chaque commande en cours à cet instant (ce que le ■ de la barre d’outils arrêterait), avec son heure de démarrage | — |
 | `last_failure` | L’exécution échouée la plus récente : appareil, commande, code de sortie, jusqu’à cinq lignes de sa sortie qui disent ce qui a échoué | — |
-| `diagnostics` | Ce que les linters et les vérificateurs signalent en ce moment | `file` (filtre par sous-chaîne) |
+| `diagnostics` | Ce que les linters et les vérificateurs signalent en ce moment : chaque constat avec son `path` depuis le dossier du projet, sa ligne et sa colonne | `file` (filtre par sous-chaîne), `limit` |
 | `find_symbol` | Où un nom est déclaré — le même index qu’Aller au symbole (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | La structure d’un fichier — les éléments mêmes du Navigateur | `file` |
 | `search_text` | Les lignes qui contiennent un littéral, sans tenir compte de la casse, avec des bornes et chaque plafond signalé ; les fichiers `.env` et `.mcp.json`, les fichiers rc des gestionnaires de paquets, les variables et l’état de Terraform et les clés privées ne sont jamais parcourus | `query`, `limit` |
 | `editor_state` | Le fichier en cours de modification (l’onglet d’éditeur qui a le focus, sinon celui affiché dans la zone d’édition) et tous les onglets ouverts, les non enregistrés signalés | — |
 | `rack_devices` | Les appareils montés sur le rack de tâches, dans l’ordre | — |
+
+Une réponse sur une exécution indique dans `directory` le dossier où elle a été
+lancée. L’IDE connaît les exécutions qu’il a lancées lui-même ; ce qu’un agent
+exécute dans son propre shell n’en fait pas partie. Pour vous montrer un endroit,
+l’agent exécute `nmox <file>:<line>` dans ce shell, et le fichier s’ouvre dans
+l’éditeur.
 
 Toute liste est bornée et le dit : `find_symbol` et `outline` signalent un
 index partiel, `search_text` signale `truncated` seulement quand une
@@ -203,7 +234,7 @@ les messages de journal arrivent.
 
 | Vous faites | Le port répond |
 |--------|---------------|
-| Appeler sans le jeton, ou avec un jeton périmé | `401` — rien d’autre, pas même la liste des outils |
+| Appeler sans le jeton, ou avec un jeton périmé | `401` et une ligne qui dit où se trouve le jeton valable ; pas même la liste des outils |
 | Appeler depuis une page dans un navigateur (n’importe quel `Origin`) | `403` |
 | Un simple `GET` | `405` — le port n’est pas une page ; seul le `GET` SSE (avec `Accept: text/event-stream`) est servi, en tant que flux d’abonnement |
 | S’abonner à `nmox://nonesuch`, ou à un plan hors du projet | JSON-RPC `-32002` (ressource introuvable) |

@@ -20,6 +20,29 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-02: v3.24.31
+
+Packages M2, M3 and M4 of the developer-experience plan.
+
+1. **What we knew of other products was out of date, and so was the plan.** From
+   memory, VS Code's file for servers was `.vscode/mcp.json`. Its page calls that
+   form deprecated. Two products' pages had moved to other companies' hosts and no longer
+   named the product, so they are not in the list. A form nobody could confirm
+   costs a developer an evening; one that is missing costs a look at a page.
+2. **The protocol had changed under us.** A revision without a handshake came out in
+   July. The plan asked for three older versions. What a client of the new one needs
+   from an old server is a refusal in the right shape: 400 and no JSON-RPC error.
+   A helpful error would have told it that it had found a new server.
+3. **The refusal was in the right place for the code and in the wrong one for the
+   person.** KVASIR looked for the key where it is used, after the question. The check
+   belongs where the work of a person begins.
+4. **The walk waited for a sentence nobody could see.** It read the status line for
+   "kept", and the line showed the notice of a folder that waits for trust, as it
+   would for a person. A message of a window belongs in the window. The status line
+   is a place others write to as well.
+5. **A form that one window owns is found by those who have that window.** The key
+   dialog was part of a rack device. Somebody who works in the editor has no rack.
+
 ## 2027-01-02: v3.24.30
 
 Package F4 of the developer-experience plan.

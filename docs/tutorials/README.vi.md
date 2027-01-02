@@ -33,6 +33,7 @@ Muốn tra cứu rộng hơn (cài đặt, mọi trình đơn, mọi lưới an 
 | [Bảng công việc và sprint](task-board.vi.md) | Chạy một kanban có đồng hồ chấm công, bản họp nhanh một cú nhấp và biểu đồ burndown của sprint, tất cả từ một tệp đưa vào kho | ⌥⌘1 |
 | [Trình bày trước cả phòng](show-it-to-a-room.vi.md) | Trình bày, chia sẻ và chụp màn hình ngay trong IDE — từ Chế độ trình chiếu tới Sao chép cây dự án dưới dạng Markdown | Xem ▸ Chế độ trình chiếu |
 | [KVASIR](kvasir.vi.md) | Hỏi AI vì sao một lần chạy hỏng | Giá → KVASIR |
+| [Một mô hình trên máy tính của bạn](local-model.vi.md) | Câu trả lời không cần tài khoản hay khóa, từ mô hình chạy ngay tại đây | Cài đặt ▸ Giá & Đám mây |
 | [Giải thích mọi thứ](explain-anything.vi.md) | Dùng bốn gương mặt của KVASIR: lần chạy, mã, phản hồi API, lỗi cơ sở dữ liệu | bất cứ đâu có thứ hỏng |
 | [Chuyển từ Postman sang](migrating-from-postman.vi.md) | Nhập bộ sưu tập, bản ghi HAR và nhiều thứ khác — bí mật về nằm trong chùm khóa | ⌥⌘8 → Nhập… |
 | [Image Kit (Web)](image-kit.vi.md) | Nén ảnh của dự án: JPEG nhỏ hơn, bản WebP đi kèm, bản báo cáo trung thực | Tệp ▸ Thêm vào dự án ▸ Image Kit (Web)… |

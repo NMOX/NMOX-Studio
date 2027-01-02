@@ -15,8 +15,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class DiagnosticsBus {
 
-    /** One problem at a location. */
-    public record Problem(File file, int line, String message, boolean error) {
+    /** One problem at a location. Line and column count from 1; column 0 means that the tool named none. */
+    public record Problem(File file, int line, String message, boolean error, int column) {
+
+        public Problem(File file, int line, String message, boolean error) {
+            this(file, line, message, error, 0);
+        }
     }
 
     public interface Listener {

@@ -49,6 +49,32 @@ sa git ang isang `.mcp.json` na nasa folder ng proyekto. Itinatago ng linya
 para sa Claude Code ang token sa `~/.claude.json`, sa iyong home folder, at
 para sa proyektong ito lamang.
 
+Patakbuhin ang linyang iyon sa folder kung saan mo sinisimulan ang Claude Code,
+dahil para sa folder na iyon lang ito. Kung sabihin ng Claude Code na mayroon nang
+`nmox-studio`, patakbuhin muna ang `claude mcp remove nmox-studio`. Para kumonekta
+pa rin bukas ang isang agent, lagyan ng tsek ang dalawang kahong inilalarawan sa
+ibaba bago ka kumopya.
+
+Iba ang salitang gamit ng ibang agent sa parehong entry. Piliin ang sa iyo sa window, at
+ipapakita nito ang entry sa sariling anyo ng agent na iyon at ang file na paglalagyan
+nito. Binasa ang bawat anyo sa dokumentasyon ng agent:
+
+| Agent | File | Dokumentasyon | Binasa noong |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+Kung may mga entry na sa file, idagdag ito sa mga iyon. Ang agent na wala sa listahan at
+kayang kumonekta sa HTTP ay gumagamit ng address at header mula sa
+*Karamihan ng mga agent*.
+
+Nagsasalita ang port ng mga bersyong 2025-11-25, 2025-06-18 at 2025-03-26 ng protocol, at
+sumasagot sa hinihingi ng agent. Ang agent na may alam na mas bago ay kusang nagsisimula
+ulit sa mas luma.
+
 Hindi kailanman itinatala ang token. Maliban kung iba ang hilingin mo, umiiral
 ito sa dialog na iyon lamang at namamatay kasama ang port, kaya bagong address
 at bagong token ang kasunod na pagsisimula. I-tsek ang **Panatilihin ang
@@ -78,12 +104,18 @@ ang schema laban sa tunay na output), at may anotasyong `readOnlyHint: true`.
 | `live_servers` | Bawat dev server na kilala ng IDE na naghahain, kasama ang URL nito | — |
 | `live_runs` | Bawat command na tumatakbo ngayon (ang ihihinto ng ■ sa toolbar), kasama kung kailan nagsimula | — |
 | `last_failure` | Ang pinakahuling bumagsak na run: kagamitan, command, exit code, hanggang limang linya ng output nito na nagsasabi kung ano ang nagkamali | — |
-| `diagnostics` | Ang kasalukuyang iniuulat ng mga linter at checker | `file` (substring na salaan) |
+| `diagnostics` | Ang kasalukuyang iniuulat ng mga linter at checker: bawat natagpuan kasama ang `path` nito mula sa folder ng proyekto, ang linya at ang column | `file` (substring na salaan), `limit` |
 | `find_symbol` | Kung saan idineklara ang isang pangalan — ang parehong index ng Pumunta sa simbolo (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Ang istruktura ng iisang file — ang mga item ng Navigator mismo | `file` |
 | `search_text` | Mga linyang may literal, hindi sensitibo sa malalaking titik, may hangganan at iniuulat ang bawat takda; hindi kailanman hinahanapan ang mga file na `.env` at `.mcp.json`, ang mga rc file ng package manager, ang mga variable at state ng Terraform, at ang mga private key | `query`, `limit` |
 | `editor_state` | Ang file na ini-edit (ang naka-focus na tab ng editor, kung hindi ay ang nakikita sa lugar ng editor) at ang bawat bukás na tab, may marka ang hindi naka-save | — |
 | `rack_devices` | Ang mga kagamitang naka-mount sa rack ng gawain, ayon sa pagkakasunod | — |
+
+Sinasabi sa `directory` ng sagot tungkol sa isang run ang folder kung saan ito
+sinimulan. Alam ng IDE ang mga run na ito mismo ang nagsimula; hindi kasama ang
+pinapatakbo ng agent sa sarili nitong shell. Para ipakita sa iyo ang isang lugar,
+pinapatakbo ng agent ang `nmox <file>:<line>` sa shell na iyon, at bumubukas ang file
+sa editor.
 
 May hangganan ang bawat listahan at sinasabi ito: iniuulat ng `find_symbol` at
 `outline` ang bahagyang index, iniuulat ng `search_text` ang `truncated` lamang
@@ -199,7 +231,7 @@ message.
 
 | Kung ano ang gagawin mo | Ang sagot ng port |
 |--------|---------------|
-| Tumawag nang walang token, o gamit ang lipas na token | `401` — wala nang iba, hindi mismo ang listahan ng tool |
+| Tumawag nang walang token, o gamit ang lipas na token | `401` at isang linyang nagsasabi kung nasaan ang token na may bisa; kahit ang listahan ng tool ay hindi |
 | Tumawag mula sa isang pahina sa browser (anumang `Origin`) | `403` |
 | Isang payak na `GET` | `405` — hindi pahina ang port; tanging ang SSE `GET` (na may `Accept: text/event-stream`) ang inihahain, bilang stream ng subscription |
 | Mag-subscribe sa `nmox://nonesuch`, o sa outline sa labas ng proyekto | JSON-RPC `-32002` (resource not found) |

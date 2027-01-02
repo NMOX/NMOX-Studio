@@ -36,6 +36,22 @@ claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "
 
 这段配置里有令牌，所以不要提交它：项目文件夹里的 `.mcp.json` 通常会进入 git。给 Claude Code 的那一行把令牌保存在你主文件夹的 `~/.claude.json` 里，而且只用于这个项目。
 
+请在你启动 Claude Code 的文件夹中运行那一行，因为它只对该文件夹生效。如果 Claude Code 提示 `nmox-studio` 已存在，请先运行 `claude mcp remove nmox-studio`。如果希望智能体明天仍能连上，请在复制之前勾选下文所说的两个复选框。
+
+其他智能体用不同的写法记录同一个条目。在窗口中选择你的智能体，窗口就会按它自己的格式显示条目，以及该放入的文件。每种格式都取自该智能体的文档：
+
+| 智能体 | 文件 | 文档 | 查阅日期 |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+如果文件里已有条目，就把这一条加在其中。不在列表里、但能通过 HTTP 连接的智能体，可使用*大多数智能体*中的地址和标头。
+
+端口支持协议版本 2025-11-25、2025-06-18 和 2025-03-26，并按智能体请求的版本作答。懂得更新版本的智能体会自行改用旧版本重新开始。
+
 令牌从不写入日志。除非你另有要求，它只存在于那个对话框里，并随端口一起失效，所以下一次启动会得到新的地址和新的令牌。勾选 **保留此地址和令牌**，它就会存进系统的钥匙串并被重复使用，端口也不变，因此配置过一次的智能体明天照样能连上；如果那个端口已被别的程序占用，NMOX Studio 会绑定一个新端口，并告诉你。再勾选 **随 NMOX Studio 启动**，端口就会随 IDE 一起启动。取消勾选“保留”会删除钥匙串里的这一条目。**停止 Agent Port** 会结束它；退出 IDE 也会。它监听期间，状态栏上会显示 **⌁ agent port :N** — 能读取你 IDE 的端口永远不会是隐形的；这个标记的提示会统计正在接收流的智能体数量，点一下会重新打开对话框（查看配置，或者停止）。
 
 ## 2. 工具
@@ -50,12 +66,14 @@ claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "
 | `live_servers` | IDE 所知的每一个正在提供服务的开发服务器，附带其 URL | — |
 | `live_runs` | 此刻正在运行的每一条命令（也就是工具栏的 ■ 会停掉的那些），附带开始时间 | — |
 | `last_failure` | 最近一次失败的运行：设备、命令、退出码，最多五行说明出错原因的输出 | — |
-| `diagnostics` | 各代码检查器和检查工具当前报告的内容 | `file`（子串过滤） |
+| `diagnostics` | 各代码检查器和检查工具当前报告的内容：每条都带有从项目文件夹算起的 `path`、行号和列号 | `file`（子串过滤）、`limit` |
 | `find_symbol` | 某个名字在哪里声明 — 与转到符号（⌥⇧⌘O）用的是同一份索引 | `query`、`limit` |
 | `outline` | 单个文件的结构 — 就是导航器自己的那些条目 | `file` |
 | `search_text` | 包含某个字面量的行，不区分大小写，有上限且每处截断都会报告；`.env` 和 `.mcp.json` 文件、包管理器的 rc 文件、Terraform 的变量和状态，以及私钥从不参与搜索 | `query`、`limit` |
 | `editor_state` | 正在编辑的文件（有焦点的编辑器标签页，否则是编辑区里正显示的那个），以及每个打开的标签页，未保存的会被标出 | — |
 | `rack_devices` | 任务机架上装着的设备，按顺序排列 | — |
+
+关于某次运行的回答会在 `directory` 中给出它启动时所在的文件夹。IDE 只知道由它自己启动的运行；智能体在自己的 shell 里运行的内容不在其中。要把某个位置指给你看，智能体会在那个 shell 里运行 `nmox <file>:<line>`，文件就会在编辑器中打开。
 
 每个列表都有上限，而且会说出来：`find_symbol` 和 `outline` 会报告索引不完整，`search_text` 只有在确实还有更多匹配时才报告 `truncated`，`run_history` 会报告较早的事件被省略了。
 
@@ -108,7 +126,7 @@ curl -s -X POST "$URL" -H "Authorization: Bearer $TOKEN" \
 
 | 你这样做 | 端口这样回答 |
 |--------|---------------|
-| 不带令牌，或带着过期的令牌调用 | `401` — 仅此而已，连工具列表都不给 |
+| 不带令牌，或带着过期的令牌调用 | `401`，以及一行说明有效令牌在哪里的文字；连工具列表也不给 |
 | 从浏览器里的页面调用（带任何 `Origin`） | `403` |
 | 普通的 `GET` | `405` — 端口不是网页；只有 SSE 的 `GET`（带 `Accept: text/event-stream`）会作为订阅流被响应 |
 | 订阅 `nmox://nonesuch`，或订阅项目之外的大纲 | JSON-RPC `-32002`（资源不存在） |

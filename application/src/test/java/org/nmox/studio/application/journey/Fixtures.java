@@ -264,6 +264,16 @@ final class Fixtures {
         return dir;
     }
 
+    /** A folder with the two official MCP clients of the day, and a file for them to ask about. */
+    static Path agent(Path parent) throws IOException, InterruptedException {
+        Path dir = Files.createDirectories(parent.resolve("journey-agent"));
+        Files.writeString(dir.resolve("package.json"), "{ \"name\": \"journey-agent\", \"version\": \"1.0.0\", \"private\": true }\n");
+        Files.writeString(dir.resolve("shop.js"), "export function checkout(cart) {\n  return cart.length;\n}\n");
+        Outside.run(parent, dir, "npm", "install", "--ignore-scripts", "--no-audit", "--no-fund",
+                "@modelcontextprotocol/sdk@latest", "@modelcontextprotocol/client@latest");
+        return dir;
+    }
+
     /** A PHP project whose one test says where it ran; its PHPUnit comes from Packagist. */
     static Path tested(Path parent) throws IOException, InterruptedException {
         Path dir = Files.createDirectories(parent.resolve("journey-tested"));

@@ -428,8 +428,8 @@ class KvasirDeviceLocalTest {
             assertThat(transport.entered.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
 
             // typed for the gateway and OK pressed; the stored address is another server by now
-            var saving = device.storeKey(KvasirProvider.LOCAL, "sk-typed-now".toCharArray(), false,
-                    "https://gateway.example.com:443");
+            var saving = org.nmox.studio.rack.service.KvasirKeySetup.store(KvasirProvider.LOCAL, "sk-typed-now".toCharArray(), false,
+                    "https://gateway.example.com:443", has -> { });
             assertThat(saving.waitFinished(10_000)).as("stored while the ask is still running").isTrue();
             assertThat(transport.stops.get()).as("the ask is still waiting").isZero();
             // booleans, never the key itself: a failing comparison prints its actual value
@@ -442,41 +442,6 @@ class KvasirDeviceLocalTest {
             device.stopNow();
             org.nmox.studio.rack.service.KvasirKeys.delete(KvasirProvider.LOCAL);
         }
-    }
-
-    @Test
-    @DisplayName("THE KEY… FIELD IS ONE FIELD FOR FOUR PROVIDERS: picking another provider clears what was typed and the forget tick; an unsendable key says why and holds OK")
-    void theKeyFieldDoesNotFollowTheProvider() throws Exception {
-        javax.swing.SwingUtilities.invokeAndWait(() -> {
-            KvasirProvider.remember(KvasirProvider.ANTHROPIC);
-            KvasirDevice.KeyForm form = new KvasirDevice.KeyForm();
-            int[] told = {0};
-            form.onValidity = () -> told[0]++;
-            assertThat(form.chosen()).isEqualTo(KvasirProvider.ANTHROPIC);
-            form.field.setText("sk-ant-typed-for-claude");
-            form.forget.setSelected(true);
-
-            form.provider.setSelectedIndex(KvasirProvider.OPENAI.ordinal());
-
-            assertThat(form.field.getPassword())
-                    .as("a key typed for Claude is not offered to ChatGPT").isEmpty();
-            assertThat(form.forget.isSelected()).isFalse();
-            assertThat(form.valid()).isTrue();
-
-            form.field.setText("sk-SECRET\u200BKEY");
-            assertThat(form.valid()).as("OK waits").isFalse();
-            assertThat(form.keyCheck.getText()).isEqualTo(KvasirLocal.keyUnsendable()).doesNotContain("sk-SECRET");
-            assertThat(form.keyCheck.getAccessibleContext().getAccessibleName()).isEqualTo("API key check");
-            form.field.setText("sk-fine");
-            assertThat(form.valid()).isTrue();
-            assertThat(form.keyCheck.getText()).isEmpty();
-            assertThat(told[0]).as("the dialog was told each time").isGreaterThanOrEqualTo(3);
-
-            // the own-model provider with no model named: OK waits for that too
-            form.provider.setSelectedIndex(KvasirProvider.LOCAL.ordinal());
-            assertThat(form.field.getPassword().length).as("the key field is never filled in for the person").isZero();
-            assertThat(form.valid()).isFalse();
-        });
     }
 
     @Test
@@ -516,6 +481,12 @@ class KvasirDeviceLocalTest {
     }
 
     @Test
+    @DisplayName("the model knob's tooltip names the person's own model last")
+    void depthNames() {
+        assertThat(KvasirDevice.depthNames(KvasirProvider.Depth.FAST)).endsWith("your own");
+    }
+
+    @Test
     @DisplayName("wrapForLcd breaks at spaces only, keeps every word, and leaves a word longer than the line whole")
     void wrapForLcd() {
         assertThat(KvasirDevice.wrapForLcd("short")).isEqualTo("short");
@@ -528,12 +499,4 @@ class KvasirDeviceLocalTest {
         assertThat(KvasirDevice.wrapForLcd(exact + "c")).isEqualTo("a".repeat(27) + "\n" + "b".repeat(28) + "c");
     }
 
-    @Test
-    @DisplayName("the KEY… dialog asks for the own-model key as optional, and the hosted prompts are unchanged")
-    void keyPrompt() {
-        assertThat(KvasirDevice.keyPrompt(KvasirProvider.LOCAL)).isEqualTo(
-                "API key for your own model server, only if it asks for one (stored in the OS keychain):");
-        assertThat(KvasirDevice.keyPrompt(KvasirProvider.ANTHROPIC)).contains("Claude").contains("keychain");
-        assertThat(KvasirDevice.depthNames(KvasirProvider.Depth.FAST)).endsWith("your own");
-    }
 }

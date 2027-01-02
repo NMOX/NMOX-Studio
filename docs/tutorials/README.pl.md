@@ -33,6 +33,7 @@ urządzeń jest w [devices.md](../devices.md).
 | [Tablica zadań i sprinty](task-board.pl.md) | Poprowadzisz kanban z zegarem pracy, standupem jednym kliknięciem i wykresem spalania sprintu — wszystko z jednego wersjonowanego pliku | ⌥⌘1 |
 | [Pokaż to sali](show-it-to-a-room.pl.md) | Będziesz prezentować, udostępniać i robić zrzuty wprost z IDE — od trybu prezentacji po kopiowanie drzewa projektu jako Markdown | Widok ▸ Tryb prezentacji |
 | [KVASIR](kvasir.pl.md) | Zapytasz SI, dlaczego uruchomienie padło | Stojak → KVASIR |
+| [Model na własnym komputerze](local-model.pl.md) | Odpowiedzi bez konta i klucza, z modelu, który działa tutaj | Ustawienia ▸ Stojak i chmura |
 | [Wyjaśnij wszystko](explain-anything.pl.md) | Użyjesz czterech obliczy KVASIR: uruchomień, kodu, odpowiedzi API i błędów bazy | wszędzie, gdzie coś pada |
 | [Przesiadka z Postmana](migrating-from-postman.pl.md) | Zaimportujesz kolekcje, przechwycenia HAR i więcej — sekrety trafiają do pęku kluczy | ⌥⌘8 → Importuj… |
 | [Image Kit (Web)](image-kit.pl.md) | Skompresujesz obrazy projektu: mniejsze JPEG-i, bliźniacze WebP, uczciwy raport | Plik ▸ Dodaj do projektu ▸ Image Kit (Web)… |

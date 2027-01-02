@@ -123,10 +123,12 @@ Yes, if you already run a model server. There is no bundled model, and
 NMOX Studio does not install or start one. KVASIR's fourth provider,
 **Your own model (OpenAI-compatible)**, posts to an address you type:
 Ollama, LM Studio, llama.cpp, vLLM, or a gateway your company runs.
-Press **KEY…** on the KVASIR device, pick it, and give the address (for
+Press **KEY…** on the KVASIR device, or **API Key…** in the settings under
+Rack & Cloud, pick it, and give the address (for
 Ollama, `http://localhost:11434/v1`) and the model's name as the server
 lists it. A key is optional; with none stored, no `Authorization` header
-is sent at all.
+is sent at all. [A page of its own](tutorials/local-model.md) goes from
+installing a server to the first answer.
 
 Plain `http://` is accepted only for this machine, written as
 `localhost`, `127.0.0.1` or `[::1]`. Any other host must be `https://`,
@@ -157,10 +159,11 @@ An answer is read up to 8 MB. A longer one is refused whole, with a
 sentence saying so, and a turn longer than 100,000 characters is shown
 as its first 100,000 with a line saying how many were left out.
 
-Not measured: the provider is tested against a stand-in server that
-speaks the same protocol, and the request fields are the ones Ollama's
-and LM Studio's own documentation list. It has not yet been run against
-either of them.
+Every night the product's tests ask a real Ollama and a real llama.cpp
+server for an answer, and then again with something wrong, which has to be
+said. On 2 January 2027 they were Ollama 0.40.26 and llama.cpp's build 13880.
+LM Studio describes the same interface in its documentation, and KVASIR has
+not been run against it.
 
 ## Do my VS Code extensions work?
 

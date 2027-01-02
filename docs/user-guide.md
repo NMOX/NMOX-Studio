@@ -571,7 +571,9 @@ KVASIR answers in the language NMOX Studio is set to.
 (below) — your key, your pick. Press
 **KEY…** to choose the provider and paste its key; the choice is remembered
 for every KVASIR face (EXPLAIN, Ask, Edit, Complete, Draft Commit Message,
-the studio explainers) and also sits in Options ▸ Rack & Cloud. FAST and
+the studio explainers) and also sits in Options ▸ Rack & Cloud, where
+**API Key…** opens the same form. Ask from the editor before there is a
+key, and KVASIR offers that form before you type your question. FAST and
 DEEP map onto each vendor's own pair: Haiku / Sonnet, GPT-6.1 Terra / GPT-6.1 Sol,
 Gemini Flash / Pro. The key is stored in your OS keychain ([where that
 is](#where-your-secrets-are-kept)), one entry
@@ -590,7 +592,8 @@ no call — KVASIR just says so.
 chat API at an address you type. That covers Ollama, LM Studio, llama.cpp
 and vLLM on your own machine, and a gateway your company runs. NMOX Studio
 neither bundles nor starts a model; it posts to the one you already run.
-Press **KEY…**, pick it, and fill in three fields:
+[A page of its own](tutorials/local-model.md) goes from installing a server
+to the first answer. Press **KEY…**, pick it, and fill in three fields:
 
 - **Model server address**: where the API begins, for example
   `http://localhost:11434/v1` (Ollama) or `http://localhost:1234/v1`
@@ -849,7 +852,10 @@ well-behaved agent knows it can call them freely.
 loopback only, and hands you a token the agent must present: copy the
 line for Claude Code from the dialog, which keeps the token in your own
 settings, or paste the block into another agent's `.mcp.json`. That block
-holds the token, so do not commit it. While the port listens the status
+holds the token, so do not commit it. The address and the token work until
+NMOX Studio quits. Tick **Keep this address and token** and **Start when
+NMOX Studio starts**, and an agent that is set up once connects again
+tomorrow. While the port listens the status
 line shows **⌁ agent port :N** (click it for the dialog, or to stop);
 it also dies when the IDE quits. It is strictly read-only — nothing an
 agent asks can run a command or change a file, and the build fails if

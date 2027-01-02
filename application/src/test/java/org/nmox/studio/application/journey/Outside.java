@@ -34,6 +34,11 @@ final class Outside {
      * answers what it printed; anything but a zero fails the journey.
      */
     static String run(Path work, Path folder, String... command) throws IOException, InterruptedException {
+        return run(java.util.Map.of(), work, folder, command);
+    }
+
+    /** The same with some variables more, for what does not belong on a command line. */
+    static String run(java.util.Map<String, String> more, Path work, Path folder, String... command) throws IOException, InterruptedException {
         List<String> line = new ArrayList<>();
         if (App.windows()) {
             // npm and composer are batch files there, which only cmd.exe starts
@@ -43,6 +48,7 @@ final class Outside {
         ProcessBuilder pb = new ProcessBuilder(line).directory(folder.toFile()).redirectErrorStream(true);
         pb.environment().clear();
         pb.environment().putAll(App.environment(System.getenv(), Files.createDirectories(work.resolve("home")), work.resolve("tools")));
+        pb.environment().putAll(more);
         Path said = Files.createTempFile(work, "outside-", ".txt");
         Process process = pb.redirectOutput(said.toFile()).start();
         running = process;

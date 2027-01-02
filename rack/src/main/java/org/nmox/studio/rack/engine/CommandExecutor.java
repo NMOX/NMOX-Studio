@@ -174,7 +174,7 @@ public final class CommandExecutor {
         }
         // lifecycle markers travel the bus too, so the flight recorder
         // (and an all-tap MONITOR) sees launches, not just output
-        RackBus.publish(tabName, header, false);
+        RackBus.publishLaunch(tabName, header, dir);
 
         Process process;
         try {

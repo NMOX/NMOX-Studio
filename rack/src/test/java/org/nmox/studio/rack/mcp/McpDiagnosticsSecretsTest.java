@@ -25,10 +25,10 @@ class McpDiagnosticsSecretsTest {
     @Test
     @DisplayName("a server's problems in .env and credentials files are neither counted nor listed")
     void secretFilesAreInvisible() {
-        JSONObject out = McpTools.diagnostics(Map.of("lsp:vscode-json",
+        JSONObject out = McpTools.diagnostics(null, Map.of("lsp:vscode-json",
                 List.of(p("credentials.json", "Expected comma near \"token\": \"sk-live-123\""),
                         p(".env.local", "bad line"),
-                        p("package.json", "Trailing comma"))), null);
+                        p("package.json", "Trailing comma"))), null, 5);
         assertThat(out.getInt("totalFindings")).isEqualTo(1);
         assertThat(out.toString()).doesNotContain("credentials.json").doesNotContain("sk-live")
                 .doesNotContain(".env").contains("package.json");

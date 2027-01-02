@@ -207,6 +207,11 @@ public enum KvasirProvider {
         return String.join(" / ", envVars);
     }
 
+    /** What is answered where there is no key for it, and nothing more: a window that gets this says it in the reader's language. */
+    public String noKey() {
+        return "No API key for " + label() + ". Set one on the KVASIR device (KEY…) or export " + envHint() + ".";
+    }
+
     /** The vendor's own name for a depth ("Haiku", "GPT-5 mini", "Flash"). */
     public String depthLabel(Depth depth) {
         if (this == LOCAL) {

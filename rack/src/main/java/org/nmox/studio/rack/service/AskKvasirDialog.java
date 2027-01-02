@@ -157,6 +157,7 @@ public final class AskKvasirDialog {
                 // that is thrown on included: only this switches it on again
                 AskKvasirEngine.Result r = answered;
                 SwingUtilities.invokeLater(() -> {
+                    boolean unset = r != null && r.status() == AskKvasirEngine.Status.NO_KEY && !closed;
                     if (r != null) {
                         append(Bundle.AskKvasirDialog_kvasirPrefix() + head(r.text()) + "\n\n");
                     }
@@ -165,6 +166,11 @@ public final class AskKvasirDialog {
                         append(Bundle.AskKvasirDialog_capReached() + "\n");
                         input.setEnabled(false);
                         ask.setEnabled(false);
+                    }
+                    if (unset) {
+                        // what was typed was not asked: it goes back where it was typed, and waits for the key
+                        input.setText(question == null ? "" : question);
+                        offerSetup.accept(r.text());
                     }
                 });
             }
@@ -200,6 +206,9 @@ public final class AskKvasirDialog {
                     KvasirClient.fault(broke, engine.sends() != sentBefore));
         }
     }
+
+    /** Package-private for the test that has no dialogs. */
+    java.util.function.Consumer<String> offerSetup = why -> KvasirKeySetup.offer(why, input::requestFocusInWindow);
 
     /** How much of ONE turn the window shows: its first 100,000 characters. */
     static final int MAX_SHOWN_CHARS = 100_000;
@@ -248,6 +257,11 @@ public final class AskKvasirDialog {
     /** Test reader: whether the person can type the next question. */
     boolean acceptsInput() {
         return input.isEnabled() && ask.isEnabled();
+    }
+
+    /** Test reader: what stands in the question field. */
+    String typed() {
+        return input.getText();
     }
 
     /** Test reader: everything the window has shown. */

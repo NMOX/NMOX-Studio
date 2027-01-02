@@ -228,7 +228,7 @@ public final class KvasirClient {
     public java.util.Optional<String> setupRefusal(char[] apiKey) {
         KvasirProvider p = provider.get();
         if (p.needsKey() && noKey(apiKey)) {
-            return java.util.Optional.of(noKeySentence(p));
+            return java.util.Optional.of(p.noKey());
         }
         // a key no header can carry, said here so no consent is asked for a
         // request that cannot be made (and so the JDK never gets to refuse
@@ -254,11 +254,6 @@ public final class KvasirClient {
             }
         }
         return true;
-    }
-
-    private static String noKeySentence(KvasirProvider p) {
-        return "No API key for " + p.label()
-                + ". Set one on the KVASIR device (KEY…) or export " + p.envHint() + ".";
     }
 
     /**
@@ -1033,7 +1028,7 @@ public final class KvasirClient {
         }
         if (keyHeader.isEmpty()) {
             // a key of spaces is no key: never an empty auth header on the wire
-            throw new IOException(noKeySentence(p));
+            throw new IOException(p.noKey());
         }
         HttpRequest request = request(url, jsonBody, p.authHeaders(keyHeader), TIMEOUT_SECONDS);
         try {

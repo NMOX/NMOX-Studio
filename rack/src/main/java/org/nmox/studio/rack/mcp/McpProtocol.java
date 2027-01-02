@@ -20,8 +20,80 @@ public final class McpProtocol {
     private McpProtocol() {
     }
 
-    /** The spec revision this server implements. */
-    public static final String PROTOCOL_VERSION = "2025-06-18";
+    /**
+     * The revisions this server speaks, the newest first. What differs
+     * between them for a server that only answers is small: 2025-03-26 takes
+     * several messages in one array, and the two after it do not. The one of
+     * 2024-11-05 has another transport, and 2026-07-28 has no handshake: a
+     * client that knows it asks with it first, is told no with 400, and
+     * begins again with {@code initialize}, as its specification says.
+     */
+    static final List<String> VERSIONS = List.of("2025-11-25", "2025-06-18", "2025-03-26");
+
+    /** The one that takes an array of messages, and the one meant where a client names none. */
+    private static final String ARRAYS = "2025-03-26";
+
+    /** How many messages one array may hold. */
+    static final int MOST_IN_ARRAY = 50;
+
+    /** How long the messages of one array may take together; what is left then is answered and not done. */
+    static java.time.Duration ARRAY_TIME = java.time.Duration.ofSeconds(5);
+
+    /** Whether a client that names this version in its header is understood; null is a client that names none. */
+    static boolean speaks(String version) {
+        return version == null || VERSIONS.contains(version);
+    }
+
+    /** Whether it is the first message, which has no version agreed yet. */
+    static boolean isInitialize(String body) {
+        try {
+            return "initialize".equals(new JSONObject(body).optString("method"));
+        } catch (RuntimeException notOne) {
+            return false;
+        }
+    }
+
+    /**
+     * The body of one request: a message, or an array of them where the
+     * version named in the header takes that. Null where there is nothing to
+     * say back.
+     */
+    static String handleBody(String body, String version, McpTools tools,
+            String productVersion, McpSubscriptions subs, McpCompletions completions) {
+        if (!body.stripLeading().startsWith("[")) {
+            return handleWith(body, tools, productVersion, subs, completions);
+        }
+        JSONArray messages;
+        try {
+            messages = new JSONArray(body);
+        } catch (RuntimeException notJson) {
+            return error(JSONObject.NULL, -32700, "Parse error").toString();
+        }
+        if (version != null && !version.equals(ARRAYS)) {
+            return error(JSONObject.NULL, -32600, "One message in a request: version " + version + " takes no array").toString();
+        }
+        if (messages.isEmpty() || messages.length() > MOST_IN_ARRAY) {
+            return error(JSONObject.NULL, -32600, "An array holds 1 to " + MOST_IN_ARRAY + " messages").toString();
+        }
+        JSONArray answers = new JSONArray();
+        long until = System.nanoTime() + ARRAY_TIME.toNanos();
+        for (Object message : messages) {
+            if (System.nanoTime() - until > 0 && message instanceof JSONObject late) {
+                // the port answers one request at a time, so a long one keeps every other agent waiting
+                if (late.has("id")) {
+                    answers.put(error(late.get("id"), -32000, "Not done: the messages before it took "
+                            + ARRAY_TIME.toSeconds() + " seconds. Send it again on its own"));
+                }
+                continue;
+            }
+            String answer = message instanceof JSONObject ? handleWith(message.toString(), tools, productVersion, subs, completions)
+                    : error(JSONObject.NULL, -32600, "Invalid request: not a message").toString();
+            if (answer != null) {
+                answers.put(new JSONObject(answer));
+            }
+        }
+        return answers.isEmpty() ? null : answers.toString();
+    }
 
     /** Server identity, shown in the client's server list. */
     public static final String SERVER_NAME = "nmox-studio";
@@ -66,7 +138,7 @@ public final class McpProtocol {
         JSONObject result;
         switch (method) {
             case "initialize" ->
-                result = initialize(productVersion);
+                result = initialize(productVersion, params == null ? null : params.optString("protocolVersion", null));
             case "notifications/initialized", "notifications/cancelled" -> {
                 return null; // acknowledged by silence, per spec
             }
@@ -194,9 +266,10 @@ public final class McpProtocol {
         return notification ? null : response(id, result).toString();
     }
 
-    private static JSONObject initialize(String productVersion) {
+    private static JSONObject initialize(String productVersion, String asked) {
         return new JSONObject()
-                .put("protocolVersion", PROTOCOL_VERSION)
+                // the client's own where we speak it; else our newest, and the client decides
+                .put("protocolVersion", asked != null && VERSIONS.contains(asked) ? asked : VERSIONS.get(0))
                 // all three read-only primitives declared: an agent
                 // framework knows to browse resources and offer prompts,
                 // not just call tools (v2.56.0)
@@ -221,7 +294,11 @@ public final class McpProtocol {
                         + "outline (one file's structure), search_text (a literal "
                         + "across the project), editor_state (what is open), "
                         + "rack_devices. The same answers are nmox:// resources. "
-                        + "Nothing here executes, edits, or stops anything.");
+                        + "Nothing here executes, edits, or stops anything. "
+                        + "run_history and last_failure know only what NMOX Studio "
+                        + "started, not what you ran in your own shell. To show the "
+                        + "person a place, run `nmox <file>:<line>` in your shell, "
+                        + "where that command is installed.");
     }
 
     private static JSONObject toolsList(McpTools tools) {

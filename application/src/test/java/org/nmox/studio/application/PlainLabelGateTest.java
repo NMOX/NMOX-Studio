@@ -64,7 +64,7 @@ class PlainLabelGateTest {
     }
 
     @Test
-    @DisplayName("every label whose text is set from a non-literal is html-disabled somewhere in its file")
+    @DisplayName("every label whose text is set from a non-literal is html-disabled somewhere in its file, or exempt in writing")
     void setTextsArePlain() throws IOException {
         List<String> offenders = new ArrayList<>();
         for (Path p : productionSources()) {
@@ -81,7 +81,7 @@ class PlainLabelGateTest {
                 while (m.find()) {
                     int close = closingParen(body, m.end());
                     String arg = strip(body.substring(m.end(), close));
-                    if (ours(arg)) {
+                    if (ours(arg) || exempt(body, m.start(), close, "PLAIN-LABEL-EXEMPT:")) {
                         continue;
                     }
                     offenders.add(p.getFileName() + ":" + line(body, m.start()) + " " + name + ".setText(" + clip(arg, 50));

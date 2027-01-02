@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-39 items.
+41 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -45,6 +45,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the owner decided 2027-01-01 that the defaults stay. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 198 | correctness | Where a device runs twice at once, a failed run is told with the command of the newest one. |
 | 195 | correctness | INSPECTOR starts the environment's own Python, which mostly has no `debugpy`, and Debug File's hint names the system's Python; an environment behind a link is used without a question. |
 | 183 | correctness | The editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored and its code pane is small. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and the message about a held connection is wrong where the app's own folder cannot be written. |
@@ -60,6 +61,7 @@ code again is a decision; one you only remember making is a guess.
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
+| 197 | missing feature | The revision 2026-07-28 has no handshake, and a client that speaks nothing older cannot use the Agent Port. |
 | 196 | missing feature | A `backend/manage.py` below a `requirements.txt` in place is not started, and the notice about an older Angular language server names Node as the reason also where the server was only never updated. |
 | 194 | missing feature | On Windows a tool whose installer uses a folder with a version in its name, as Java's, Ruby's, Elixir's and MySQL's do, is found only after the IDE was started again. |
 | 193 | missing feature | Seven learning spaces, Your First Web Page among them, start `npx http-server` or Python's server, though the IDE serves a plain page itself since 3.24.29. |
@@ -128,6 +130,29 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed; the owner will buy a certificate and is not ready to yet. | the owner says that it is bought. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.31 (2027-01-02)
+
+### 197. The Agent Port does not speak the protocol's newest revision
+Status: open [missing feature] The revision 2026-07-28 has no handshake, and a client that speaks nothing older cannot use the Agent Port.
+
+Looked up on 2027-01-01. That revision replaces `initialize` with
+`server/discover`, carries the version in every message and has no GET stream,
+so subscriptions and the log work in another way. The port speaks 2025-11-25,
+2025-06-18 and 2025-03-26; a client that knows both begins again by itself,
+which the journey `agent-client` shows every night. To look at: what the
+clients people use send by themselves. The specification names no day on which
+the older revisions end.
+
+### 198. Two runs of one device at once are told apart by nobody
+Status: open [correctness] Where a device runs twice at once, a failed run is told with the command of the newest one.
+
+A line of output names its device and not its run. Where a device is started in a
+second folder while its first run has not ended, the recorder names no folder
+for it (3.24.31), but the command it gives for the failure is the newest one's,
+whichever of the two failed. The cure is a run's own number on every line of
+the bus. Found by the review of 3.24.31, on the recorder directly; not
+reproduced in the app.
 
 ## Added by 3.24.30 (2027-01-02)
 

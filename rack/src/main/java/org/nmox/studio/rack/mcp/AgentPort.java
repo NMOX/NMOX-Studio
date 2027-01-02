@@ -258,16 +258,19 @@ public final class AgentPort {
             // a browser-originated request carries Origin; no native MCP
             // client does — refuse the whole class before anything else
             if (exchange.getRequestHeaders().getFirst("Origin") != null) {
-                refuse(exchange, 403);
+                refuse(exchange, 403, "Refused: this request has an Origin header, which a browser's page sends. "
+                        + "The Agent Port answers programs, not pages.");
                 return;
             }
             if (!authorized(exchange)) {
-                refuse(exchange, 401);
+                refuse(exchange, 401, "The Agent Port does not know this token. It makes a new one at each start, "
+                        + "unless \"Keep this address and token\" is on. "
+                        + "The one that counts now is in NMOX Studio under Tools > Agent Port (MCP)...");
                 return;
             }
             if (!"POST".equals(exchange.getRequestMethod())) {
                 // a plain GET is not a page (405); the SSE GET was served above
-                refuse(exchange, 405);
+                refuse(exchange, 405, "Send messages with POST, or open the stream with GET and Accept: text/event-stream.");
                 return;
             }
             lastRequestAt = System.currentTimeMillis();
@@ -278,14 +281,21 @@ public final class AgentPort {
                 HttpBodies.Capped capped = HttpBodies.readUtf8(in, MAX_REQUEST_BYTES,
                         java.time.Duration.ofSeconds(10));
                 if (capped.truncated()) {
-                    refuse(exchange, 413); // over-cap is refused, never clipped
+                    refuse(exchange, 413, "This message is larger than " + MAX_REQUEST_BYTES + " bytes."); // over-cap is refused, never clipped
                     return;
                 }
                 body = capped.text();
             }
+            String version = exchange.getRequestHeaders().getFirst("MCP-Protocol-Version");
+            if (!McpProtocol.speaks(version) && !McpProtocol.isInitialize(body)) {
+                // not in the words of a newer server: a client that speaks both reads this as "begin with initialize"
+                refuse(exchange, 400, "This Agent Port does not speak the MCP-Protocol-Version of this request. Send initialize first; it speaks "
+                        + String.join(", ", McpProtocol.VERSIONS) + ".");
+                return;
+            }
             String response;
             try {
-                response = McpProtocol.handle(body, tools, productVersion, subs, completions);
+                response = McpProtocol.handleBody(body, version, tools, productVersion, subs, completions);
             } catch (RuntimeException ex) {
                 // defense in depth under the every-refusal-speaks law: an
                 // uncaught throw here would make httpserver DROP the
@@ -336,7 +346,7 @@ public final class AgentPort {
         if (!subs.reserve(MAX_STREAMS)) {
             // refused out loud, with the reason a client can read
             try (exchange) {
-                exchange.sendResponseHeaders(503, -1);
+                refuse(exchange, 503, "This Agent Port has " + MAX_STREAMS + " open streams already. Close one first.");
             }
             return;
         }
@@ -371,7 +381,14 @@ public final class AgentPort {
                 token.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void refuse(HttpExchange exchange, int status) throws IOException {
-        exchange.sendResponseHeaders(status, -1);
+    /** Says no, and in one line why: an empty 401 is read as "the server is broken". Never a word about the token's value. */
+    private static void refuse(HttpExchange exchange, int status, String why) throws IOException {
+        byte[] said = (why + "\n").getBytes(StandardCharsets.UTF_8);
+        boolean head = "HEAD".equals(exchange.getRequestMethod()); // its answer has no body
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        exchange.sendResponseHeaders(status, head ? -1 : said.length);
+        if (!head) {
+            exchange.getResponseBody().write(said);
+        }
     }
 }

@@ -23,6 +23,8 @@ fournisseur — `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`, `OPENAI_API_KEY` /
 fournisseur vaut pour tous les visages de KVASIR et se trouve aussi dans
 Options ▸ Rack et cloud.
 
+Pour utiliser un modèle sur cet ordinateur, suivez [sa propre page](local-model.fr.md).
+
 ## Étapes
 
 1. **Provoquez un échec.** Lancez quelque chose qui échoue — une

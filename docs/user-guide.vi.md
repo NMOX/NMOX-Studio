@@ -177,7 +177,7 @@ Giá là trái tim của sản phẩm. Mọi công cụ trong luồng làm việ
 
 KVASIR trả lời bằng ngôn ngữ mà NMOX Studio đang dùng.
 
-**Chọn AI của bạn, đặt khóa của bạn.** KVASIR làm việc với **Claude (Anthropic)**, **ChatGPT (OpenAI)** hoặc **Gemini (Google)** — khóa của bạn, lựa chọn của bạn. Nhấn **KEY…** để chọn nhà cung cấp và dán khóa của họ; lựa chọn được ghi nhớ, còn khóa sống trong chùm khóa của hệ điều hành (trên Windows: được mã hóa trong cài đặt của ứng dụng). Các biến môi trường quen thuộc của từng nhà cung cấp cũng được đọc, và khóa đã lưu thắng khóa từ môi trường.
+**Chọn AI của bạn, đặt khóa của bạn.** KVASIR làm việc với **Claude (Anthropic)**, **ChatGPT (OpenAI)** hoặc **Gemini (Google)** — khóa của bạn, lựa chọn của bạn. Nhấn **KEY…** để chọn nhà cung cấp và dán khóa của họ; lựa chọn được ghi nhớ, còn khóa sống trong chùm khóa của hệ điều hành (trên Windows: được mã hóa trong cài đặt của ứng dụng). Các biến môi trường quen thuộc của từng nhà cung cấp cũng được đọc, và khóa đã lưu thắng khóa từ môi trường. Nếu bạn hỏi KVASIR từ trình soạn thảo khi nó chưa có khóa, nó đưa ra chính biểu mẫu đó trước khi bạn gõ câu hỏi; trong cài đặt, biểu mẫu nằm ở **Giá & Đám mây** sau nút **Khóa API…**. Với một mô hình trên máy tính của bạn, có [trang riêng](tutorials/local-model.vi.md).
 
 **Hoặc máy chủ mô hình của riêng bạn.** Lựa chọn thứ tư trong cùng danh sách là máy chủ mô hình của riêng bạn (Ollama, LM Studio, bất kỳ máy chủ nào tương thích OpenAI): nhập địa chỉ của nó và tên mô hình. Không cần khóa, trừ khi máy chủ của bạn đòi. `http://` thường chỉ được chấp nhận cho chính máy này (`localhost`, `127.0.0.1`, `[::1]`); mọi máy chủ khác phải là `https://`. Sự đồng ý nêu tên máy chủ, và được hỏi lại khi địa chỉ đổi sang máy chủ khác.
 

@@ -22,6 +22,8 @@ sistem operasi, atau ekspor variabel lingkungan milik penyedia itu —
 `CHATGPT_API_KEY`, atau `GEMINI_API_KEY` / `GOOGLE_API_KEY`. Pilihan penyedia
 berlaku untuk setiap wajah KVASIR dan juga ada di Opsi ▸ Rack & Awan.
 
+Untuk memakai model di komputer ini, ikuti [halamannya sendiri](local-model.id.md).
+
 ## Langkah-langkah
 
 1. **Buat sebuah kegagalan.** Jalankan sesuatu yang gagal — bangunan dengan galat

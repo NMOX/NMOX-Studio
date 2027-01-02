@@ -24,7 +24,7 @@ class McpTransportGateTest {
         String src = Files.readString(Path.of(
                 "src/main/java/org/nmox/studio/rack/mcp/AgentPort.java"),
                 StandardCharsets.UTF_8);
-        int call = src.indexOf("McpProtocol.handle(");
+        int call = src.indexOf("McpProtocol.handleBody(");
         assertThat(call).as("the protocol call exists").isPositive();
         int tryAt = src.lastIndexOf("try {", call);
         assertThat(tryAt).as("handle() sits inside a try").isPositive();

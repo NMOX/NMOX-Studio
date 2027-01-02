@@ -188,6 +188,9 @@ class ContainmentLedgerTest {
                 + "Second, this surface speaks FOUR refusals where the guard answers one "
                 + "null for two of them, so routing would make the root itself read "
                 + "'outside the aimed project', which is false."),
+            Map.entry("McpTools.java", "Decides nothing: it shortens the path of a finding the IDE itself holds to the form the other "
+                + "tools answer with, and says the whole path where the file lies elsewhere. What an agent then asks for by "
+                + "that path goes through TextSearch and SymbolIndexProvider like any other."),
             Map.entry("TextSearch.java", "Two questions that the shape joins. Whether a path names a file that holds secrets reads the "
                 + "name as written and the name of what it leads to, and decides nothing about where it lies: outline goes on to "
                 + "SymbolIndexProvider, which does. Whether a link stays in the project compares toRealPath of both sides, the "

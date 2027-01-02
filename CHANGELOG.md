@@ -4,6 +4,42 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.31] - 2027-01-02
+
+**An agent you connected today still works tomorrow, and the AI in the editor
+asks for its key before you type a question.** Keep the address and the token
+once, and the agent finds the IDE again after every restart.
+
+### Added
+
+- **The Agent Port's window has two boxes**: keep this address and token, and
+  start with NMOX Studio. With the first one clear it says, when you copy, that
+  they are good until you quit.
+- **Six ways to write the entry.** Choose your agent in the window, and it shows
+  the text in the form that agent's documentation gives, with the file it goes
+  into: VS Code, Codex, Gemini CLI, Zed, opencode, and the one most others read.
+- **The port speaks three versions of the protocol**, 2025-11-25, 2025-06-18 and
+  2025-03-26, and answers in the one the agent asks for. It answered in one.
+- **A problem has a path and a column**, a failed run has its project, and the
+  port says what it knows: the runs NMOX Studio started, and no others.
+- **A page for a model on your own computer**, from installing a server to the
+  first answer, in fifteen languages.
+
+### Fixed
+
+- **Ask KVASIR took your question and then said that there is no key**, and the
+  place to give one was a device you might not have. It asks before the question
+  now, with a button that opens the form. Settings ▸ Rack & Cloud has the button
+  too.
+- **Errors in eight files named `index.ts`** reached an agent with no way to tell
+  which file was meant. Each has its path now, and an agent that wants more than
+  the first five can ask for them.
+- **The Agent Port's window says its answers in the window.** They were in the
+  status line only, and in a folder that waits for trust another notice holds that
+  line: "kept for this session only" and "not copied" were said to nobody.
+- **An agent with an old token got an empty refusal.** One line says now which
+  refusal it is and where the token that counts is shown.
+
 ## [3.24.30] - 2027-01-02
 
 **You can open a repository you already have, press ▶, and the right program
@@ -29440,6 +29476,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.31]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.30...v3.24.31
 [3.24.30]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.29...v3.24.30
 [3.24.29]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.28...v3.24.29
 [3.24.28]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.27...v3.24.28

@@ -240,7 +240,7 @@ final class VsCodeTaskProblems {
         int missing = 0;
         for (Finding finding : report.findings()) {
             problems.add(new DiagnosticsBus.Problem(finding.file(), finding.line(), text(finding),
-                    finding.severity() == Severity.ERROR));
+                    finding.severity() == Severity.ERROR, Math.max(0, finding.column())));
             if (!there.computeIfAbsent(finding.file(), onDisk::test)) {
                 missing++;
             }
