@@ -12,11 +12,10 @@ Pinapatakbo ng pahinang ito ang isa sa sarili mong mga proyekto sa loob ng NMOX 
 **macOS, gamit ang Homebrew:**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Minsang ipinapatakbo sa iyo ng Homebrew ang `brew trust` para sa anumang third-party na tap. Hindi na ito magtatanong muli kapag nag-update ka.
+Minsang itatanong ng Homebrew kung pinagkakatiwalaan mo ang cask na ito: sagutin ng `y`. Hindi na ito magtatanong muli kapag nag-update ka.
 
 **macOS, Windows, Linux, nang walang Homebrew:** i-download ang pinakabagong release para sa iyong OS mula sa [pahina ng mga release](https://github.com/NMOX/NMOX-Studio/releases/latest):
 
@@ -87,6 +86,17 @@ Pindutin ang **⌘P** para magbukas ng file ayon sa pangalan.
 ## 5. Subukin ito (tatlumpung segundo)
 
 Pindutin ang **⌃F6** (Alt+F6 sa Windows at Linux) para patakbuhin ang mga test ng iyong proyekto. Para makita ang bawat test sa proyekto bago mo patakbuhin ang alinman, buksan ang bintanang **Mga Test** gamit ang ⌥⌘2.
+
+<a id="6-plug-a-cable-one-minute"></a>
+## 6. Magkabit ng kable (isang minuto)
+
+Sa kable, napapasimulan ng isang tool ang isa pa. Dito, ang mga test mo ang nagpapasimula ng server mo.
+
+1. Buksan ang tab na **Rack ng Gawain**. Kailangan mo ng dalawang device: **VERITAS** ang nagpapatakbo ng mga test at **SURGE** ng server. Kung wala ang isa, i-double-click ito sa istante sa kaliwa.
+2. Pindutin ang **Tab**. Iikot ang rack at makikita mo ang mga jack. I-click ang **OK** ng VERITAS, tapos ang **RUN** ng SURGE: iyan ang kable mo.
+3. Pindutin muli ang **Tab**, tapos ang **TEST** sa VERITAS. Kapag pumasa ang mga test, magsisimula ang server. Kapag may bumagsak, hindi.
+
+Walang proyektong may mga test? I-clone ang repository ng NMOX Studio at buksan ang [`examples/demo-shop`](../examples/demo-shop/README.md): nakakabit na ang mga kable ng rack nito, at sinadyang bumagsak ang isa sa mga test nito.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Kung wala kang proyektong handa

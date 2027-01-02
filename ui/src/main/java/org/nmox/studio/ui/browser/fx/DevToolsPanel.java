@@ -507,7 +507,7 @@ public final class DevToolsPanel extends JPanel {
         javax.swing.JToggleButton pick = new javax.swing.JToggleButton(Bundle.DevToolsPanel_pickElement());
         JButton openSource = new JButton(Bundle.DevToolsPanel_openSource());
         JButton editStyle = new JButton(Bundle.DevToolsPanel_editStyle());
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel bar = BrowserBar.wrapping();
         bar.add(refresh);
         bar.add(pick);
         bar.add(openSource);
@@ -813,7 +813,7 @@ public final class DevToolsPanel extends JPanel {
         apply.getAccessibleContext().setAccessibleName(Bundle.DevToolsPanel_applyName());
         apply.addActionListener(e -> motionApply());
 
-        JPanel barTop = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel barTop = BrowserBar.wrapping();
         barTop.add(new JLabel(Bundle.DevToolsPanel_presetLabel()));
         barTop.add(presets);
         barTop.add(load);
@@ -825,17 +825,17 @@ public final class DevToolsPanel extends JPanel {
         barTop.add(motionEasing);
         barTop.add(new JLabel(Bundle.DevToolsPanel_runsLabel()));
         barTop.add(motionIterations);
-        JPanel barTracks = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel barTracks = BrowserBar.wrapping();
         barTracks.add(new JLabel(Bundle.DevToolsPanel_trackLabel()));
         barTracks.add(trackProp);
         barTracks.add(addTrack);
         barTracks.add(delTrack);
-        JPanel north = new JPanel(new java.awt.GridLayout(2, 1));
-        north.add(barTop);
-        north.add(barTracks);
+        JPanel north = new JPanel(new BorderLayout());
+        north.add(barTop, BorderLayout.PAGE_START);
+        north.add(barTracks, BorderLayout.PAGE_END);
         panel.add(north, BorderLayout.NORTH);
         panel.add(new JScrollPane(motionStrip), BorderLayout.CENTER);
-        JPanel south = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel south = BrowserBar.wrapping();
         south.add(play);
         south.add(stop);
         south.add(apply);
@@ -1213,7 +1213,7 @@ public final class DevToolsPanel extends JPanel {
 
     private JPanel networkTab() {
         JPanel panel = new JPanel(new BorderLayout());
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel bar = BrowserBar.wrapping();
         JButton clear = new JButton(Bundle.DevToolsPanel_clear());
         clear.addActionListener(e -> network.clear());
         bar.add(clear);
@@ -1244,7 +1244,7 @@ public final class DevToolsPanel extends JPanel {
 
     private JPanel storageTab() {
         JPanel panel = new JPanel(new BorderLayout());
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel bar = BrowserBar.wrapping();
         JButton refresh = new JButton(Bundle.DevToolsPanel_refresh());
         refresh.addActionListener(e -> refreshStorage());
         bar.add(refresh);
@@ -1276,7 +1276,7 @@ public final class DevToolsPanel extends JPanel {
         tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
         JButton refresh = new JButton(Bundle.DevToolsPanel_refresh());
         refresh.addActionListener(e -> refreshVue());
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel bar = BrowserBar.wrapping();
         bar.add(refresh);
         bar.add(vueStatus);
         panel.add(bar, BorderLayout.NORTH);
@@ -1357,7 +1357,7 @@ public final class DevToolsPanel extends JPanel {
         tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
         JButton refresh = new JButton(Bundle.DevToolsPanel_refresh());
         refresh.addActionListener(e -> refreshSvelte());
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel bar = BrowserBar.wrapping();
         bar.add(refresh);
         bar.add(svelteStatus);
         panel.add(bar, BorderLayout.NORTH);
@@ -1433,7 +1433,7 @@ public final class DevToolsPanel extends JPanel {
         tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
         JButton refresh = new JButton(Bundle.DevToolsPanel_refresh());
         refresh.addActionListener(e -> refreshAngular());
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        JPanel bar = BrowserBar.wrapping();
         bar.add(refresh);
         bar.add(ngStatus);
         panel.add(bar, BorderLayout.NORTH);

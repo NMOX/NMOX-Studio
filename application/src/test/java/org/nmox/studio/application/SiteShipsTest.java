@@ -335,7 +335,7 @@ class SiteShipsTest {
             boolean id = html.contains(" id=\"" + literal + "\"");
             boolean attribute = literal.matches("\\[?[a-z-]+\\]?")
                     && html.contains(" " + literal.replaceAll("[\\[\\]]", "") + "=\"");
-            if (!id && !attribute && !EVENTS.contains(literal) && !LOOPBACK.contains(literal)) {
+            if (!id && !attribute && !EVENTS.contains(literal) && !LOOPBACK.contains(literal) && !LESS_MOTION.equals(literal) && !FILE_NAME.contains(literal)) {
                 words.add(literal);
             }
         }
@@ -386,25 +386,20 @@ class SiteShipsTest {
     }
 
     /**
-     * Seen on the rendered page: the note under the install box says "Two
-     * lines", and the box showed one. The line break between the two
-     * commands is in the markup, where the copy button reads it, and HTML
-     * folds a line break into a space unless the stylesheet keeps it. Under
-     * Arabic and Hebrew the box also took the page's direction. A command is
+     * One line since 3.24.33, and the note under the box says so: Homebrew
+     * trusts a cask that is named in full when it installs it, and asks once
+     * in a terminal (run on a clean Mac, with and without one, 2027-01-02).
+     * Under Arabic and Hebrew the box took the page's direction. A command is
      * typed left to right in every language, so the element says so itself.
      */
     @Test
-    @DisplayName("the install commands show as the two lines they are, left to right in every language")
-    void theInstallCommandsReadAsTyped() throws Exception {
-        String html = source("index.html");
-        Matcher code = Pattern.compile("<code id=\"install-line\"([^>]*)>([^<]*)</code>").matcher(html);
+    @DisplayName("the install command is the one line it says, left to right in every language")
+    void theInstallCommandReadsAsTyped() throws Exception {
+        Matcher code = Pattern.compile("<code id=\"install-line\"([^>]*)>([^<]*)</code>").matcher(source("index.html"));
         assertThat(code.find()).as("the page has its install box").isTrue();
-        assertThat(code.group(2).strip().lines()).as("the commands, one to a line")
-                .hasSize(2).allSatisfy(line -> assertThat(line).startsWith("brew "));
+        assertThat(code.group(2).strip()).isEqualTo("brew install nmox/nmox-studio/nmox-studio");
         assertThat(code.group(1)).as("a command reads left to right on a right-to-left page")
                 .contains(" dir=\"ltr\"");
-        assertThat(source("site.css")).as("the stylesheet keeps the line break between the two commands")
-                .containsPattern("\\.install code \\{[^}]*\\bwhite-space: pre(-line|-wrap)?;");
     }
 
     /**
@@ -663,9 +658,7 @@ class SiteShipsTest {
             new Instead("zh", "LCD", "液晶", "Chinese has the word"),
             new Instead("ru", "Components", "компоненты", "the standard's Russian name, веб-компоненты"),
             new Instead("uk", "Components", "компоненти", "the standard's Ukrainian name, вебкомпоненти"),
-            new Instead("pl", "Mac", "Maca", "Polish declines the name"),
-            new Instead("pl", "tap", "tapowi", "Polish declines the word"),
-            new Instead("de", "tap", "Tap", "German capitalises a noun"));
+            new Instead("pl", "Mac", "Maca", "Polish declines the name"));
 
     /** The windows the glossary names in every language. */
     private static final List<String> GLOSSARY_NAMED = List.of("Task Rack", "Contract Studio", "DB Studio", "API Studio");
@@ -716,7 +709,13 @@ class SiteShipsTest {
     }
 
     /** The DOM events site.js listens for. */
-    private static final java.util.Set<String> EVENTS = java.util.Set.of("click");
+    /** The pieces of a guide's file name in another language, {@code quickstart.de.md}: an address, never shown. */
+    private static final java.util.Set<String> FILE_NAME = java.util.Set.of("en", ".", ".md");
+
+    private static final java.util.Set<String> EVENTS = java.util.Set.of("click", "change");
+
+    /** What the script asks the system, and never shows. */
+    private static final String LESS_MOTION = "(prefers-reduced-motion: reduce)";
 
     /** The hosts on which the page is being served by the app itself. */
     private static final java.util.Set<String> LOOPBACK = java.util.Set.of("127.0.0.1", "localhost", "[::1]", "::1");

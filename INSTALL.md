@@ -6,13 +6,13 @@ the `.dmg`, the `-setup.exe`, the `.deb` and the `.tar.gz`.
 
 | | Installer | Processor | Download |
 |---|---|---|---|
-| macOS 11 or newer | `.dmg`, or the Homebrew cask | Apple silicon | 308 MB |
+| macOS 11 or newer | `.dmg`, or the Homebrew cask | Apple silicon | 307 MB |
 | Windows 10 or newer | `-setup.exe` | x64 | 216 MB |
 | Linux | `.deb` | x86-64 | 235 MB |
 | Linux | `.tar.gz` | x86-64 | 290 MB |
-| Any of them | `-portable.zip`, with your own Java 21+ | whatever your Java runs on | 161 MB |
+| Any of them | `-portable.zip`, with your own Java 21+ | whatever your Java runs on | 162 MB |
 
-Sizes are release 3.24.8's. The bundled runtime is built for one
+Sizes are release 3.24.29's. The bundled runtime is built for one
 processor: on an Intel Mac or an arm64 Linux machine, use the portable
 zip. That path is not tested on every release, and the built-in Browser
 needs JavaFX, which a plain JDK does not carry.

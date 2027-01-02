@@ -66,6 +66,8 @@ final class Journeys {
         ALL.put("real-repository", Journeys::realRepository);
         ALL.put("agent-tomorrow", Journeys::agentTomorrow);
         ALL.put("own-device", Journeys::ownDevice);
+        ALL.put("demo-shop", Journeys::demoShop);
+        ALL.put("first-cable", Journeys::firstCable);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -374,6 +376,30 @@ final class Journeys {
         app.ask("act", INSTALLER, "check box", accept);
         journal.await("it can go on", 30, () -> can(app, INSTALLER, "Install"));
         app.ask("act", INSTALLER, "push button", "Install");
+    }
+
+    /** As {@link #can}, where the panel itself may not be there yet. */
+    private static boolean there(App app, String scope, String name) throws IOException {
+        try {
+            return can(app, scope, name);
+        } catch (Failed notYet) {
+            return false;
+        }
+    }
+
+    /**
+     * The first launch brings its Welcome forward once all its windows are
+     * open, which is after the first of them is. A person is not as quick as
+     * a journey, whose own window would go behind it.
+     */
+    private static void welcomed(App app, Journal journal) throws Exception {
+        journal.await("the Welcome is in front", 60, () -> {
+            try {
+                return !app.ask("controls", "tab:MainWindowTopComponent").isEmpty();
+            } catch (Failed notYet) {
+                return false;
+            }
+        });
     }
 
     private static boolean can(App app, String scope, String name) throws IOException {
@@ -1171,15 +1197,6 @@ final class Journeys {
         }
     }
 
-    /** As {@link #can}, where the panel itself may not be there yet. */
-    private static boolean there(App app, String scope, String name) throws IOException {
-        try {
-            return can(app, scope, name);
-        } catch (Failed notYet) {
-            return false;
-        }
-    }
-
     private static boolean onTheShelf(App app, String title) throws Exception {
         return app.ask("rows", SHELF).stream().anyMatch(r -> r.startsWith(title + " "));
     }
@@ -1545,6 +1562,105 @@ final class Journeys {
             }
             app.picture("packages");
         }
+    }
+
+    /**
+     * {@code examples/demo-shop}, by its own page: opened, trusted, one test
+     * fails and nothing is served; the one character is mended, and the save
+     * alone runs the tests, starts the shop and shows its page.
+     */
+    private static void demoShop(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path shop = copyOfTheShop(stage);
+        URI open = URI.create("http://127.0.0.1:4173/api/shop");
+        Journal.check(refuses(open), "something answers at the shop's address before it is started");
+        String tests = "tab:RackTopComponent/VERITAS";
+        try (App app = stage.start()) {
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            welcomed(app, journal);
+            Hands hands = new Hands(app, journal, shop);
+            openFolder(app, journal, hands, shop);
+            app.ask("window", "RackTopComponent");
+            journal.await("the rack came with the folder", 60, () -> can(app, tests, "TEST"));
+            app.ask("act", tests, "push button", "TEST");
+            trusted(app, journal);
+            journal.await("four pass and one fails", 60, () -> says(app, tests, "P:4") && says(app, tests, "F:1"));
+            app.picture("red");
+            Journal.check(refuses(open), "the shop was started though a test fails");
+            app.ask("act", "tab:RackTopComponent/REFLEX", "toggle button", "WATCH");
+            app.ask("open", shop.resolve("src/cart.ts").toString());
+            journal.await("the file is open", 30, () -> {
+                try {
+                    return !app.ask("text", "cart.ts").isEmpty();
+                } catch (Failed notYet) {
+                    return false;
+                }
+            });
+            Journal.check(refuses(open), "the shop was started a while after a test had failed");
+            app.ask("replace", "cart.ts", "quantity > ENOUGH", "quantity >= ENOUGH");
+            hands.action("System", "org.openide.actions.SaveAllAction");
+            journal.await("the save alone ran the tests, and the cable started the shop", 90, () -> !refuses(open));
+            Journal.check(page(open).contains("81.00"), "ten mugs do not cost a tenth less on the page");
+            app.ask("window", "RackTopComponent");
+            journal.await("all five pass", 30, () -> says(app, tests, "P:5"));
+            app.picture("green");
+        }
+        journal.await("nothing answers once the app has quit", 30, () -> refuses(open));
+    }
+
+    private static Path copyOfTheShop(Runner.Stage stage) throws Exception {
+        Path from = Path.of("examples/demo-shop").toAbsolutePath();
+        Path shop = stage.work().resolve("demo-shop");
+        try (Stream<Path> files = Files.walk(from)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Path to = shop.resolve(from.relativize(file).toString());
+                Files.createDirectories(to.getParent());
+                Files.copy(file, to);
+            }
+        }
+        return shop;
+    }
+
+    /**
+     * The quickstart's step about a cable, as it is written there, on a
+     * project that brought no rack of its own: the server's device comes from
+     * the shelf, the rack is turned round, two jacks are clicked, and TEST
+     * starts the server because the tests pass.
+     */
+    private static void firstCable(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path shop = copyOfTheShop(stage);
+        Files.delete(shop.resolve(".nmoxrack.json"));
+        Path cart = shop.resolve("src/cart.ts");
+        Files.writeString(cart, Files.readString(cart).replace("quantity > ENOUGH", "quantity >= ENOUGH"));
+        URI open = URI.create("http://127.0.0.1:4173/api/shop");
+        Journal.check(refuses(open), "something answers at the shop's address before it is started");
+        String tests = "tab:RackTopComponent/VERITAS";
+        try (App app = stage.start()) {
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            welcomed(app, journal);
+            openFolder(app, journal, new Hands(app, journal, shop), shop);
+            app.ask("window", "RackTopComponent");
+            journal.await("the rack has the tests' device", 60, () -> there(app, tests, "TEST"));
+            app.ask("doubleclick", SHELF, "SURGE");
+            journal.await("the server's device is on the rack", 30, () -> there(app, "tab:RackTopComponent/SURGE", "START"));
+            app.ask("act", "tab:RackTopComponent", "toggle button", "Rear (Tab)");
+            app.ask("jack", "VERITAS", "OK");
+            app.ask("jack", "SURGE", "RUN");
+            app.picture("plugged");
+            app.ask("act", "tab:RackTopComponent", "toggle button", "Front (Tab)");
+            app.ask("act", tests, "push button", "TEST");
+            trusted(app, journal);
+            journal.await("the tests passed and the cable started the server", 90, () -> !refuses(open));
+            Journal.check(says(app, tests, "P:5"), "the server was started before the tests had passed");
+            app.picture("served");
+        }
+        journal.await("nothing answers once the app has quit", 30, () -> refuses(open));
+    }
+
+    /** Whether a control of the device shows these words. */
+    private static boolean says(App app, String device, String words) throws Exception {
+        return app.ask("controls", device).stream().map(Wire::fields).anyMatch(c -> c.get(1).contains(words) || c.get(5).contains(words));
     }
 
     private static final String RUN = "org.netbeans.modules.project.ui.RunMainProject";

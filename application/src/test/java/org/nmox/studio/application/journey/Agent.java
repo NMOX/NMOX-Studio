@@ -140,6 +140,7 @@ public final class Agent {
             case "folder" -> onEdt(() -> folder(new File(ask.get(1))));
             case "java" -> List.of(System.getProperty("java.home"));
             case "doubleclick" -> onEdt(() -> doubleClick(ask.get(1), ask.get(2)));
+            case "jack" -> onEdt(() -> jack(ask.get(1), ask.get(2)));
             case "rows" -> onEdt(() -> rows(ask.get(1)));
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));
@@ -454,6 +455,37 @@ public final class Agent {
             }
         }
         throw new Refused("no table in " + scope + " shows \"" + shown + "\", only " + seen);
+    }
+
+    /** Clicks a jack on the rear of a racked device, by the names both carry on the panel. */
+    private static List<String> jack(String title, String label) throws Exception {
+        List<Component> devices = new ArrayList<>();
+        components((Container) topComponent("RackTopComponent"), c -> {
+            if (c.isShowing() && deviceTitle(c).equals(title)) {
+                devices.add(c);
+            }
+        });
+        List<String> seen = new ArrayList<>();
+        for (Component device : devices) {
+            for (Object port : (List<?>) device.getClass().getMethod("getPorts").invoke(device)) {
+                String name = String.valueOf(port.getClass().getMethod("getLabel").invoke(port));
+                seen.add(name);
+                if (name.equals(label)) {
+                    mouse(device, (int) port.getClass().getMethod("getX").invoke(port), (int) port.getClass().getMethod("getY").invoke(port), 1);
+                    return List.of();
+                }
+            }
+        }
+        throw new Refused(devices.size() + " devices are called " + title + ", with the jacks " + seen);
+    }
+
+    private static String deviceTitle(Component c) {
+        try {
+            c.getClass().getMethod("getPorts");
+            return String.valueOf(c.getClass().getMethod("getTitle").invoke(c));
+        } catch (ReflectiveOperationException noDevice) {
+            return "";
+        }
     }
 
     private static void mouse(Component on, int x, int y, int clicks) {

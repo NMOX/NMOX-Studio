@@ -29,20 +29,39 @@ if (btn) {
     setTimeout(() => show('copy-ready', false), 2000);
   });
 }
+/* What moves for longer than five seconds can be stopped. Stopped, the clip
+   is its still, and whoever asked their system for less motion is shown
+   that one from the start and needs no button. Without this script nothing
+   would answer the button, so the page keeps it hidden. */
+const clip = document.getElementById('clip');
+const stop = document.getElementById('clip-stop');
+if (clip && stop) {
+  const moving = clip.getAttribute('src');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const button = () => { stop.hidden = calm.matches; };
+  calm.addEventListener('change', button);
+  button();
+  stop.addEventListener('click', () => {
+    const plays = clip.getAttribute('src') === moving;
+    clip.src = plays ? clip.dataset.still : moving;
+    stop.children[0].hidden = plays;
+    stop.children[1].hidden = !plays;
+  });
+}
 /* Language buttons ride the I18n Kit's setLocale. */
 for (const b of document.querySelectorAll('[data-setlocale]')) {
   b.addEventListener('click', () => setLocale(b.getAttribute('data-setlocale')));
 }
-/* The hero note tells the truth about WHO is serving this page: the
-   local text ("served to you by the app itself") is only true when
-   the app is serving it — on the public deploy (GitHub Pages) the
-   web variant shows instead. */
-const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]', '::1'];
-if (!LOCAL_HOSTS.includes(location.hostname)) {
-  const local = document.getElementById('note-local');
-  const web = document.getElementById('note-web');
-  if (local && web) {
-    local.hidden = true;
-    web.hidden = false;
+/* A guide that exists in fifteen languages opens in the one this page is
+   read in. The I18n Kit says which by the document's own language, so the
+   links follow it, whoever changed it. */
+const followLanguage = () => {
+  const tag = document.documentElement.lang;
+  const ending = tag && tag !== 'en' ? '.' + tag + '.md' : '.md';
+  for (const a of document.querySelectorAll('[data-in-your-language]')) {
+    a.href = a.href.replace(/(\.[a-z]{2})?\.md$/, ending);
   }
-}
+};
+new MutationObserver(followLanguage)
+  .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+followLanguage();

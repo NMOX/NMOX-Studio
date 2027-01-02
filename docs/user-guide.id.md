@@ -13,11 +13,10 @@ Cara memakai produk ini. Panduan ini menyusuri fitur sesuai urutan yang akan And
 
 **macOS (disarankan):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Baris `brew trust` adalah konfirmasi sekali jalan dari Homebrew untuk tap pihak ketiga mana pun — Anda tidak akan ditanya lagi saat pembaruan. Aplikasi ini ditandatangani dengan Apple Developer ID dan dinotarisasi oleh Apple, jadi Gatekeeper menerimanya apa adanya — cask hanya menyalinnya dan tidak melakukan apa pun lagi padanya. Memasang secara manual dari DMG bekerja dengan cara yang sama.
+Homebrew bertanya sekali apakah Anda memercayai cask ini: jawab `y`. Ia tidak akan bertanya lagi saat Anda memperbarui. Aplikasi ini ditandatangani dengan Apple Developer ID dan dinotarisasi oleh Apple, jadi Gatekeeper menerimanya apa adanya — cask hanya menyalinnya dan tidak melakukan apa pun lagi padanya. Memasang secara manual dari DMG bekerja dengan cara yang sama.
 
 **Selebihnya:** unduh berkas dari [rilis terbaru](https://github.com/NMOX/NMOX-Studio/releases/latest) — `.dmg` untuk macOS, `-setup.exe` untuk Windows, `.deb` untuk Debian/Ubuntu, `.tar.gz` umum untuk Linux. Keempatnya membawa lingkungan Java sendiri; tidak ada yang perlu dipasang lebih dulu. `-portable.zip` adalah satu-satunya artefak yang memakai Java Anda sendiri (perlu Java 21+ di PATH, atau jalankan dengan `--jdkhome <jalur-ke-jdk>`).
 
@@ -192,7 +191,7 @@ Rak ini dapat diperluas: plugin pihak ketiga bisa menambahkan perangkat (pasang 
 <a id="5-the-editor"></a>
 ## 5. Penyunting
 
-![Kode jQuery dalam palet NMOX Phosphor, strukturnya di Penjelajah](images/id/editor.png)
+![Sebuah toko kecil dalam TypeScript: strukturnya di Penjelajah, dan halamannya di samping kode](images/id/editor.png)
 
 Lebih dari 70 bahasa disorot sebagaimana mestinya — tumpukan modern, tumpukan klasik (termasuk CoffeeScript), dan seluruh lapisan konfigurasi, sampai ke `.env`, `.editorconfig`, konfigurasi nginx dan Apache, Dockerfile, serta berkas kunci.
 

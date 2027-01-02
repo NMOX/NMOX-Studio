@@ -14,12 +14,11 @@ full manual. If you use VS Code, read
 **macOS, with Homebrew:**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Homebrew asks you to run `brew trust` once for any third-party tap. It
-won't ask again when you update.
+Homebrew asks once whether you trust this cask: answer `y`. It won't ask
+again when you update.
 
 **macOS, Windows, Linux, without Homebrew:** download the latest release
 for your OS from
@@ -145,6 +144,22 @@ Press **⌘P** to open a file by name.
 Press **⌃F6** (Alt+F6 on Windows and Linux) to run your project's tests. To
 see every test in the project before you run any, open the **Tests** window
 with ⌥⌘2.
+
+## 6. Plug a cable (one minute)
+
+A cable lets one tool start another. Here your tests start your server.
+
+1. Open the **Task Rack** tab. You need two devices: **VERITAS** runs the
+   tests and **SURGE** runs the server. If one is missing, double-click it
+   on the shelf at the left.
+2. Press **Tab**. The rack turns round, and you see the jacks. Click
+   **OK** on VERITAS, then **RUN** on SURGE: there is your cable.
+3. Press **Tab** again, then **TEST** on VERITAS. When the tests pass, the
+   server starts. When one fails, it doesn't.
+
+No project with tests? Clone NMOX Studio's repository and open
+[`examples/demo-shop`](../examples/demo-shop/README.md): its rack is wired
+already, and one of its tests fails on purpose.
 
 ## If you have no project handy
 

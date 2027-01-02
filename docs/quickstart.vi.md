@@ -15,12 +15,11 @@ cẩm nang đầy đủ. Nếu bạn dùng VS Code, hãy đọc tiếp
 **macOS, với Homebrew:**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Homebrew yêu cầu bạn chạy `brew trust` một lần cho mọi tap của bên thứ ba.
-Nó sẽ không hỏi lại khi bạn cập nhật.
+Homebrew hỏi một lần xem bạn có tin cask này không: trả lời `y`. Nó sẽ
+không hỏi lại khi bạn cập nhật.
 
 **macOS, Windows, Linux, không dùng Homebrew:** tải bản phát hành mới nhất
 cho hệ điều hành của bạn từ
@@ -150,6 +149,24 @@ Nhấn **⌘P** để mở một tệp theo tên.
 Nhấn **⌃F6** (Alt+F6 trên Windows và Linux) để chạy các bài kiểm thử của dự
 án. Để thấy mọi bài kiểm thử trong dự án trước khi chạy bài nào, hãy mở cửa
 sổ **Kiểm thử** bằng ⌥⌘2.
+
+<a id="6-plug-a-cable-one-minute"></a>
+## 6. Cắm một sợi cáp (một phút)
+
+Với một sợi cáp, công cụ này khởi động công cụ kia. Ở đây các bài kiểm thử
+khởi động máy chủ của bạn.
+
+1. Mở thẻ **Giá tác vụ**. Bạn cần hai thiết bị: **VERITAS** chạy các bài
+   kiểm thử và **SURGE** chạy máy chủ. Nếu thiếu một cái, nhấp đúp vào nó
+   trên kệ bên trái.
+2. Nhấn **Tab**. Giá quay lại và bạn thấy các giắc cắm. Nhấp **OK** trên
+   VERITAS, rồi **RUN** trên SURGE: đó là sợi cáp của bạn.
+3. Nhấn **Tab** lần nữa, rồi **TEST** trên VERITAS. Khi các bài kiểm thử
+   đạt, máy chủ khởi động. Khi một bài hỏng, nó không khởi động.
+
+Chưa có dự án nào có kiểm thử? Hãy clone kho mã của NMOX Studio và mở
+[`examples/demo-shop`](../examples/demo-shop/README.md): giá của nó đã
+được cắm cáp sẵn, và một bài kiểm thử của nó cố ý hỏng.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Nếu bạn chưa có sẵn dự án nào

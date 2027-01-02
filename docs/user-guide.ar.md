@@ -13,11 +13,10 @@
 
 **macOS (مستحسن):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-سطر `brew trust` هو الموافقة اللي Homebrew بيطلبها مرة واحدة بس لأي tap من طرف تالت — مش هتتسألوا تاني في التحديثات. التطبيق موقّع بـ Apple Developer ID ومتوثّق (notarization) من Apple، عشان كده Gatekeeper بيقبله زي ما هو — الـ cask بينسخه وبس ومش بيعمل له أي حاجة تانية. التثبيت اليدوي من الـ DMG بيشتغل بنفس الطريقة.
+Homebrew بيسأل مرة واحدة بس لو بتثقوا في الـ cask ده: ردّوا بـ `y`. مش هيسأل تاني لما تحدّثوا. التطبيق موقّع بـ Apple Developer ID ومتوثّق (notarization) من Apple، عشان كده Gatekeeper بيقبله زي ما هو — الـ cask بينسخه وبس ومش بيعمل له أي حاجة تانية. التثبيت اليدوي من الـ DMG بيشتغل بنفس الطريقة.
 
 **كل الباقي:** نزّلوا ملف من [آخر إصدار](https://github.com/NMOX/NMOX-Studio/releases/latest) — ‎`.dmg` لـ macOS، `-setup.exe` لـ Windows، `.deb` لـ Debian/Ubuntu، `.tar.gz` عام لـ Linux. الأربعة جايين ومعاهم بيئة تشغيل Java بتاعتهم؛ مفيش حاجة تتثبت الأول. `-portable.zip` هو الملف الوحيد اللي بيعتمد على Java بتاعتكم (محتاج Java 21+ على الـ PATH، أو شغّلوه بـ `--jdkhome <path-to-jdk>`).
 
@@ -192,7 +191,7 @@ spctl --assess --type execute -vv "/Applications/NMOX Studio.app"
 <a id="5-the-editor"></a>
 ## 5. المحرر
 
-![كود jQuery بألوان NMOX Phosphor، والتركيب في نافذة التنقل](images/ar/editor.png)
+![محل صغير بلغة TypeScript: التركيب في نافذة التنقل، وصفحة المحل جنب الكود](images/ar/editor.png)
 
 أكتر من 70 لغة بتتلوّن صح — الأدوات الحديثة، والكلاسيكية (ومنها CoffeeScript)، وطبقة الإعدادات كلها، لحد ‎`.env`، و‎`.editorconfig`، وإعدادات nginx وApache، وملفات Dockerfile وملفات القفل.
 

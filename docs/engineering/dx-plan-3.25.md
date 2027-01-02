@@ -104,9 +104,9 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | X2 | The extender's pages and examples | M | X1 | done, 3.24.32 |
 | X3 | The Java path builds from the page alone | M | | done, 3.24.32 |
 | X4 | A door in the app: New Device… | S | X1 | done, 3.24.32 |
-| E2 | The door shows the product: pictures, a cable, something that moves | L | F3, M2 | todo |
-| E3 | The install line and the release page | M | E1 | todo |
-| E4 | A project to clone for a demo | M | F3 | todo |
+| E2 | The door shows the product: pictures, a cable, something that moves | L | F3, M2 | done, 3.24.33 |
+| E3 | The install line and the release page | M | E1 | done, 3.24.33 |
+| E4 | A project to clone for a demo | M | F3 | done, 3.24.33 |
 | J1 | A small change gets in without a fight | M | | todo |
 | J2 | The lanes and lists behind the small change | M | J1 | todo |
 | R1 | A report that holds the crash | M | | todo |

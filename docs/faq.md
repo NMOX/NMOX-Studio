@@ -37,22 +37,22 @@ Heavier than a text editor, lighter than a browser with forty tabs.
 
 | | |
 |---|---|
-| Download, macOS disk image | 308 MB |
+| Download, macOS disk image | 307 MB |
 | Download, Windows installer | 216 MB |
 | Download, Linux `.deb` | 235 MB |
 | Download, Linux `.tar.gz` | 290 MB |
-| Download, portable zip (no Java inside) | 161 MB |
-| Installed size, macOS | 631 MB |
-| Memory, idle on the Welcome tab | 514 to 539 MB resident |
-| Time to the first window | 5.3 to 5.4 seconds |
+| Download, portable zip (no Java inside) | 162 MB |
+| Installed size, macOS | 632 MB |
+| Memory, idle on the Welcome tab | 511 to 525 MB resident |
+| Time to the first window | 4.0 to 4.5 seconds |
 
-The last three rows are release 3.24.6's, measured on 2026-12-30 on one of
+All of it is release 3.24.29's, measured on 2027-01-02 on one of
 GitHub's small Macs (three cores), on three launches, each in a fresh
-profile. The downloads are release 3.24.8's. The time depends on the machine more than on the release: 3.24.5
-took 9.4 to 10.9 seconds on another of those Macs the same day, and nothing
+profile. The time depends on the machine more than on the release: 3.24.27
+took 6.8 to 9.1 seconds on another of those Macs the same day, and nothing
 between the two makes the start faster. The same release on GitHub's Linux
-machine took 6 to 7 seconds and 560 to 603 MB, and on its Windows machine 11
-seconds and 439 to 443 MB. Every release is measured this way once it is
+machine took 6.2 to 6.4 seconds and 531 to 558 MB, and on its Windows machine
+8.9 to 9.2 seconds and 449 to 461 MB. Every release is measured this way once it is
 installed, and `scripts/footprint.sh report` prints the record. The
 installers also carry their own Java runtime, which is most of the size. It is
 not Electron: the window is Swing on the NetBeans Platform.

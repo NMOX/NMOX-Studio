@@ -15,12 +15,11 @@ después [si vienes de VS Code](coming-from-vscode.es.md).
 **macOS, con Homebrew:**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Homebrew te pide ejecutar `brew trust` una sola vez para cualquier tap de
-terceros. No vuelve a preguntar cuando actualizas.
+Homebrew pregunta una sola vez si confías en este cask: responde `y`. No
+vuelve a preguntar cuando actualizas.
 
 **macOS, Windows y Linux, sin Homebrew:** descarga la última versión para
 tu sistema desde
@@ -158,6 +157,24 @@ Pulsa **⌘P** para abrir un archivo por su nombre (Ir al archivo).
 Pulsa **⌃F6** (Alt+F6 en Windows y Linux) para ejecutar las pruebas de tu
 proyecto. Para ver todas las pruebas del proyecto antes de ejecutar
 ninguna, abre la ventana **Pruebas** con ⌥⌘2.
+
+<a id="6-plug-a-cable-one-minute"></a>
+## 6. Conecta un cable (un minuto)
+
+Con un cable, una herramienta arranca otra. Aquí tus pruebas arrancan tu
+servidor.
+
+1. Abre la pestaña **Rack de tareas**. Necesitas dos dispositivos:
+   **VERITAS** ejecuta las pruebas y **SURGE** el servidor. Si falta uno,
+   haz doble clic en él en el estante de la izquierda.
+2. Pulsa **Tab**. El rack se da la vuelta y ves los conectores. Haz clic
+   en **OK** de VERITAS y luego en **RUN** de SURGE: ese es tu cable.
+3. Pulsa **Tab** otra vez y luego **TEST** en VERITAS. Si las pruebas
+   pasan, el servidor arranca. Si una falla, no.
+
+¿No tienes un proyecto con pruebas? Clona el repositorio de NMOX Studio y
+abre [`examples/demo-shop`](../examples/demo-shop/README.md): su rack ya
+está cableado y una de sus pruebas falla a propósito.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Si no tienes un proyecto a mano

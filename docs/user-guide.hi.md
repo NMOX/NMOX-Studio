@@ -13,11 +13,10 @@
 
 **macOS (अनुशंसित):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-`brew trust` वाली पंक्ति किसी भी बाहरी tap के लिए Homebrew की एक-बार की पुष्टि है — अपडेट के समय दोबारा नहीं पूछा जाएगा। ऐप Apple Developer ID से हस्ताक्षरित है और Apple द्वारा नोटराइज़ किया गया है, इसलिए Gatekeeper इसे जैसा है वैसा ही स्वीकार करता है — cask इसे बस कॉपी करता है और कुछ नहीं करता। DMG से हाथ से इंस्टॉल करना भी ऐसे ही काम करता है।
+Homebrew एक बार पूछता है कि आप इस cask पर भरोसा करते हैं या नहीं: `y` जवाब दीजिए। अपडेट करते समय वह दोबारा नहीं पूछेगा। ऐप Apple Developer ID से हस्ताक्षरित है और Apple द्वारा नोटराइज़ किया गया है, इसलिए Gatekeeper इसे जैसा है वैसा ही स्वीकार करता है — cask इसे बस कॉपी करता है और कुछ नहीं करता। DMG से हाथ से इंस्टॉल करना भी ऐसे ही काम करता है।
 
 **बाक़ी सब:** [नवीनतम रिलीज़](https://github.com/NMOX/NMOX-Studio/releases/latest) से एक फ़ाइल लें — macOS के लिए `.dmg`, Windows के लिए `-setup.exe`, Debian/Ubuntu के लिए `.deb`, Linux के लिए सामान्य `.tar.gz`। चारों अपने साथ Java रनटाइम लाते हैं; पहले कुछ भी संस्थापित करने की ज़रूरत नहीं। `-portable.zip` अकेला ऐसा आर्टिफ़ैक्ट है जो आपका अपना Java उपयोग करता है (PATH में Java 21+ चाहिए, या इसे `--jdkhome <jdk-का-पथ>` के साथ चलाएँ)।
 
@@ -190,7 +189,7 @@ KVASIR उसी भाषा में जवाब देता है जो 
 <a id="5-the-editor"></a>
 ## 5. संपादक
 
-![NMOX Phosphor रंगपट्ट में jQuery कोड, संरचना नेविगेटर में](images/hi/editor.png)
+![TypeScript में एक छोटी दुकान: संरचना नेविगेटर में, और कोड के बगल में दुकान का अपना पेज](images/hi/editor.png)
 
 70 से अधिक भाषाएँ ठीक से रंगित होती हैं — आधुनिक ढेर, क्लासिक ढेर (CoffeeScript सहित), और पूरी विन्यास परत, `.env`, `.editorconfig`, nginx तथा Apache के विन्यास, Dockerfile और लॉक फ़ाइलों तक।
 

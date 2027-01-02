@@ -476,7 +476,7 @@ your program's children: a forked process, a worker thread, or a
 page's Web Worker each become a debug session of their own, stopping at
 the breakpoints set in their files (v2.156.0).
 
-![A JavaScript breakpoint hit — live V8 variables and the Node call stack](images/debug-javascript.png)
+![A JavaScript breakpoint hit: the paused line, and the scopes in the Variables window](images/debug-javascript.png)
 
 ## 📋 The Task Board and sprints
 A per-project kanban (⌥⌘1): columns of cards, dragged or keyed between

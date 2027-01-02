@@ -15,12 +15,11 @@ potem [Przesiadkę z VS Code](coming-from-vscode.pl.md).
 **macOS, z Homebrew:**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Homebrew prosi o jednorazowe `brew trust` dla każdego zewnętrznego tapa.
-Przy aktualizacjach nie zapyta ponownie.
+Homebrew raz pyta, czy ufasz temu caskowi: odpowiedz `y`. Przy
+aktualizacjach nie zapyta ponownie.
 
 **macOS, Windows, Linux, bez Homebrew:** pobierz najnowsze wydanie dla
 swojego systemu ze
@@ -155,6 +154,24 @@ Naciśnij **⌘P**, aby otworzyć plik po nazwie.
 Naciśnij **⌃F6** (Alt+F6 w Windows i Linuksie), aby uruchomić testy
 projektu. Aby zobaczyć wszystkie testy projektu, zanim jakikolwiek
 uruchomisz, otwórz okno **Testy** skrótem ⌥⌘2.
+
+<a id="6-plug-a-cable-one-minute"></a>
+## 6. Podłącz kabel (minuta)
+
+Kabel sprawia, że jedno narzędzie uruchamia drugie. Tutaj testy
+uruchamiają twój serwer.
+
+1. Otwórz kartę **Stojak zadań**. Potrzebujesz dwóch urządzeń: **VERITAS**
+   uruchamia testy, a **SURGE** serwer. Jeśli któregoś brakuje, kliknij je
+   dwukrotnie na półce po lewej.
+2. Naciśnij **Tab**. Stojak się odwraca i widać gniazda. Kliknij **OK** w
+   VERITAS, a potem **RUN** w SURGE: to jest twój kabel.
+3. Naciśnij **Tab** jeszcze raz, a potem **TEST** w VERITAS. Gdy testy
+   przejdą, serwer się uruchomi. Gdy choć jeden zawiedzie, nie.
+
+Nie masz projektu z testami? Sklonuj repozytorium NMOX Studio i otwórz
+[`examples/demo-shop`](../examples/demo-shop/README.md): jego stojak jest
+już okablowany, a jeden z testów celowo zawodzi.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Jeśli nie masz projektu pod ręką

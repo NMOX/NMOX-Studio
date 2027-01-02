@@ -13,11 +13,10 @@ Comment se servir du produit. Ce guide parcourt les fonctions dans l’ordre où
 
 **macOS (recommandé) :**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-La ligne `brew trust` est la confirmation unique de Homebrew pour tout tap tiers — on ne vous la redemandera pas lors des mises à jour. L’application est signée avec un Apple Developer ID et notariée par Apple, donc Gatekeeper l’accepte telle quelle — le cask la copie et ne lui fait rien d’autre. L’installation manuelle depuis le DMG fonctionne de la même façon.
+Homebrew demande une seule fois si vous faites confiance à ce cask : répondez `y`. Il ne le redemandera pas lors des mises à jour. L’application est signée avec un Apple Developer ID et notariée par Apple, donc Gatekeeper l’accepte telle quelle — le cask la copie et ne lui fait rien d’autre. L’installation manuelle depuis le DMG fonctionne de la même façon.
 
 **Tout le reste :** récupérez un fichier de la [dernière version](https://github.com/NMOX/NMOX-Studio/releases/latest) — `.dmg` pour macOS, `-setup.exe` pour Windows, `.deb` pour Debian/Ubuntu, `.tar.gz` générique pour Linux. Les quatre embarquent leur propre environnement Java ; rien à installer d’abord. Le `-portable.zip` est le seul artefact qui utilise votre propre Java (nécessite Java 21+ dans le PATH, ou lancez-le avec `--jdkhome <chemin-du-jdk>`).
 
@@ -192,7 +191,7 @@ Le rack est extensible : des greffons tiers peuvent ajouter des appareils (inst
 <a id="5-the-editor"></a>
 ## 5. L’éditeur
 
-![Du code jQuery dans la palette NMOX Phosphor, la structure dans le Navigateur](images/fr/editor.png)
+![Une petite boutique en TypeScript : sa structure dans le Navigateur, et sa page à côté du code](images/fr/editor.png)
 
 Plus de 70 langages sont colorés comme il faut — la pile moderne, la pile classique (CoffeeScript compris) et toute la couche de configuration, jusqu’aux `.env`, `.editorconfig`, configurations nginx et Apache, Dockerfiles et fichiers de verrouillage.
 

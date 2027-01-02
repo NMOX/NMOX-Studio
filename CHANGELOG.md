@@ -4,6 +4,54 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.33] - 2027-01-02
+
+**You can see what the Task Rack does in nineteen seconds, and then do it
+yourself.** The README and the site open with a clip: one test fails, one
+character is mended, and a cable starts the shop. The shop is in the
+repository, and it needs no install.
+
+### Added
+
+- **A small shop to try or to show**, in
+  [`examples/demo-shop`](examples/demo-shop/README.md): five tests, one of which
+  fails on purpose, and a rack whose cables are there when the folder opens.
+  Nothing to install; Node runs it.
+- **A clip on the first screen**, recorded from the product at its own speed. On
+  the site a button stops it, and whoever asked their system for less motion
+  sees a still picture.
+- **[What's new](docs/whats-new.md)**: what you can do now that you could not
+  before, one screen for each version.
+- **The quickstart plugs a cable**, in fifteen languages: your tests start your
+  server.
+
+### Changed
+
+- **On a Mac with Homebrew one line installs the app.** The pages asked for
+  `brew trust` first. Homebrew asks by itself, once.
+- **The front page says what is different** from the editor you have, in three
+  sentences, before it lists anything.
+- **The release page says what the product is** before it lists files, what to do
+  when SmartScreen stops the Windows installer, and which file an Intel Mac or
+  Linux on arm64 takes.
+- **The five-minute demo needs no key, no install and no network.** It is the shop
+  now.
+- The site's links to the guides open them in the language you read the site in.
+- The editor's picture was a jQuery file. It is the shop, with its page beside
+  the code. Pictures of July are painted anew or gone.
+
+### Fixed
+
+- **The Browser beside your code took half the window and gave nothing back.** You
+  can make it as narrow as its controls now, and the address keeps its room: what
+  stands behind it moves to a second row.
+- **SURGE names the port that is in use.** It named the one on its knob, also
+  where the project's own script listens somewhere else, and told you to dial
+  another, which changed nothing.
+- **A Node that is too old for a project in TypeScript says so in words.** It was a
+  page of error with one failed test at its end, which looks like a fault in the
+  code.
+
 ## [3.24.32] - 2027-01-02
 
 **You can make a rack device of your own without leaving the app.** Press New
@@ -29531,6 +29579,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.33]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.32...v3.24.33
 [3.24.32]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.31...v3.24.32
 [3.24.31]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.30...v3.24.31
 [3.24.30]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.29...v3.24.30

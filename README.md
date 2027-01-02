@@ -5,25 +5,41 @@ client, API client and a task runner you wire together like studio hardware,
 all in one window. Free and open source (Apache-2.0), on macOS, Windows and
 Linux.
 
+Three things are different from the editor you have:
+
+- **The tools are in the window, not in extensions.** The database client, the
+  API client, the browser and the task runner ship with it and are tested
+  together.
+- **Your tasks are a rack you can see.** Install, build, test, serve and deploy
+  are devices with switches and lights, wired by cables, saved as one file
+  beside the project.
+- **A cloned folder runs nothing until you say so.** That rule is a test, and
+  the build fails without it.
+
+What else is in it: [Features](#features).
+
 [![Build and Test](https://github.com/NMOX/NMOX-Studio/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/NMOX/NMOX-Studio/actions/workflows/build-and-test.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/NMOX/NMOX-Studio)](https://github.com/NMOX/NMOX-Studio/releases/latest)
 [![NetBeans Platform](https://img.shields.io/badge/NetBeans%20Platform-31-green.svg)](https://netbeans.apache.org/)
 
-![The Task Rack while a small shop runs: VERITAS, SURGE, MONITOR, TEMPO and PING as hardware-styled devices with knobs, LEDs and LCDs](ui/src/main/release/website/shots/rack.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="ui/src/main/release/website/shots/cables.png">
+  <img src="ui/src/main/release/website/shots/clip.gif" alt="Nineteen seconds of the Task Rack: one test fails, the rack is turned to show its cables, one character is mended in the editor, the tests pass, and the shop's page opens">
+</picture>
 
-*The Task Rack. Install, build, test, serve and deploy are devices you can
-see. Cable one device's FAIL jack to another's trigger and the pipeline
-runs itself; the patch is a file beside your project.*
+*A save runs the tests. They pass, a cable starts the shop, and its page opens:
+nineteen seconds, at its own speed. The shop is
+[in this repository](examples/demo-shop/README.md), and its cables are a file
+beside it.*
 
 **Install:**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Not using Homebrew? [Download the latest release](https://github.com/NMOX/NMOX-Studio/releases/latest)
+Homebrew asks once whether you trust it: answer `y`. Not using Homebrew? [Download the latest release](https://github.com/NMOX/NMOX-Studio/releases/latest)
 for macOS (Apple silicon), Windows (x64) or Linux (x86-64). Every installer
 includes its own Java runtime, so the app needs nothing else installed
 ([details](#download)). A plain HTML page runs as it is; a JavaScript project
@@ -31,16 +47,16 @@ also needs Node and npm.
 
 | The facts | |
 |---|---|
-| Account, sign-in, telemetry | None. Nothing reports usage, and a gate holds that |
-| Download | 216 to 308 MB by platform; 631 MB installed on macOS |
-| Memory, idle | 420 to 620 MB by platform |
+| Account, sign-in, telemetry | None. Nothing reports usage, and a test fails the build if something does |
+| Download | about 220 to 310 MB by platform; about 630 MB installed on macOS |
+| Memory, idle | about 420 to 630 MB by platform |
 | Network without being asked | Two GitHub requests for updates, each with an off switch. What else can go out, and when, is [one table](docs/faq.md#what-leaves-my-machine) |
 | AI | Off until you add your own key for Claude, ChatGPT or Gemini, or name a model server of your own |
 | A folder you cloned | None of its code runs until you trust it |
 | Licence | Apache-2.0, no paid tier |
 
-Downloads are release 3.24.8's; size and memory were measured on 3.24.5 to
-3.24.8. How, and everything else people ask first, is in
+Every release is measured after it is installed. How, and everything else
+people ask first, is in
 **[the questions page](docs/faq.md)**.
 
 **Then:** [the five-minute quickstart](docs/quickstart.md) ·
@@ -48,16 +64,14 @@ Downloads are release 3.24.8's; size and memory were measured on 3.24.5 to
 [the second week](docs/tutorials/the-second-week.md) ·
 [the user guide](docs/user-guide.md) · [glossary](docs/glossary.md)
 
-The one list of everything is [Features](#features), below.
-
 ## What it is
 
 | | |
 |---|---|
-| ![The editor on a small jQuery file: coloured keywords and strings, a minimap at the top right, the project's files on the left and the file's outline below them](ui/src/main/release/website/shots/editor.png) | ![A served page in the built-in Browser with DevTools open underneath: Pick element has outlined the page's heading, the DOM tree has the same h1 selected, and its computed styles are listed beside it](docs/images/story-06-devtools-pick.png) |
+| ![The editor: a small shop in TypeScript, a word half typed and underlined in red, the project and the file's outline on the left, and the shop's own page on the right](ui/src/main/release/website/shots/editor.png) | ![A served page in the built-in Browser with DevTools open underneath: Pick element has outlined the page's heading, the DOM tree has the same h1 selected, and its computed styles are listed beside it](docs/images/story-06-devtools-pick.png) |
 | ***An editor to work in.** Language servers, a minimap, colour swatches that resolve through `var()` tokens, breakpoints in Node and Chrome, and Angular as the framework it is deliberately best at.* | ***Run it and look at it.** Press Run and the page opens in the built-in Browser. Its DevTools are part of the IDE: Pick element ties what you point at to the DOM tree and its computed styles, and Open Source takes you to the line that made it.* |
 
-## Why this and not another IDE
+## More on each of them
 
 **Your tooling is hardware.** Every task is a device on the **Task
 Rack**, with knobs, LEDs, LCDs and patch cables. One keypress runs
@@ -139,12 +153,11 @@ Browser needs JavaFX in that Java).
 ### Homebrew (macOS)
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-The `brew trust` step is a one-time acknowledgment Homebrew requires for
-any third-party tap; you won't be asked again for future updates. The
+Homebrew asks once whether you trust this cask: answer `y`. It won't ask
+again for updates. The
 cask wraps the release DMG (bundled Java runtime, no separate install),
 downloaded over HTTPS from this repo's releases and pinned by sha256.
 Nothing is done to the app after it is copied: the DMG is notarized, so
@@ -198,7 +211,8 @@ not yet Authenticode-signed.
   screenshot captured live.
 - **[The device reference](docs/devices.md)** — generated from the
   catalog itself; CI fails if it drifts.
-- **[CHANGELOG](CHANGELOG.md)** — the full release history.
+- **[What's new](docs/whats-new.md)** — what you can do now, one screen for
+  each version; the [changelog](CHANGELOG.md) has every change.
 
 The product carries its own docs, too: **Help ▸ NMOX Studio Website
 (local)** serves the bundled website to you on localhost from inside the

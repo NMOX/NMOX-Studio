@@ -54,7 +54,16 @@ REPO=https://github.com/NMOX/NMOX-Studio
 ENTRY=$(printf '%s\n' "$ENTRY" | sed \
   "s|](\([A-Za-z0-9_.][A-Za-z0-9_./-]*\)\(#[^)]*\)\{0,1\})|]($REPO/blob/v$VERSION/\1\2)|g")
 
+# What the product is comes first: this page is often the first one a
+# stranger sees, and until 3.24.33 it opened with a table of files.
 cat <<EOF
+**NMOX Studio is a desktop IDE for web developers.** Editor, debugger,
+browser, database client, API client and a task runner you wire together
+like studio hardware, all in one window. Free and open source, on macOS,
+Windows and Linux. [What's new, version by version]($REPO/blob/v$VERSION/docs/whats-new.md)
+
+![The Task Rack while a small shop runs](https://raw.githubusercontent.com/NMOX/NMOX-Studio/v$VERSION/ui/src/main/release/website/shots/rack.png)
+
 ## Which file
 
 | Your machine | Download |
@@ -65,10 +74,14 @@ cat <<EOF
 | Any other Linux, x86-64 | \`NMOX-Studio-$VERSION-linux.tar.gz\` |
 | Anything else that has Java 21 or newer | \`NMOX-Studio-$VERSION-portable.zip\` |
 
+The Windows installer is not signed yet: when SmartScreen stops it, choose
+More info, then Run anyway. An Intel Mac and Linux on arm64 take the
+portable zip. It brings no Java, no Browser and no TypeScript of its own.
+
 The four installers carry their own Java runtime, so the app needs
 nothing else. A plain HTML page runs as it is; a JavaScript project also needs
 Node and npm. On a Mac with Homebrew, \`brew install nmox/nmox-studio/nmox-studio\`
-installs the same \`.dmg\`. [Installing]($REPO/blob/v$VERSION/INSTALL.md)
+installs the same \`.dmg\`; Homebrew asks once whether you trust it. [Installing]($REPO/blob/v$VERSION/INSTALL.md)
 has the steps for each, and what the Windows SmartScreen notice means.
 
 You do not need the other files. The \`.nbm\` files, \`updates.xml\` and

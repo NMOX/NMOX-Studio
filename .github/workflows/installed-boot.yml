@@ -277,6 +277,23 @@ jobs:
           env -u JAVA_HOME BOOT_SMOKE_EXPECT_RUNTIME="$APP/jre" BOOT_SMOKE_KEEP_LOG="$PWD/messages.log" \
             scripts/boot-smoke-test.sh "$APP"
 
+      # The line the front page prints, taken from the front page: until
+      # 3.24.33 nobody had run it on a clean machine, and every page told a
+      # Mac user to type a second one first. The tap carries the newest
+      # release a little after the tag, so the version is said, not compared.
+      - name: The README's own install line works (macOS)
+        if: runner.os == 'macOS' && steps.pick.outputs.run == ''
+        run: |
+          set -eu
+          LINES="$(awk '/^\*\*Install:\*\*/{in_it=1} in_it && /^```/{n++; next} in_it && n==1{print} n==2{exit}' README.md)"
+          [ "$(printf '%s\n' "$LINES" | wc -l | tr -d ' ')" = 1 ] || { echo "the README prints more than one line: $LINES"; exit 1; }
+          case "$LINES" in "brew install "*) ;; *) echo "not an install line: $LINES"; exit 1 ;; esac
+          echo "README: $LINES"
+          sh -c "$LINES" < /dev/null
+          [ -d "/Applications/NMOX Studio.app" ] || { echo "nothing was installed"; exit 1; }
+          brew list --cask --versions nmox-studio
+          spctl --assess --type execute -v "/Applications/NMOX Studio.app"
+
       - name: The bundled TypeScript answers (macOS)
         if: runner.os == 'macOS'
         run: scripts/bundled-typescript-check.sh "$RUNNER_TEMP/Applications/NMOX Studio.app/Contents/Resources/nmoxstudio" "${{ steps.pick.outputs.tag }}"

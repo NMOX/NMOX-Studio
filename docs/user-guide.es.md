@@ -13,11 +13,10 @@ Cómo usar el producto. Esta guía recorre las funciones en el orden en que las 
 
 **macOS (recomendado):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-La línea `brew trust` es la confirmación única de Homebrew para cualquier tap de terceros: no se te volverá a preguntar en las actualizaciones. La aplicación está firmada con un Apple Developer ID y notarizada por Apple, así que Gatekeeper la acepta tal cual: el cask la copia y no le hace nada más. Instalarla a mano desde el DMG funciona igual.
+Homebrew pregunta una sola vez si confías en este cask: responde `y`. No vuelve a preguntar cuando actualizas. La aplicación está firmada con un Apple Developer ID y notarizada por Apple, así que Gatekeeper la acepta tal cual: el cask la copia y no le hace nada más. Instalarla a mano desde el DMG funciona igual.
 
 **Todo lo demás:** descarga un archivo de la [última versión](https://github.com/NMOX/NMOX-Studio/releases/latest) — `.dmg` para macOS, `-setup.exe` para Windows, `.deb` para Debian/Ubuntu, `.tar.gz` genérico para Linux. Los cuatro incluyen su propio entorno de ejecución de Java; no hace falta instalar nada antes. El `-portable.zip` es el único artefacto que usa tu propio Java (necesita Java 21+ en el PATH, o arráncalo con `--jdkhome <ruta-al-jdk>`).
 
@@ -192,7 +191,7 @@ El rack es ampliable: los complementos de terceros pueden añadir dispositivos (
 <a id="5-the-editor"></a>
 ## 5. El editor
 
-![Código jQuery en la paleta NMOX Phosphor, con la estructura en el Navegador](images/es/editor.png)
+![Una pequeña tienda en TypeScript: su estructura en el Navegador y su propia página junto al código](images/es/editor.png)
 
 Más de 70 lenguajes se resaltan como es debido — la pila moderna, la clásica (CoffeeScript incluido) y toda la capa de configuración, hasta `.env`, `.editorconfig`, las configuraciones de nginx y Apache, los Dockerfile y los archivos de bloqueo.
 

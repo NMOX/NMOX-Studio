@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "devices": [
+    {"type": "reflex", "state": {"armed": "true", "filter": "0", "glob": "ts"}},
+    {"type": "test"},
+    {"type": "dev-server"},
+    {"type": "console"}
+  ],
+  "cables": [
+    {"fromDevice": 0, "fromPort": "changed", "toDevice": 1, "toPort": "run"},
+    {"fromDevice": 1, "fromPort": "ok", "toDevice": 2, "toPort": "run"},
+    {"fromDevice": 1, "fromPort": "out", "toDevice": 3, "toPort": "in"},
+    {"fromDevice": 2, "fromPort": "out", "toDevice": 3, "toPort": "in"}
+  ]
+}

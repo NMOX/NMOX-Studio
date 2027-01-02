@@ -13,11 +13,10 @@
 
 **macOS (рекомендовано):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Рядок `brew trust` — це одноразове підтвердження Homebrew для будь-якого стороннього tap: під час оновлень вас більше не питатимуть. Застосунок підписано Apple Developer ID і нотаризовано Apple, тож Gatekeeper приймає його як є — cask просто копіює його й більше нічого з ним не робить. Встановлення вручну з DMG працює так само.
+Homebrew один раз питає, чи довіряєте ви цьому cask: відповідайте `y`. Під час оновлень більше не питатиме. Застосунок підписано Apple Developer ID і нотаризовано Apple, тож Gatekeeper приймає його як є — cask просто копіює його й більше нічого з ним не робить. Встановлення вручну з DMG працює так само.
 
 **Усе інше:** завантажте файл з [останнього випуску](https://github.com/NMOX/NMOX-Studio/releases/latest) — `.dmg` для macOS, `-setup.exe` для Windows, `.deb` для Debian/Ubuntu, звичайний `.tar.gz` для Linux. Усі чотири несуть власне середовище виконання Java; наперед установлювати нічого не треба. `-portable.zip` — єдиний артефакт, що використовує вашу Java (потрібна Java 21+ у PATH або запуск із `--jdkhome <шлях-до-jdk>`).
 
@@ -190,7 +189,7 @@ KVASIR відповідає мовою, вибраною в NMOX Studio.
 <a id="5-the-editor"></a>
 ## 5. Редактор
 
-![Код jQuery у палітрі NMOX Phosphor, структура в Навігаторі](images/uk/editor.png)
+![Невелика крамниця на TypeScript: структура в Навігаторі, а поруч із кодом сторінка крамниці](images/uk/editor.png)
 
 Понад 70 мов підсвічуються як належить — сучасний набір, класичний (разом із CoffeeScript) і весь шар налаштувань, аж до `.env`, `.editorconfig`, конфігурацій nginx і Apache, файлів Dockerfile та файлів блокувань.
 

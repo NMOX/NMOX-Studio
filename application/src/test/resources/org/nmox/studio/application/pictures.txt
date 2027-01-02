@@ -1,0 +1,37 @@
+# Every picture of a front page: the day it was painted, the sum of its bytes, its path.
+# PicturesAreCurrentGateTest reads this file and prints the row that is missing. A row
+# is written after the picture was looked at, and never to make the test green.
+# "oldest" moves forward when the layout of the windows changes.
+
+oldest 2026-08-20
+
+2026-09-06 9150863dcabd docs/images/angular-serving.png
+2026-12-25 f3f50a0591f8 docs/images/api-run.png
+2026-12-25 2ef7d4274bda docs/images/api-studio.png
+2026-08-26 9886d62b57ce docs/images/check-my-work.png
+2026-12-24 32ee0aaebe3a docs/images/contract-studio.png
+2026-12-25 d583d9ea55c2 docs/images/db-grid.png
+2026-12-25 31ff04c47d70 docs/images/db-studio.png
+2027-01-02 4500961bc342 docs/images/debug-javascript.png
+2026-09-06 9c95af4dbf3b docs/images/editor-screenshot-2x.png
+2027-01-02 25520733afe1 docs/images/editor.png
+2027-01-02 879df67963f7 docs/images/infra-designer.png
+2026-12-31 cf96eee4089e docs/images/kvasir-explain.png
+2026-12-31 4f144930011f docs/images/learning-space.png
+2026-11-11 f7a9bdb0e0a3 docs/images/ops-hub.png
+2026-09-06 d5f05c626e37 docs/images/presentation-mode.png
+2026-12-31 a9bc373d46ca docs/images/rack-rear.png
+2027-01-02 31b38227b54e docs/images/sprint-overview.png
+2026-12-24 d3992f8a3165 docs/images/story-06-devtools-pick.png
+2027-01-01 e126e2f74681 docs/images/tabs/agent-port.png
+2026-12-31 9238eab63105 docs/images/tabs/block-studio.png
+2027-01-02 4f98496d0642 docs/images/task-board.png
+2026-12-31 5390e573784e docs/images/task-rack.png
+2026-09-06 124eed32c3ff ui/src/main/release/website/shots/board.png
+2026-12-24 89d33a890e00 ui/src/main/release/website/shots/browser.png
+2027-01-02 8912c3ab5d29 ui/src/main/release/website/shots/cables.png
+2027-01-02 5d4e552a5bc2 ui/src/main/release/website/shots/clip.gif
+2026-12-24 1ab2b5649d97 ui/src/main/release/website/shots/contract.png
+2027-01-02 bb8e8869e665 ui/src/main/release/website/shots/editor.png
+2026-12-31 7596eb0e5855 ui/src/main/release/website/shots/learn.png
+2026-12-31 6c6a8a9c0246 ui/src/main/release/website/shots/rack.png

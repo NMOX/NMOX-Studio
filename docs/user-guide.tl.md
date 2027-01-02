@@ -13,11 +13,10 @@ Kung paano gamitin ang produkto. Dinadaanan ng gabay na ito ang mga tampok sa pa
 
 **macOS (inirerekomenda):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Ang linyang `brew trust` ang minsanang kumpirmasyon ng Homebrew para sa anumang third-party na tap — hindi ka na tatanungin muli sa mga update. Ang app ay nilagdaan gamit ang Apple Developer ID at notarized ng Apple, kaya tinatanggap ito ng Gatekeeper gaya ng dumating — kinokopya lang ito ng cask at wala nang iba. Ganoon din kung mano-manong i-install mula sa DMG.
+Minsang itatanong ng Homebrew kung pinagkakatiwalaan mo ang cask na ito: sagutin ng `y`. Hindi na ito magtatanong muli kapag nag-update ka. Ang app ay nilagdaan gamit ang Apple Developer ID at notarized ng Apple, kaya tinatanggap ito ng Gatekeeper gaya ng dumating — kinokopya lang ito ng cask at wala nang iba. Ganoon din kung mano-manong i-install mula sa DMG.
 
 **Lahat ng iba pa:** kumuha ng file mula sa [pinakabagong bersyon](https://github.com/NMOX/NMOX-Studio/releases/latest) — `.dmg` para sa macOS, `-setup.exe` para sa Windows, `.deb` para sa Debian/Ubuntu, karaniwang `.tar.gz` para sa Linux. Lahat ng apat ay may sariling Java runtime; walang kailangang i-install nang maaga. Ang `-portable.zip` lamang ang artefact na gumagamit ng sarili mong Java (kailangan ng Java 21+ sa PATH, o patakbuhin gamit ang `--jdkhome <landas-ng-jdk>`).
 
@@ -192,7 +191,7 @@ Napapalawak ang rack: maaaring magdagdag ng kagamitan ang mga plugin ng iba (i-i
 <a id="5-the-editor"></a>
 ## 5. Ang editor
 
-![Kodigong jQuery sa paleta ng NMOX Phosphor, ang balangkas sa Navigator](images/tl/editor.png)
+![Isang maliit na tindahan sa TypeScript: ang balangkas nito sa Navigator, at ang sarili nitong page sa tabi ng code](images/tl/editor.png)
 
 Mahigit 70 wika ang nakukulayan nang wasto — ang makabagong salansan, ang klasiko (kasama ang CoffeeScript), at ang buong patong ng kompigurasyon, hanggang sa `.env`, `.editorconfig`, mga kompigurasyon ng nginx at Apache, mga Dockerfile, at mga lockfile.
 

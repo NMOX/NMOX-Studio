@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harbour Goods</title>
+  <link rel="stylesheet" href="shop.css">
+</head>
+<body>
+  <header>
+    <h1>Harbour Goods</h1>
+    <p>Things that keep. Ten or more of one thing cost a tenth less.</p>
+  </header>
+  <main>
+    <section id="products" aria-label="Products"></section>
+    <aside aria-labelledby="cart-title">
+      <h2 id="cart-title">Your cart</h2>
+      <table>
+        <tbody id="cart"></tbody>
+        <tfoot><tr><th scope="row" colspan="2">Total</th><td id="total"></td></tr></tfoot>
+      </table>
+    </aside>
+  </main>
+  <script type="module" src="shop.js"></script>
+</body>
+</html>

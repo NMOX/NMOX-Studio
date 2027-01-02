@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.nmox.studio.core.http.LoopbackUrls;
+import org.nmox.studio.rack.engine.PortBusy;
 import org.nmox.studio.rack.model.Port;
 import org.nmox.studio.rack.model.Signal;
 import org.nmox.studio.rack.model.SignalType;
@@ -46,6 +47,8 @@ public class DevServerDevice extends CommandDevice {
     private volatile int named;
     /** The chosen port that did not answer before this run: what answers there since may be the run's own. */
     private volatile int ours;
+    /** Whether this run has said that its port is in use. */
+    private volatile boolean busy;
     /** The run the port is asked for; the next start, and the end of this one, make it another. */
     private final AtomicInteger asking = new AtomicInteger();
 
@@ -98,6 +101,7 @@ public class DevServerDevice extends CommandDevice {
     void askLater(int port) {
         int run = asking.incrementAndGet();
         named = 0;
+        busy = false;
         boolean again = isLive() && ours == port;
         PORT_ASKED.execute(() -> {
             boolean free = again || !LoopbackUrls.answers(port);
@@ -193,9 +197,17 @@ public class DevServerDevice extends CommandDevice {
     protected void onLine(String line) {
         // the most common real-world serve failure deserves a real answer
         if (line.contains("EADDRINUSE") || line.toLowerCase(Locale.ROOT).contains("address already in use")) {
+            int taken = PortBusy.portIn(line);
+            if (taken == 0 && busy) {
+                return; // Node says it again without the number, and the number was said
+            }
+            busy = true;
+            // a script of the project's own has its own port, which the knob does not change (3.24.33)
+            boolean dialled = taken == 0 || taken == Integer.parseInt(port());
             onEdt(() -> {
                 statusLcd.setTextColor(new Color(255, 90, 80));
-                statusLcd.setText("PORT " + port() + " IN USE — DIAL ANOTHER OR STOP THE OTHER SERVER");
+                statusLcd.setText(dialled ? "PORT " + port() + " IN USE — DIAL ANOTHER OR STOP THE OTHER SERVER"
+                        : "PORT " + taken + " IN USE — STOP THE OTHER PROGRAM, THEN START");
             });
             return;
         }
