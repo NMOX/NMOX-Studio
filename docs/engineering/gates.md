@@ -32,6 +32,24 @@ The house laws themselves, with the incidents behind them, are in
 [CONTRIBUTING.md](../../CONTRIBUTING.md#how-this-house-works) and the
 [codebase guide](codebase-guide.md).
 
+## If you changed…
+
+The ten that a first change meets most. Each says what it wants in its
+message too.
+
+| If you changed… | expect | and do this |
+|---|---|---|
+| an English sentence in a `Bundle.properties` or `@Messages`, or of the website | `EnglishMovedLedgerTest` | Put the line it prints into [`docs/i18n/behind.txt`](../i18n/behind.txt). You owe no translation |
+| the app by a new sentence | `LocaleBundleParityTest`, `EnglishMovedLedgerTest` | Add it to each `Bundle_<language>.properties` beside it and run the second with `-Dnmox.docs.write=true`; or say in the pull request that you cannot, and the maintainer does |
+| a device's name, knobs, jacks or text | `DeviceDocsTest` | Run it with `-Dnmox.docs.write=true`: it writes `docs/devices.md` again |
+| a rack in the gallery | `CommunityRacksGateTest`, `RackGalleryDocsTest`, `CommunityRacksSpeakTest` | The first says what is wrong with the rack; the second writes `docs/racks.md` with `-Dnmox.docs.write=true`; the third wants fourteen translations, or the line `gallery/<name>` in `docs/i18n/behind.txt` |
+| the quickstart, the glossary or the page for VS Code users | `TranslatedNewcomerDocsTest` | The page is there fifteen times: the same headings, commands and links in each |
+| the name of a menu entry, in the app or in a page | `DocsMenuDoorsTest` | The page says what the menu says, in the page's language |
+| a number on a page (devices, languages, templates) | `DocsCountGateTest` | Count again; the message has the number of the code |
+| code that starts a program | `SpawnSiteTrustLedgerTest` | Start it with `StartedIn.start` if it runs what a project holds, and give the class a row in its list that says who asked for trust before. The message names the rest, such as the count. If you cannot place it, say so in the pull request |
+| code that reads a whole file | `BoundedReadLedgerTest` | Use `BoundedReads`, or write down why the file cannot be large |
+| a test whose name ends in `GateTest`, `LedgerTest`, `ParityTest` or `CensusTest`, by adding it | `GatesIndexGateTest` | Give it a line on this page |
+
 ## Security and trust
 
 Nothing runs a stranger's code, leaks a secret, or paints a stranger's markup.
@@ -150,6 +168,7 @@ Every control speaks its name; a screen reader hears the thing, not the role.
 Fifteen languages, each written in its own conventions, with the English entering nowhere below the gates. The long record is [l10n-completion.md](l10n-completion.md).
 
 - [`LocaleBundleParityTest`](../../application/src/test/java/org/nmox/studio/application/LocaleBundleParityTest.java): Every localized package carries every shipped language with the English key set and the same placeholders, read from the assembled cluster (v2.97.0).
+- [`EnglishMovedLedgerTest`](../../application/src/test/java/org/nmox/studio/application/EnglishMovedLedgerTest.java): An English sentence that changed is named in `docs/i18n/behind.txt`, with a sum of what it says now, until its translations have followed (v3.24.34). The parity gate saw nothing: the key was there, and every placeholder.
 - [`NativeTypographyGateTest`](../../application/src/test/java/org/nmox/studio/application/NativeTypographyGateTest.java): Each translation follows its own typography: quotation marks, ellipsis, apostrophe, form of address, right-to-left marks (v2.150.0).
 - [`BundleApostropheGateTest`](../../application/src/test/java/org/nmox/studio/application/BundleApostropheGateTest.java): An apostrophe is written for whoever reads the value: no `''` where nothing formats it, no single `'` except around a brace where MessageFormat does, and a hand-written lookup passes arguments exactly when its value takes them (v3.15.0).
 - [`RtlPlaceholderIsolationGateTest`](../../application/src/test/java/org/nmox/studio/application/RtlPlaceholderIsolationGateTest.java): An argument landing in a right-to-left sentence is isolated so a dotfile keeps its dot (v2.181.0).
@@ -186,6 +205,7 @@ Fifteen languages, each written in its own conventions, with the English enterin
 
 A number, a link or a picture in the docs is a claim, so it has a test.
 
+- [`ContributorPathGateTest`](../../application/src/test/java/org/nmox/studio/application/ContributorPathGateTest.java): On a page for a contributor, a test command names tests that exist and has what Maven needs in a fresh clone, every class the codebase guide names is a file, and no such page sends anybody to the maintainers' notes (v3.24.34).
 - [`DocsCountGateTest`](../../application/src/test/java/org/nmox/studio/application/DocsCountGateTest.java): Every count a live doc quotes (devices, spaces, manifests, grammars, languages) equals the product's (v1.362.0). The README says each of them once, in its one list of features (3.24.14).
 - [`ClaudeMdSizeGateTest`](../../application/src/test/java/org/nmox/studio/application/ClaudeMdSizeGateTest.java): `CLAUDE.md` stays under a budget far below the 150,000 characters at which it stops loading, and holds one status paragraph that a ship replaces (after 3.13.0: it had reached 626,700, each release stacked above the last).
 - [`PlanStandsGateTest`](../../application/src/test/java/org/nmox/studio/application/PlanStandsGateTest.java): `plan.md` stays under a ceiling, holds nothing dated, and names the newest release and the ledger's counts (after 3.23.1: it had 7,211 lines, and the part that said where the project stood described v1.318.0).
@@ -215,7 +235,7 @@ A number, a link or a picture in the docs is a claim, so it has a test.
 
 What ships is what was built, and every version has one home.
 
-- [`ContributorFloorGateTest`](../../application/src/test/java/org/nmox/studio/application/ContributorFloorGateTest.java): The root pom enforces the build JDK at `validate`, every CI `setup-java` installs at least that JDK under a name that says so, and `build.sh` refuses below the same floor (v3.1.0: four places held four different answers). The Maven it asks for is enough for every plugin of the build, by the plugins' own descriptors, and the pages for contributors name the same (v3.24.17).
+- [`ContributorFloorGateTest`](../../application/src/test/java/org/nmox/studio/application/ContributorFloorGateTest.java): The root pom enforces the build JDK at `validate`, every CI `setup-java` installs at least that JDK under a name that says so, and `build.sh` refuses below the same floor (v3.1.0: four places held four different answers). The Maven it asks for is enough for every plugin of the build, by the plugins' own descriptors, and the pages for contributors name the same (v3.24.17). Since 3.24.34 also that a second build without `clean` keeps the sentences of `@Messages`.
 - [`CoverageFloorGateTest`](../../application/src/test/java/org/nmox/studio/application/CoverageFloorGateTest.java): The JaCoCo floor stands down when the tests do: `jacoco.skip` follows `skipTests` in the root pom and no module re-decides it (v3.2.0: CONTRIBUTING's everyday `mvn -o install -DskipTests` failed on the leftovers of a focused test run). And what the floors leave out is one class that exists, by name (3.25, S1: the pattern `*Dialog` hid five dialogs that their tests reach).
 - [`ThreadExclusionsGateTest`](../../application/src/test/java/org/nmox/studio/application/ThreadExclusionsGateTest.java): What SpotBugs says about threads is switched off only for a class and a field or method that is still there, never for a group, the product or a whole class; and no class takes another class's lock (work order 3.25, S1: two groups had been off since they were new, and three of their 79 findings were real, among them a busy interpreter that held the whole window).
 - [`SpecVersionGateTest`](../../application/src/test/java/org/nmox/studio/application/SpecVersionGateTest.java): Every module's OpenIDE spec version is the release train's, never the frozen 1.0 (v1.47.0).

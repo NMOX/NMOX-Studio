@@ -10,7 +10,8 @@ How to actually use the thing. This guide walks the features in the order
 you'll meet them: install, first launch, projects, the rack, the studios,
 the wizards, and the safety nets. For every device's knobs and jacks, see
 **[the device reference](devices.md)** (generated from the code — always
-current). For contributor/build docs, see the README and CLAUDE.md.
+current). To build it or to change it, see
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ---
 

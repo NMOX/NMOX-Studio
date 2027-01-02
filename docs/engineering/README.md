@@ -7,13 +7,17 @@ Every document here is current; the v0.x-era papers were removed in
 
 - **[plan.md](./plan.md)** — what stands: the newest release and the
   ledger's counts, what is next, how work is done, the house laws and the
-  failure patterns. **Read this first when deciding what to do next.**
+  failure patterns. For maintainers: **read this first when deciding what to
+  do next.**
 - **[journal.md](./journal.md)** — what each release taught, newest
   first, as it was written on the day.
 - **[codebase-guide.md](./codebase-guide.md)** — a beginner's walk
   through the codebase: the five NetBeans RCP ideas everything rides on,
   four traced flows, and where each house law came from. **Read this
   first when deciding how something works.**
+- **[starter-issues.md](./starter-issues.md)** — six small things to begin
+  with, each with its files, what should be true afterwards, and the command
+  that shows it. For somebody's first change.
 - **[l10n-completion.md](./l10n-completion.md)** — what fifteen-language
   support covers, and every ceiling with the measurement behind it. The
   record that closed the i18n/l10n arc at v2.147.0.
@@ -111,7 +115,7 @@ Every document here is current; the v0.x-era papers were removed in
   verbs: a per-session grant armed at the keyboard, lanes not
   commands, tools that appear only while armed.
 
-Outside this directory, [CLAUDE.md](../../CLAUDE.md) is the deep
+Outside this directory, [CLAUDE.md](../../CLAUDE.md) is the maintainers' deep
 architecture reference and [the docs index](../README.md) is the way in
 for users.
 

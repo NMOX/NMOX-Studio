@@ -20,6 +20,30 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-02: v3.24.34
+
+Packages J1 and J2 of the developer-experience plan.
+
+0. **The list of sentences was written from a damaged build, and the gate that
+   it feeds was green there.** 96 sentences were missing. The review built from
+   a fresh clone and was red at once. Behind it stood a fault of our own: since
+   September a second build without `clean`, which is what our page tells people
+   to do, took the sentences of `@Messages` out of a bundle again. A generated
+   list is written from a clean build, and says so when it is not.
+
+1. **Nobody had followed our own instructions from outside.** The rack guide's
+   command stops in `core` in a fresh clone, and the form for a pull request
+   asked for an entry that three gates refuse. Both were right for somebody who
+   already has a built tree and knows the gates, which is everybody who had
+   read them. A page for a stranger is tested in a clone that was made for it.
+2. **A lane that skips tests has to say which.** The documents lane stopped at
+   `test`, and two tests that read documents run after `package`. Its comment
+   said that it ran "the docs gates". Nothing was wrong until somebody from
+   outside sent a page.
+3. **A gate that asks for fourteen translations asks a stranger to leave.** So
+   the list of changed English wants one line, which its message prints, and not
+   the work.
+
 ## 2027-01-02: v3.24.33
 
 Packages E2, E3 and E4 of the developer-experience plan.

@@ -6,9 +6,9 @@ the whole codebase leans on, then traces four real user actions through
 the actual files, so you can follow any flow in the product the same
 way.
 
-Companion documents: [CLAUDE.md](../../CLAUDE.md) (module table, build
-commands, how-to-add recipes), [plan.md](plan.md) (current state and
-house laws), [devices.md](../devices.md) (the rack device reference).
+Companion documents: [CONTRIBUTING.md](../../CONTRIBUTING.md) (what to run
+for which change, the module table, the house laws) and
+[devices.md](../devices.md) (the rack device reference).
 
 ---
 
@@ -82,7 +82,7 @@ lives in `core.spi`
 ([EmbeddedBrowser.java](../../core/src/main/java/org/nmox/studio/core/spi/EmbeddedBrowser.java)),
 the *implementation* in ui, and a null lookup simply means "fall back
 to the system browser". We call these **soft-dependency seams**; the
-other big ones are `OracleAsk` (AI), `ProjectAim`, and `LiveServings`.
+other big ones are `KvasirAsk` (AI), `ProjectAim`, and `LiveServings`.
 
 ### 2.3 TopComponents (windows)
 
@@ -333,7 +333,7 @@ eight non-daemon pumps and drains among twenty-two raw threads.
 **A verdict belongs where the knowledge is** (v2.84.0). The executor is
 the only party that knows a kill from a crash, so its handle marks its
 own kill and the exit line reads `[exit N] stopped`; every consumer —
-the flight recorder, `run_history`, BLACKBOX, ORACLE's failure context —
+the flight recorder, `run_history`, BLACKBOX, KVASIR's failure context —
 learns the difference from that one line instead of guessing from the
 code. Origin: the Angular re-walk found the user's own ■ recorded as
 `failed [1]`.
@@ -411,11 +411,11 @@ Presentation Mode walk, one surface later.
   mechanism it rides, and the reading order. Your IDE shows it when
   you hover the package — start with `core.util`, `core.spi`, and
   `ui.tasks`.
-- Add a window / device / grammar / service: recipes in
-  [CLAUDE.md §Development Workflow](../../CLAUDE.md).
+- To add a window, a grammar or a service, take the nearest one that is
+  there and read it: each was registered with one annotation (part 2).
+  A device needs no Java at all: [device-files.md](../device-files.md).
 - The rack's device catalog and what each jack does:
   [devices.md](../devices.md).
-- Current priorities and the full law list:
-  [plan.md](plan.md).
+- Something small to begin with: [starter-issues.md](starter-issues.md).
 - The platform's own docs:
   [NetBeans Platform Developer Guide](https://netbeans.apache.org/kb/docs/platform/).

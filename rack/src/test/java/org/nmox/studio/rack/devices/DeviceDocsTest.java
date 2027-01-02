@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the real jacks on every back panel. This test fails when the
  * committed file drifts from the catalog; regenerate with
  *
- *   mvn -pl rack test -Dtest=DeviceDocsTest -Dnmox.docs.write=true
+ *   mvn -pl rack -am test -Dtest=DeviceDocsTest -Dsurefire.failIfNoSpecifiedTests=false -Dnmox.docs.write=true
  */
 class DeviceDocsTest {
 
@@ -46,7 +46,7 @@ class DeviceDocsTest {
         md.append("Every unit in the rack, straight from the catalog — this file is\n");
         md.append("generated from `DeviceCatalog` by `DeviceDocsTest` and CI fails if it\n");
         md.append("drifts. Do not edit by hand; regenerate with:\n\n");
-        md.append("```\nmvn -pl rack test -Dtest=DeviceDocsTest -Dnmox.docs.write=true\n```\n");
+        md.append("```\nmvn -pl rack -am test -Dtest=DeviceDocsTest -Dsurefire.failIfNoSpecifiedTests=false -Dnmox.docs.write=true\n```\n");
 
         Map<DeviceType.PaletteCategory, List<DeviceCatalog.Entry>> byCategory = new LinkedHashMap<>();
         for (DeviceType.PaletteCategory cat : DeviceType.PaletteCategory.values()) {

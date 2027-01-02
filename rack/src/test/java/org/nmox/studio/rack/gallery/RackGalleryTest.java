@@ -107,10 +107,12 @@ class RackGalleryTest {
         Files.writeString(project.resolve("Cargo.toml"), "[package]\nname = \"demo\"\n");
         List<Entry> entries = RackGallery.entries(project.toFile(), empty.toFile());
         List<String> fitting = ids(entries.stream().filter(Entry::fitsProject).toList());
-        assertThat(fitting).containsExactly("community:rust-save-loop", "starter:polyglot");
-        assertThat(ids(entries).subList(0, 2)).isEqualTo(fitting);
+        // somebody may bring a second rack for Rust
+        assertThat(fitting).contains("community:rust-save-loop").endsWith("starter:polyglot");
+        assertThat(fitting.subList(0, fitting.size() - 1)).allMatch(id -> id.startsWith("community:"));
+        assertThat(ids(entries).subList(0, fitting.size())).isEqualTo(fitting);
         // and the rest keep the shelf order
-        assertThat(entries.get(2).source()).isEqualTo(Source.COMMUNITY);
+        assertThat(entries.get(fitting.size()).source()).isEqualTo(Source.COMMUNITY);
     }
 
     @Test
@@ -118,8 +120,10 @@ class RackGalleryTest {
     void aStarterThatIsAPresetFitsAsThePreset(@TempDir Path project, @TempDir Path empty) throws IOException {
         Files.writeString(project.resolve("composer.json"), "{}");
         List<Entry> entries = RackGallery.entries(project.toFile(), empty.toFile());
-        assertThat(ids(entries.stream().filter(Entry::fitsProject).toList())).containsExactly("preset:LAMP_BENCH");
-        assertThat(entries.get(0).id()).isEqualTo("preset:LAMP_BENCH");
+        // somebody may bring a rack for PHP; it would stand before the preset
+        assertThat(ids(entries.stream().filter(e -> e.fitsProject() && e.source() != Source.COMMUNITY).toList())).containsExactly("preset:LAMP_BENCH");
+        assertThat(entries.stream().dropWhile(e -> e.fitsProject() && e.source() == Source.COMMUNITY).findFirst().orElseThrow().id())
+                .isEqualTo("preset:LAMP_BENCH");
     }
 
     @Test

@@ -289,6 +289,7 @@
                                 <exclude>**/PackagedLicenseGateTest.java</exclude>
                                 <exclude>**/PackagedSiteGateTest.java</exclude>
                                 <exclude>**/LocaleBundleParityTest.java</exclude>
+                                <exclude>**/EnglishMovedLedgerTest.java</exclude>
                                 <exclude>**/HalfTranslatedRowGateTest.java</exclude>
                                 <exclude>**/OwnScriptGateTest.java</exclude>
                                 <exclude>**/NativeTypographyGateTest.java</exclude>
@@ -351,6 +352,7 @@
                                 <include>**/PackagedLicenseGateTest.java</include>
                                 <include>**/PackagedSiteGateTest.java</include>
                                 <include>**/LocaleBundleParityTest.java</include>
+                                <include>**/EnglishMovedLedgerTest.java</include>
                                 <include>**/HalfTranslatedRowGateTest.java</include>
                                 <include>**/OwnScriptGateTest.java</include>
                                 <include>**/NativeTypographyGateTest.java</include>

@@ -132,12 +132,20 @@ rack/src/main/resources/org/nmox/studio/rack/gallery/racks/
    name and a description that says what it does and when you would want it.
 2. Put the file in that directory as `<short-name>.nmoxrack.json` and add its
    filename to the `index` file beside it.
-3. Run `mvn -pl rack -am test -Dtest=CommunityRacksGateTest`. The gate mounts
+3. Run `mvn -pl rack -am test -Dtest=CommunityRacksGateTest -Dsurefire.failIfNoSpecifiedTests=false`.
+   The gate mounts
    your rack for real and fails by name if a device, a jack or a cable does not
    exist, if anything would start by itself, if a setting holds an absolute or
    home path, or if the card is missing.
-4. Regenerate the listing with `-Dnmox.docs.write=true` on `RackGalleryDocsTest`
-   and open a pull request.
+4. Write the listing again and open a pull request:
+   `mvn -pl rack -am test -Dtest=RackGalleryDocsTest -Dsurefire.failIfNoSpecifiedTests=false -Dnmox.docs.write=true`
+
+Each of the two ends in a line `Tests run: 1` or more, with `Failures: 0`.
+
+English is enough. The racks that ship speak fifteen languages, so add a line
+`gallery/<short-name>` to [`docs/i18n/behind.txt`](i18n/behind.txt): it says
+that yours waits for its translations, and the maintainer brings them. Until
+then the gallery shows the English.
 
 A community rack may use only built-in devices, keeps its commands relative
 (`cargo test`, not `/usr/local/bin/cargo test`), and points any URL at

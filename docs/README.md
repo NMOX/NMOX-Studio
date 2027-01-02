@@ -103,10 +103,10 @@ macOS `.dmg`, Windows installer, Debian/Ubuntu `.deb`, or generic Linux
 ## Building from source, or contributing
 
 The repository [README](../README.md) covers building, the module layout,
-and how to add a module; **[CLAUDE.md](../CLAUDE.md)** is the deep
-architecture reference, and [CONTRIBUTING.md](../CONTRIBUTING.md#the-inner-loop)
-has the inner loop: one-module rebuilds, single tests, throwaway
-userdirs. Building needs JDK 25 and Maven 3.9+ (the build refuses an
+and how to add a module; the
+**[codebase guide](engineering/codebase-guide.md)** explains how it works,
+and [CONTRIBUTING.md](../CONTRIBUTING.md#a-small-change) says what to run for
+each kind of change, from a typo to a feature. Building needs JDK 25 and Maven 3.9+ (the build refuses an
 older JDK by name):
 
 ```bash

@@ -4,6 +4,53 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.34] - 2027-01-02
+
+**You can mend a sentence of NMOX Studio, in a document or in your own language,
+with one sentence in a pull request and no build.** Until now the form asked
+for an entry in the changelog, and each way of writing one turned a check
+red.
+
+### Added
+
+- **A table for a first change.** CONTRIBUTING.md says for each kind of
+  change, from a typo to a feature, what to run and what the checks on
+  GitHub do. It says what is welcome now and what waits, and when to expect
+  an answer.
+- **How to correct a translation.** `docs/i18n/README.md` goes from the words
+  on the screen to the line to change, and there is a form for somebody who
+  only wants to report one.
+- **A list of sentences whose translations are behind.** When an English
+  sentence of the app's files or of the website changes, `docs/i18n/behind.txt`
+  has to name it until fourteen languages have followed. Nothing noticed that
+  before.
+- **Six small things to begin with**, each with its files, what should be
+  true afterwards, and the command that shows it
+  (`docs/engineering/starter-issues.md`).
+
+### Changed
+
+- **The form for a pull request is shorter.** A typo, a document or a
+  translation deletes it. The maintainer writes the changelog.
+- **A rack for the gallery needs English only.** It asked for fourteen
+  translations, after both commands on the page had said that all was well.
+- The list of the project's gates begins with the ten that a first change
+  meets, and what to do about each.
+
+### Fixed
+
+- **The command for contributing a rack works in a fresh clone.** As printed
+  it failed in another module, before it came to the rack.
+- **A pull request with documents only is checked by all the tests that read
+  documents.** The two that compare a page with the app's menus and shortcuts
+  were left out, so a wrong menu path could go in and turn the next person's
+  pull request red.
+- **Building twice gives the same app.** The commands in CONTRIBUTING.md build
+  without `clean`, and the second build took most of the Infra Designer's
+  sentences out of the app again. Only a build of your own was affected, never
+  a release.
+- The codebase guide names classes that exist.
+
 ## [3.24.33] - 2027-01-02
 
 **You can see what the Task Rack does in nineteen seconds, and then do it
@@ -29579,6 +29626,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.34]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.33...v3.24.34
 [3.24.33]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.32...v3.24.33
 [3.24.32]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.31...v3.24.32
 [3.24.31]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.30...v3.24.31

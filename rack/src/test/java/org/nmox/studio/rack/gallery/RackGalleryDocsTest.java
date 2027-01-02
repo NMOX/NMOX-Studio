@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * it requires, its devices and its wiring sketch. This test fails when the
  * committed file drifts from the catalog; regenerate with
  *
- *   mvn -pl rack test -Dtest=RackGalleryDocsTest -Dnmox.docs.write=true
+ *   mvn -pl rack -am test -Dtest=RackGalleryDocsTest -Dsurefire.failIfNoSpecifiedTests=false -Dnmox.docs.write=true
  *
  * <p>The document is ENGLISH on every lane whatever the machine speaks: a
  * community rack is read with {@code RackCard.of(doc, "")} (through the
@@ -68,7 +68,7 @@ class RackGalleryDocsTest {
         md.append("Every rack the product hands out, straight from the catalog — this file is\n");
         md.append("generated from `RackGallery` by `RackGalleryDocsTest` and CI fails if it\n");
         md.append("drifts. Do not edit by hand; regenerate with:\n\n");
-        md.append("```\nmvn -pl rack test -Dtest=RackGalleryDocsTest -Dnmox.docs.write=true\n```\n\n");
+        md.append("```\nmvn -pl rack -am test -Dtest=RackGalleryDocsTest -Dsurefire.failIfNoSpecifiedTests=false -Dnmox.docs.write=true\n```\n\n");
         md.append("A rack file is a saved rack: the devices in order, every knob and setting, and\n");
         md.append("the patch cables between their jacks, as JSON (`.nmoxrack.json` — what Save\n");
         md.append("Patch writes beside a project). A file meant to travel also carries a `shared`\n");
@@ -84,9 +84,10 @@ class RackGalleryDocsTest {
         md.append("   add its file name as a line of `index` in the same directory.\n");
         md.append("3. Give the `shared` header a `name` (60 characters at most), a `description`\n");
         md.append("   that says what the rack DOES and when you would want it (400 at most),\n");
-        md.append("   `kinds` and `requires`. English only; translations follow as\n");
+        md.append("   `kinds` and `requires`. English only: add a line\n");
+        md.append("   `gallery/<stem>` to `docs/i18n/behind.txt`, and translations follow as\n");
         md.append("   `name.<lang>` / `description.<lang>` siblings.\n");
-        md.append("4. Run the gate: `mvn -pl rack -am test -Dtest=CommunityRacksGateTest`. It fails\n");
+        md.append("4. Run the gate: `mvn -pl rack -am test -Dtest=CommunityRacksGateTest -Dsurefire.failIfNoSpecifiedTests=false`. It fails\n");
         md.append("   by file name with the reason: only built-in devices, every cable really\n");
         md.append("   mounts, nothing switched on that would start by itself, no absolute or home path, no address but\n");
         md.append("   localhost, bare tool names, real project kinds.\n");

@@ -5,7 +5,7 @@ generated from `RackGallery` by `RackGalleryDocsTest` and CI fails if it
 drifts. Do not edit by hand; regenerate with:
 
 ```
-mvn -pl rack test -Dtest=RackGalleryDocsTest -Dnmox.docs.write=true
+mvn -pl rack -am test -Dtest=RackGalleryDocsTest -Dsurefire.failIfNoSpecifiedTests=false -Dnmox.docs.write=true
 ```
 
 A rack file is a saved rack: the devices in order, every knob and setting, and
@@ -26,9 +26,10 @@ The community racks live in one directory, and a pull request is how one joins:
    add its file name as a line of `index` in the same directory.
 3. Give the `shared` header a `name` (60 characters at most), a `description`
    that says what the rack DOES and when you would want it (400 at most),
-   `kinds` and `requires`. English only; translations follow as
+   `kinds` and `requires`. English only: add a line
+   `gallery/<stem>` to `docs/i18n/behind.txt`, and translations follow as
    `name.<lang>` / `description.<lang>` siblings.
-4. Run the gate: `mvn -pl rack -am test -Dtest=CommunityRacksGateTest`. It fails
+4. Run the gate: `mvn -pl rack -am test -Dtest=CommunityRacksGateTest -Dsurefire.failIfNoSpecifiedTests=false`. It fails
    by file name with the reason: only built-in devices, every cable really
    mounts, nothing switched on that would start by itself, no absolute or home path, no address but
    localhost, bare tool names, real project kinds.

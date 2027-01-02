@@ -10,10 +10,45 @@ center. Apache-2.0. The product even ships its own website — press
 **Help ▸ NMOX Studio Website (local)** in a running build, or visit
 <https://nmox.github.io/NMOX-Studio/>.
 
-Read [docs/engineering/plan.md](docs/engineering/plan.md) first — the
-method, the house laws and the ways this project has gone wrong — and
-[docs/engineering/codebase-guide.md](docs/engineering/codebase-guide.md)
-for the five platform ideas everything rides on.
+## A small change
+
+You do not have to read this page to the end, learn the house laws or run
+the whole build to mend a sentence. Find your row:
+
+| You change | Run on your machine | What the checks on GitHub do |
+|---|---|---|
+| A document: a typo, a wrong step, a better sentence | Nothing | Run the tests that read the documents, and the rest of them, without the slower analysis |
+| A translation | Nothing. [How to find the sentence](docs/i18n/README.md) | The whole build on macOS, Windows and Linux; for a page, the row above |
+| An English sentence of the app or the website | Nothing | The whole build. It ends red and prints one line, which says that fourteen translations are behind now. Put that line into [`docs/i18n/behind.txt`](docs/i18n/behind.txt), or leave it to the maintainer |
+| A rack, a device file or a project template to share | The one command on its page: [racks](docs/rack-files.md#contribute-a-rack-to-the-gallery), [devices](docs/device-files.md), [templates](docs/project-templates.md) | The same |
+| A bug in one module | That module's tests, and your new one: [the inner loop](#the-inner-loop) | The same |
+| Anything larger | `mvn clean verify`, and the changed thing tried in the app you built | The same |
+
+The way in is GitHub's ordinary one:
+
+1. **Fork** the repository, and make a branch in your fork.
+2. Change it. For a document, GitHub's own editor is enough.
+3. Open a pull request against `main`. Its form asks for what it needs; for
+   a typo, a document or a translation that is one sentence.
+
+On your first pull request GitHub may wait for the maintainer before it
+starts the checks. There is one maintainer, so an answer can take a few
+days. If a week has gone by without one, write a line in the pull request.
+
+**Do not edit `CHANGELOG.md`.** Write one sentence for users in the pull
+request, and the maintainer files it under the release it goes into.
+
+**What is welcome now:** bug fixes, documents, translations, racks for the
+gallery, device files and templates. New chains, devices built into the app,
+languages and studios wait until users ask for them, so open an issue before
+you build one. Small fixes need no issue first.
+
+Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+**To read before you change the code:** the first two parts of the
+[codebase guide](docs/engineering/codebase-guide.md), then
+[the inner loop](#the-inner-loop) below. The rest of `docs/engineering/` is
+the maintainers' own: plans, the journal and the ledger of known debt.
 
 ## Build and run
 
@@ -37,6 +72,11 @@ cd NMOX-Studio
 
 A fresh clone builds and boots in well under a minute of your
 attention; if it doesn't, that's a bug — file it.
+
+The first build prints several hundred lines that begin with `[WARNING]`,
+most of them "Undocumented format parameter". They are known and mean
+nothing about your change. What counts is the last word: `BUILD SUCCESS` or
+`BUILD FAILURE`.
 
 ## The inner loop
 
@@ -164,7 +204,8 @@ ubuntu, macOS and Windows, all three blocking.
 **When a gate fails.** A test whose name ends in `GateTest`,
 `LedgerTest`, `ParityTest` or `CensusTest` holds a house law rather than
 a feature. [The gates index](docs/engineering/gates.md) says, in one
-line each, what law it holds and where it came from; the test's own
+line each, what law it holds and where it came from, and begins with the ten
+you are most likely to meet; the test's own
 javadoc tells the rest. A ledger failing on your change usually wants a
 decision written down (classify the new site, with its reason), not a
 workaround.
@@ -321,11 +362,11 @@ you a round trip.
 - PRs are squash-merged. Write the summary for a teammate who wasn't
   watching: what changed, what proved it. The pull-request template asks
   exactly that, plus whether you walked it in the assembled app and
-  which docs you updated.
+  which docs you updated. `CHANGELOG.md` is the maintainer's to write.
 - The [debt ledger](docs/engineering/tech-debt.md) is the honest
   backlog. The tables at its top say what is open and what stands by
-  decision, and each item has its context below. Great first
-  contributions live there.
+  decision, and each item has its context below. For a first
+  contribution, [these are smaller](docs/engineering/starter-issues.md).
 - If your change makes a claim ("faster", "covered", "refused"),
   land the proof beside it.
 
