@@ -41,8 +41,16 @@ public final class NodeTypeStripping {
         return isTypeScript(entry) ? List.of("node", FLAG, entry) : List.of("node", entry);
     }
 
-    /** The human wall for Node's refusal of the flag, or null when the line is not that refusal. */
+    /** A Node without type stripping that met a TypeScript file somewhere under an entry of JavaScript (3.24.33). */
+    private static final java.util.regex.Pattern NO_TYPESCRIPT
+            = java.util.regex.Pattern.compile("ERR_UNKNOWN_FILE_EXTENSION.{0,40}\"\\.[mc]?ts\"");
+
+    /** The human wall for Node's refusal of the flag or of a TypeScript file, or null when the line is neither. */
     public static String wall(String line) {
+        if (line != null && NO_TYPESCRIPT.matcher(line).find()) {
+            return "↳ This Node does not run TypeScript by itself — that needs Node 22.18 or newer."
+                    + " Upgrade Node, then run again. (Tools ▸ Environment Doctor shows which node the IDE found.)";
+        }
         if (line == null || !line.contains("bad option") || !line.contains(FLAG)) {
             return null;
         }

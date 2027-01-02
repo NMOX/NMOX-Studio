@@ -454,6 +454,77 @@ public class DocsShots implements Runnable {
             }, () -> sceneReady(id), 90_000, true, () -> sceneMoment(id));
         }
 
+        private Boolean recorded;
+
+        /** The demo shop, recorded (3.24.33): the picture itself is the page it ends on. */
+        private Staged demoShop(File home) {
+            return new Staged("demo-shop.png", () -> {
+                clearFakeRuns();
+                File shop = stageScene(org.nmox.studio.rack.service.DocsDemoShop.ID, home);
+                if (shop == null) {
+                    throw new IllegalStateException("it was not staged");
+                }
+                DocsStaging.aim(shop);
+                // the first text that opens has the spelling dictionary built, with a bar in the status line:
+                // before the camera runs, and not in front of it
+                DocsStaging.openFile(new File(shop, org.nmox.studio.rack.service.DocsDemoShop.FILE));
+                DocsWindow.withoutFiles();
+                front("RackTopComponent");
+                DocsWindow.size(DocsWindow.THE_RACK_ALONE);
+                window.maximise();
+                DocsClip.demoShop(paintable(WindowManager.getDefault().getMainWindow()), new File(dir, "clip"), shop,
+                        () -> captureComponent(WindowManager.getDefault().getMainWindow(), "rack-cables.png"),
+                        OPENED_HOLD_MS, whole -> recorded = whole);
+            }, () -> Boolean.TRUE.equals(recorded), 120_000, true, () -> true);
+        }
+
+        /**
+         * The editor (3.24.33): the demo shop's cart, a word being typed in
+         * it, which the language server underlines, and beside it the page
+         * that the file is for, served by the shop. The list of what may
+         * stand there is not in the picture: the platform opens one only
+         * in the window a person works in, and a forge leaves that alone.
+         */
+        private Staged shopEditor(File home) {
+            long[] asked = new long[2];
+            return new Staged(EDITOR, () -> {
+                clearFakeRuns();
+                File shop = stageScene(org.nmox.studio.rack.service.DocsDemoShop.ID, home);
+                if (shop == null) {
+                    throw new IllegalStateException("it was not staged");
+                }
+                org.nmox.studio.rack.service.DocsDemoShop.mended(shop);
+                DocsStaging.aim(shop);
+                DocsWindow.withoutFiles();
+                DocsStaging.openFile(new File(shop, org.nmox.studio.rack.service.DocsDemoShop.FILE));
+                editing = shop;
+                openedAt = System.currentTimeMillis();
+                asked[0] = 0;
+                asked[1] = 0;
+            }, () -> {
+                if (!org.nmox.studio.rack.service.DocsDemoShop.pressStart() || !org.nmox.studio.rack.service.DocsDemoShop.open()
+                        || System.currentTimeMillis() - openedAt < OPENED_HOLD_MS) {
+                    return false;
+                }
+                if (asked[0] == 0) {
+                    asked[0] = System.currentTimeMillis();
+                    window.pageBeside("cart.ts");
+                    return false;
+                }
+                if (asked[1] == 0 && org.nmox.studio.ui.browser.DocsBrowser.loaded(org.nmox.studio.rack.service.DocsDemoShop.URL)
+                        && System.currentTimeMillis() - asked[0] > OPENED_HOLD_MS
+                        && org.nmox.studio.rack.service.DocsDemoShop.typing(editing)) {
+                    asked[1] = System.currentTimeMillis();
+                }
+                return asked[1] > 0 && System.currentTimeMillis() - asked[1] > 3_000
+                        && org.nmox.studio.rack.service.DocsDemoShop.underlined(editing);
+            }, 120_000, true, () -> true);
+        }
+
+        private File editing;
+
+        private static final String EDITOR = "editor.png";
+
         /** The classic site the editor's pictures open a file of. */
         private static File classicSite(File home) {
             return io(() -> DocsStaging.classicSite(home));
@@ -499,14 +570,8 @@ public class DocsShots implements Runnable {
                     rackShot("task-rack.png", home, true, false),
                     rackShot("rack-rear.png", home, false, false),
                     rackShot("rack-lead.png", home, true, true),
-                    new Staged("editor.png", () -> {
-                        clearFakeRuns();
-                        File classic = classicSite(home);
-                        DocsStaging.aim(classic);
-                        fakeRun("Run \u2014 " + DocsStaging.CLASSIC_NAME, "http://localhost:8080/");
-                        DocsStaging.openFile(new File(classic, "js/app.js"));
-                        openedAt = System.currentTimeMillis();
-                    }, () -> System.currentTimeMillis() - openedAt > OPENED_HOLD_MS, OPENED_HOLD_MS + 1_000),
+                    demoShop(home),
+                    shopEditor(home),
                     new Staged("experiment-walkthrough.png", () -> {
                         clearFakeRuns();
                         File experiment = io(() -> DocsStaging.expressExperiment(home));
@@ -813,6 +878,9 @@ public class DocsShots implements Runnable {
                     captureComponent(targetFor(stage.file()), stage.file());
                 } else {
                     LOG.warning(stage.file() + " skipped \u2014 its scene never became ready within " + stage.maxWaitMs() + " ms, or the moment it is painted at never came");
+                }
+                if (EDITOR.equals(stage.file()) && editing != null) {
+                    org.nmox.studio.rack.service.DocsDemoShop.forgetWhatWasTyped(editing);
                 }
                 then.run();
             });

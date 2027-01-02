@@ -24,6 +24,9 @@ front to back or dipped into by section.
 patch, jack, lane, aim, the ⇄ chip, KVASIR, and the NetBeans terms that
 show through.
 
+**[🆕 What’s new](whats-new.md)** — what you can do now that you could not
+before, one screen for each version.
+
 **[❓ Questions people ask first](faq.md)** — how heavy it is, what leaves
 your machine, whether the AI sees your code, which machines it runs on,
 how to remove it, who makes it. Each answer measured or read from the
@@ -92,8 +95,7 @@ click from wherever you are.
 Grab a build from the
 **[latest release](https://github.com/NMOX/NMOX-Studio/releases/latest)** —
 macOS `.dmg`, Windows installer, Debian/Ubuntu `.deb`, or generic Linux
-`.tar.gz`, each bundling its own Java runtime. macOS users on Homebrew install with a one-time
-`brew trust --cask nmox/nmox-studio/nmox-studio` and then
+`.tar.gz`, each bundling its own Java runtime. macOS users on Homebrew install with
 `brew install nmox/nmox-studio/nmox-studio` — see the
 [User Guide](user-guide.md#1-install) for the notes on Gatekeeper. The
 `-portable.zip` is the one bring-your-own-Java build.

@@ -38,15 +38,14 @@ current). For contributor/build docs, see the README and CLAUDE.md.
 
 **macOS (recommended):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-The `brew trust` line is Homebrew's one-time acknowledgment for any
-third-party tap — you won't be asked again for updates. The app is
-signed with an Apple Developer ID and notarized by Apple, so Gatekeeper
-accepts it as it stands — the cask copies it and does nothing else to
-it. Installing from the DMG by hand works the same way.
+Homebrew asks once whether you trust this cask: answer `y`. It won't ask
+again when you update. The app is signed with an Apple Developer ID and
+notarized by Apple, so Gatekeeper accepts it as it stands — the cask
+copies it and does nothing else to it. Installing from the DMG by hand
+works the same way.
 
 **Everything else:** grab an asset from the
 [latest release](https://github.com/NMOX/NMOX-Studio/releases/latest) —
@@ -904,7 +903,7 @@ official client.
 
 ## 5. The editor
 
-![jQuery code in the NMOX Phosphor palette, structure in the Navigator](images/editor.png)
+![A small shop in TypeScript: its structure in the Navigator, and its own page beside the code](images/editor.png)
 
 70+ languages highlight properly — the modern stack, the classic stack
 (CoffeeScript included), and the whole config layer down to `.env`,
@@ -1331,7 +1330,7 @@ debugger starts when the task has succeeded. A configuration that sets
 anything the debugger cannot pass on is refused by name on the status
 line instead of started without it.
 
-![A JavaScript breakpoint hit: execution paused on line 18, the Node call stack, and live V8 variables](images/debug-javascript.png)
+![A JavaScript breakpoint hit: the program is paused on line 18, and the Variables window lists the scopes to open](images/debug-javascript.png)
 
 Debugging a **server** works the same way: run *Debug File*, hit the
 endpoint from anywhere (curl, a browser, API Studio), and the breakpoint
@@ -1399,8 +1398,6 @@ Browser-side JavaScript debugs the same way: right-click an `.html`,
 launches Chrome (or Edge/Chromium — whichever is installed) at your
 page. Breakpoints set in the editor stop the code running *in the
 browser*, with the same stack, variables, and stepping.
-
-![A debug session running against Chrome: breakpoints set on both app.js lines, the debugger toolbar live, Output and Breakpoints panes open](images/debug-chrome.png)
 
 Where the browser goes, most-live source first: if a rack serve device
 (IGNITION, NPM dev server, …) is already announcing a URL for the
@@ -2442,7 +2439,7 @@ and status — unknown selectors shown raw, never guessed.
 ### Infra Designer (⌥⌘9)
 
 ![Infra Designer](images/tabs/infra-designer.png)
-![A stack taking shape — DNS, load balancer, droplet, and a volume with its property sheet; the toolbar prices the design live (≈ $28/mo) and stays honest about dry-run mode until you add API tokens](images/infra-designer.png)
+![A stack taking shape — DNS, load balancer, a droplet and a volume; the toolbar prices the design live (≈ $28/mo) and stays honest about dry-run mode until you add API tokens](images/infra-designer.png)
 
 Design cloud infrastructure like a Node-RED flow: drag nodes (droplets,
 volumes, load balancers, DNS, workers) onto the canvas, wire them, and
@@ -2812,8 +2809,6 @@ owns and leaves your edits alone; anything it won't overwrite lands as a
 ## 9. Quick Search, status line, and staying oriented
 
 The **⇄ serving** chip on the status line lists every live server (the IDE's Run, the serve devices, and any command that printed a local address); click it and pick one — it opens in the in-app Browser, or your system browser when the Browser tab cannot take it.
-
-![⌘I finds devices too — typing "grunt" surfaces DYNAMO, ready to jump to](images/quick-search.png)
 
 ![Live Servers: ⌘I finds whatever is serving right now, and Enter opens it](images/live-servers-search.png)
 

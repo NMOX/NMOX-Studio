@@ -59,6 +59,9 @@
 # (and, before DocsShots existed there, never exits at all). Set
 # NMOX_SHOTS_NO_BUILD=1 to skip the rebuild when you know it's current.
 #
+# NMOX_SHOTS_NODE=<folder> puts that folder's node before the login shell's own:
+# the demo shop runs TypeScript as it is and needs Node 22.18 or newer.
+#
 # Needs a logged-in graphical session (the app paints itself — no OS
 # screen-recording permission is involved). Uses a throwaway userdir AND
 # cachedir so every run captures the same first-launch state and never
@@ -282,12 +285,13 @@ with_docs_docker \
 env npm_config_offline=true npm_config_update_notifier=false npm_config_audit=false npm_config_fund=false \
   npm_config_userconfig="$HOME_DIR/.npmrc" npm_config_cache="$HOME_DIR/.npm" npm_config_logs_max=0 \
 timeout --kill-after=30 "$FORGE_TIMEOUT" \
-zsh -ilc 'exec "$@"' nmox-forge \
+zsh -ilc '[ -z "${NMOX_SHOTS_NODE:-}" ] || export PATH="$NMOX_SHOTS_NODE:$PATH"; exec "$@"' nmox-forge \
   "$APP" --nosplash "$@" --userdir "$UD" --cachedir "$CD" $LOCALE_OPT $STAGED_OPTS \
   -J-Duser.home="$HOME_DIR" \
   -J-Duser.name="$FORGE_USER" \
   -J-Dnmox.shots.dir="$OUT_ABS" \
   -J-Dnmox.shots.only="${NMOX_SHOTS_ONLY:-}" \
+  -J-Dnmox.shots.examples="$SCRIPTS/../examples" \
   -J-Dnmox.shots.fixtures="$FIXTURES" -J-Dnmox.shots.lang="${LOCALE:-en}" \
   -J-Dnmox.shots.fakerun="Run — meridian|http://localhost:3000/" \
   -J-Dplugin.manager.check.updates=false \

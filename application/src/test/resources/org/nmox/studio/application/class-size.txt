@@ -58,6 +58,8 @@ tools/src/main/java/org/nmox/studio/tools/vscode/VsCodeProblemMatchers.java 1438
 
 tools/src/main/java/org/nmox/studio/tools/vscode/VsCodeTasks.java 1882
 
+ui/src/main/java/org/nmox/studio/ui/DocsShots.java 1000 +67 the demo shop is painted twice, moving and in the editor, and both are scenes among the others
+
 ui/src/main/java/org/nmox/studio/ui/browser/fx/ComplexTextShaping.java 1289
 
 ui/src/main/java/org/nmox/studio/ui/browser/fx/DevToolsPanel.java 1543

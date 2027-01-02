@@ -1,0 +1,34 @@
+:root {
+  --ground: #f3f6f6;
+  --card: #ffffff;
+  --ink: #16292e;
+  --quiet: #566a70;
+  --line: #d3dddf;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { --ground: #10191c; --card: #1a272b; --ink: #e6eef0; --quiet: #9db0b5; --line: #2d3f45; }
+}
+
+body { margin: 0; background: var(--ground); color: var(--ink); }
+header, main { max-width: 62rem; margin: 0 auto; padding: 2rem 1.5rem 0; }
+h1 { margin: 0; font-size: 2.2rem; letter-spacing: -0.02em; }
+header p { margin: 0.25rem 0 0; color: var(--quiet); }
+main { display: grid; grid-template-columns: 1fr 20rem; gap: 1.5rem; }
+#products { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem; align-content: start; }
+article, aside { background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+article { overflow: hidden; }
+article div { height: 7rem; }
+article h2 { margin: 0; padding: 0.75rem 0.9rem 0; font-size: 1rem; }
+article p { margin: 0; padding: 0 0.9rem 0.8rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
+aside { padding: 1.1rem 1.25rem; align-self: start; }
+aside h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td, th { padding: 0.45rem 0; border-top: 1px solid var(--line); text-align: left; font-weight: normal; }
+td:last-child { text-align: right; }
+tfoot th, tfoot td { font-weight: 700; }
+
+@media (max-width: 46rem) {
+  main { grid-template-columns: 1fr; }
+}

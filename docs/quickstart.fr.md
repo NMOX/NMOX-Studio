@@ -12,11 +12,10 @@ Cette page fait tourner l’un de vos propres projets dans NMOX Studio. Elle ne 
 **macOS, avec Homebrew :**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Homebrew vous demande de lancer `brew trust` une seule fois pour tout tap tiers. Il ne le redemandera pas lors des mises à jour.
+Homebrew demande une seule fois si vous faites confiance à ce cask : répondez `y`. Il ne le redemandera pas lors des mises à jour.
 
 **macOS, Windows, Linux, sans Homebrew :** téléchargez la dernière version pour votre système depuis [la page des versions](https://github.com/NMOX/NMOX-Studio/releases/latest) :
 
@@ -87,6 +86,17 @@ Appuyez sur **⌘P** pour ouvrir un fichier par son nom (**Aller au fichier…**
 ## 5. Le tester (trente secondes)
 
 Appuyez sur **⌃F6** (Alt+F6 sous Windows et Linux) pour lancer les tests de votre projet. Pour voir tous les tests du projet avant d’en lancer un seul, ouvrez la fenêtre **Tests** avec ⌥⌘2.
+
+<a id="6-plug-a-cable-one-minute"></a>
+## 6. Brancher un câble (une minute)
+
+Un câble permet à un outil d’en démarrer un autre. Ici, vos tests démarrent votre serveur.
+
+1. Ouvrez l’onglet **Rack de tâches**. Il vous faut deux appareils : **VERITAS** lance les tests et **SURGE** le serveur. S’il en manque un, double-cliquez dessus dans l’étagère à gauche.
+2. Appuyez sur **Tab**. Le rack se retourne et vous voyez les prises. Cliquez sur **OK** de VERITAS, puis sur **RUN** de SURGE : voilà votre câble.
+3. Appuyez de nouveau sur **Tab**, puis sur **TEST** de VERITAS. Si les tests passent, le serveur démarre. Si un seul échoue, il ne démarre pas.
+
+Pas de projet avec des tests ? Clonez le dépôt de NMOX Studio et ouvrez [`examples/demo-shop`](../examples/demo-shop/README.md) : son rack est déjà câblé, et l’un de ses tests échoue exprès.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Si vous n’avez pas de projet sous la main

@@ -16,12 +16,11 @@ sesudah ini.
 **macOS, dengan Homebrew:**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Homebrew meminta Anda menjalankan `brew trust` sekali untuk tap pihak ketiga
-mana pun. Ia tidak akan bertanya lagi saat Anda memperbarui.
+Homebrew bertanya sekali apakah Anda memercayai cask ini: jawab `y`. Ia
+tidak akan bertanya lagi saat Anda memperbarui.
 
 **macOS, Windows, Linux, tanpa Homebrew:** unduh rilis terbaru untuk sistem
 operasi Anda dari
@@ -158,6 +157,24 @@ Tekan **⌘P** untuk membuka berkas menurut namanya.
 Tekan **⌃F6** (Alt+F6 di Windows dan Linux) untuk menjalankan uji proyek
 Anda. Untuk melihat setiap uji di proyek sebelum Anda menjalankan satu pun,
 buka jendela **Pengujian** dengan ⌥⌘2.
+
+<a id="6-plug-a-cable-one-minute"></a>
+## 6. Pasang kabel (satu menit)
+
+Dengan kabel, satu alat menjalankan alat lain. Di sini uji Anda
+menjalankan server Anda.
+
+1. Buka tab **Rak Tugas**. Anda butuh dua perangkat: **VERITAS**
+   menjalankan uji dan **SURGE** menjalankan server. Jika salah satunya
+   tidak ada, klik dua kali di rak perangkat di sebelah kiri.
+2. Tekan **Tab**. Rak berbalik dan Anda melihat colokannya. Klik **OK**
+   pada VERITAS, lalu **RUN** pada SURGE: itulah kabel Anda.
+3. Tekan **Tab** lagi, lalu **TEST** pada VERITAS. Jika uji lolos, server
+   berjalan. Jika satu saja gagal, tidak.
+
+Tidak punya proyek dengan uji? Klon repositori NMOX Studio dan buka
+[`examples/demo-shop`](../examples/demo-shop/README.md): raknya sudah
+dikabeli, dan salah satu ujinya sengaja gagal.
 
 <a id="if-you-have-no-project-handy"></a>
 ## Jika Anda tidak punya proyek di tangan

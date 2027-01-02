@@ -169,7 +169,16 @@ class ReleaseNotesGateTest {
         String version = head.group(1);
         Run run = notes(tmp, version, null);
         assertThat(run.exit()).as(run.err()).isZero();
-        assertThat(run.out()).startsWith("## Which file\n").contains("\n## What changed\n")
+        // the first page many a stranger sees says what the product is before it says which file (3.24.33)
+        String first = run.out().substring(0, run.out().indexOf("\n## Which file\n"));
+        assertThat(first).startsWith("**NMOX Studio is a desktop IDE for web developers.**")
+                .contains("/blob/v" + version + "/docs/whats-new.md)");
+        Matcher picture = Pattern.compile("!\\[[^\\]]+\\]\\(https://raw\\.githubusercontent\\.com/NMOX/NMOX-Studio/v"
+                + Pattern.quote(version) + "/([^)]+)\\)").matcher(first);
+        assertThat(picture.find()).as("one picture, as tagged").isTrue();
+        assertThat(ROOT.resolve(picture.group(1))).isRegularFile();
+        assertThat(run.out()).as("what stands between a reader and a start").contains("More info, then Run anyway")
+                .contains("Intel Mac").contains("\n## What changed\n")
                 .contains("NMOX-Studio-" + version + "-macos.dmg");
         assertThat(run.out().length()).as("GitHub refuses a release body over 125000 characters").isLessThan(100_000);
     }

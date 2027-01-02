@@ -220,6 +220,13 @@ public final class DocsDebug implements DocsScene {
                     if (locals != null && !locals.isShowing()) {
                         locals.requestVisible();
                     }
+                    // the Breakpoints window cannot be painted while a program
+                    // stands still (tech-debt.md, 98)
+                    TopComponent outline = org.openide.windows.WindowManager.getDefault().findTopComponent("navigatorTC");
+                    if (outline != null && !outline.isShowing()) {
+                        outline.open();
+                        outline.requestVisible();
+                    }
                 }
                 return now - phaseAt >= PAUSE_HOLD_MS;
             }

@@ -1,0 +1,14 @@
+{
+  "name": "demo-shop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A small shop to show an editor with: TypeScript, one failing test, nothing to install",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

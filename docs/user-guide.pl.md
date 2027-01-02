@@ -13,11 +13,10 @@ Jak używać produktu. Podręcznik omawia funkcje w kolejności, w jakiej je nap
 
 **macOS (zalecane):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Wiersz `brew trust` to jednorazowe potwierdzenie Homebrew dla dowolnego zewnętrznego tapa — przy aktualizacjach nikt nie zapyta ponownie. Aplikacja jest podpisana identyfikatorem Apple Developer ID i notaryzowana przez Apple, więc Gatekeeper przyjmuje ją taką, jaka jest — cask ją kopiuje i nic więcej z nią nie robi. Ręczna instalacja z DMG działa tak samo.
+Homebrew raz pyta, czy ufasz temu caskowi: odpowiedz `y`. Przy aktualizacjach nie zapyta ponownie. Aplikacja jest podpisana identyfikatorem Apple Developer ID i notaryzowana przez Apple, więc Gatekeeper przyjmuje ją taką, jaka jest — cask ją kopiuje i nic więcej z nią nie robi. Ręczna instalacja z DMG działa tak samo.
 
 **Wszystko inne:** pobierz plik z [najnowszego wydania](https://github.com/NMOX/NMOX-Studio/releases/latest) — `.dmg` dla macOS, `-setup.exe` dla Windows, `.deb` dla Debiana/Ubuntu, zwykły `.tar.gz` dla Linuksa. Wszystkie cztery niosą własne środowisko uruchomieniowe Javy; niczego nie trzeba instalować wcześniej. `-portable.zip` to jedyny artefakt korzystający z twojej Javy (wymaga Javy 21+ w PATH albo uruchomienia z `--jdkhome <ścieżka-do-jdk>`).
 
@@ -192,7 +191,7 @@ Stojak jest rozszerzalny: wtyczki innych osób mogą dodawać urządzenia (zains
 <a id="5-the-editor"></a>
 ## 5. Edytor
 
-![Kod jQuery w palecie NMOX Phosphor, struktura w Nawigatorze](images/pl/editor.png)
+![Mały sklep w TypeScripcie: struktura w Nawigatorze, a obok kodu strona sklepu](images/pl/editor.png)
 
 Ponad 70 języków jest kolorowanych jak należy — nowoczesny zestaw, klasyczny (razem z CoffeeScriptem) i cała warstwa konfiguracji, aż po `.env`, `.editorconfig`, konfiguracje nginksa i Apache, pliki Dockerfile oraz pliki blokad.
 

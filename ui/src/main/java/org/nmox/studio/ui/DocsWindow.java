@@ -42,6 +42,10 @@ final class DocsWindow {
     static final int DOCK_BESIDE_THE_RACK = 340;
 
     private static final String DOCK = "ProjectExplorerTopComponent";
+    private static final String BROWSER = "WebBrowserTopComponent";
+
+    /** A page this wide leaves a line of code its whole length. */
+    static final int PAGE_BESIDE_A_FILE = 500;
 
     private int dockWas;
     private boolean maximised;
@@ -68,8 +72,9 @@ final class DocsWindow {
         closed.forEach(TopComponent::open);
         closed.clear();
         if (dockWas > 0) {
-            dragDock(dockWas);
+            int was = dockWas; // NamesAsStringsGateTest reads the id of a call whose other argument is a plain one
             dockWas = 0;
+            drag(DOCK, was);
         }
     }
 
@@ -153,6 +158,21 @@ final class DocsWindow {
         opened.start();
     }
 
+    /** A file, with the Browser's page on its right. */
+    void pageBeside(String name) {
+        without("favorites");
+        dock(DOCK_BESIDE_THE_RACK);
+        dropOnEditor(WindowManager.getDefault().findTopComponent(BROWSER), "right");
+        TopComponent left = file(name);
+        if (left != null) {
+            left.requestActive();
+        }
+        // the new column is laid out some events later, and only then has a divider
+        javax.swing.Timer laidOut = new javax.swing.Timer(2_000, e -> drag(BROWSER, PAGE_BESIDE_A_FILE));
+        laidOut.setRepeats(false);
+        laidOut.start();
+    }
+
     private static TopComponent file(String name) {
         for (TopComponent open : TopComponent.getRegistry().getOpened()) {
             if (open instanceof CloneableTopComponent && name.equals(open.getName())) {
@@ -169,19 +189,19 @@ final class DocsWindow {
         if (front != null) {
             front.requestVisible();
         }
-        int was = dragDock(width);
+        int was = drag(DOCK, width);
         if (dockWas == 0) {
             dockWas = was;
         }
     }
 
-    private static int dragDock(int width) {
-        TopComponent dock = WindowManager.getDefault().findTopComponent(DOCK);
+    private static int drag(String id, int width) {
+        TopComponent dock = WindowManager.getDefault().findTopComponent(id);
         Container split = dock == null ? null : rowAround(dock);
         Component mine = split == null ? null : childHolding(split, dock);
         Component other = mine == null ? null : neighbour(split, mine);
         if (other == null) {
-            LOG.warning("no divider beside the dock: the picture keeps the dock's width");
+            LOG.warning("no divider beside " + id + ": the picture keeps its width");
             return 0;
         }
         int was = mine.getWidth();
@@ -222,12 +242,14 @@ final class DocsWindow {
     }
 
     private static Component neighbour(Container c, Component of) {
+        Component nearest = null;
         for (Component child : c.getComponents()) {
-            if (child != of && child.isVisible() && child.getWidth() > 0 && child.getY() == of.getY()) {
-                return child;
+            if (child != of && child.isVisible() && child.getWidth() > 0 && child.getY() == of.getY()
+                    && (nearest == null || Math.abs(child.getX() - of.getX()) < Math.abs(nearest.getX() - of.getX()))) {
+                nearest = child;
             }
         }
-        return null;
+        return nearest;
     }
 
     private static void mouse(Component on, int id, Point at) {

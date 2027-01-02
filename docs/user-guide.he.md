@@ -13,11 +13,10 @@
 
 **macOS (מומלץ):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-השורה `brew trust` היא האישור החד־פעמי של Homebrew לכל tap של צד שלישי — בעדכונים לא תישאלו שוב. האפליקציה חתומה ב־Apple Developer ID ועברה notarization אצל Apple, ולכן Gatekeeper מקבל אותה כמות שהיא — ה־cask רק מעתיק אותה ולא עושה בה דבר נוסף. התקנה ידנית מה־DMG עובדת באותו אופן.
+Homebrew שואל פעם אחת אם אתם סומכים על ה־cask הזה: ענו `y`. בעדכונים הוא לא ישאל שוב. האפליקציה חתומה ב־Apple Developer ID ועברה notarization אצל Apple, ולכן Gatekeeper מקבל אותה כמות שהיא — ה־cask רק מעתיק אותה ולא עושה בה דבר נוסף. התקנה ידנית מה־DMG עובדת באותו אופן.
 
 **כל השאר:** הורידו קובץ מ[הגרסה האחרונה](https://github.com/NMOX/NMOX-Studio/releases/latest) — ‎`.dmg` ל‑macOS, `-setup.exe` ל‑Windows, `.deb` ל‑Debian/Ubuntu, `.tar.gz` כללי ל‑Linux. כל הארבעה מביאים סביבת ריצה של Java משלהם; אין מה להתקין מראש. `-portable.zip` הוא הארטיפקט היחיד שנשען על Java משלכם (דורש Java 21+ ב‑PATH או הפעלה עם `--jdkhome <נתיב-ל-JDK>`).
 
@@ -192,7 +191,7 @@ spctl --assess --type execute -vv "/Applications/NMOX Studio.app"
 <a id="5-the-editor"></a>
 ## 5. העורך
 
-![קוד jQuery בפלטת NMOX Phosphor, והמבנה בנווט](images/he/editor.png)
+![חנות קטנה ב־TypeScript: המבנה בנווט, והדף של החנות לצד הקוד](images/he/editor.png)
 
 יותר מ‑70 שפות נצבעות כמו שצריך — הערימה המודרנית, הקלאסית (כולל CoffeeScript) וכל שכבת התצורה, עד ‎`.env`, `.editorconfig`, תצורות nginx ו‑Apache, קובצי Dockerfile וקובצי נעילה.
 

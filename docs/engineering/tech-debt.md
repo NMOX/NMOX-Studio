@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-42 items.
+44 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -45,6 +45,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the owner decided 2027-01-01 that the defaults stay. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 201 | correctness | a language server is not told of a file that another program wrote, so what it said of the file before can stay |
 | 198 | correctness | Where a device runs twice at once, a failed run is told with the command of the newest one. |
 | 195 | correctness | INSPECTOR starts the environment's own Python, which mostly has no `debugpy`, and Debug File's hint names the system's Python; an environment behind a link is used without a question. |
 | 183 | correctness | The editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored and its code pane is small. |
@@ -56,6 +57,7 @@ code again is a decision; one you only remember making is a guess.
 | 124 | correctness | The small findings of the 3.2.0 review, among them a `.gitignore` read on the event thread. |
 | 123 | correctness | The platform's status line can drop a message. The defect is upstream's and has not been filed. |
 | 120 | correctness | Three small suspicions from the 3.1.0 review, none proven. |
+| 200 | cross-platform | On Windows, where a person's Desktop folder was removed or its drive is away, Open Folder… and every other file window of Java ends in an exception before it is shown, and nothing is said. |
 | 156 | cross-platform | On Windows an npm tool does not see a project on a network share, and a debugged `npm run dev` can stop once too early. No person has pressed Run there. |
 | 138 | cross-platform | On Windows a launcher that cannot open its conf runs any Java it finds and loses every option. The defect is the platform's; the cure may have to be a launcher of our own. |
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
@@ -131,6 +133,29 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed; the owner will buy a certificate and is not ready to yet. | the owner says that it is bought. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.33 (2027-01-02)
+
+### 201. A file changed outside the editor can leave an error that is over
+Status: open [correctness] a language server is not told of a file that another program wrote, so what it said of the file before can stay
+
+Seen on 2027-01-02 in a picture: `catalog.ts` was written again by the forge
+while TypeScript's server had `cart.ts` open, and the import of it stayed
+underlined. A `git checkout` or a generator does the same to a person. The
+platform's client sends no `workspace/didChangeWatchedFiles`, and neither do we.
+
+What to do: first measure each server of the catalogue, for some watch the disk
+themselves. Then send the files that the project's own watcher saw (`FileWatcher`,
+rack) to the servers of that project, named by what the server registered for.
+
+### 200. No file window opens where the Desktop folder cannot be reached
+Status: open [cross-platform] On Windows, where a person's Desktop folder was removed or its drive is away, Open Folder… and every other file window of Java ends in an exception before it is shown, and nothing is said.
+
+Found with the journey `real-repository`, whose home on a Windows runner had no
+Desktop folder. Java's `Win32ShellFolder2` asks for that folder while the window
+is made. To look at: whether an open door can catch it and say what is wrong, or
+start in the home folder with a file system view of our own; and how a redirected
+Desktop, as OneDrive and a company's server make it, answers while it is away.
 
 ## Added by 3.24.32 (2027-01-02)
 
@@ -254,6 +279,9 @@ change of theme, and the shop's server that the picture script left on port 8080
 
 - The code editor draws an Arabic word with a vowel mark in pieces, and
   swaps the halves of a Hebrew or Arabic sentence with a comma inside code.
+- In Hebrew and Arabic a line of code that is wider than its editor is shown
+  from its end when the editor becomes narrower, until the caret moves to the
+  start of a line (seen on 2027-01-02).
 - Block Studio gives its code pane little room, and its canvas is not
   mirrored in Hebrew and Arabic.
 - The guide's picture `story-06-devtools-pick` was not made again and keeps

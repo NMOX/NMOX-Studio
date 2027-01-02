@@ -223,7 +223,7 @@ translators' pass on the guides:
 - `INSTALL.md` — the "ad-hoc signed but not notarized" first-launch note.
 - `README.md` — the macOS note.
 - `docs/user-guide.md` **and all fourteen translations** — two sentences
-  each: the `brew trust` paragraph and the "macOS, first launch" callout.
+  each: the paragraph on Homebrew and the "macOS, first launch" callout.
 
 ---
 

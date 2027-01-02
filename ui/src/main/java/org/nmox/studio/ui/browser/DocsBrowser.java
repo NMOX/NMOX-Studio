@@ -110,6 +110,13 @@ public final class DocsBrowser implements DocsScene {
         }
     }
 
+    /** Whether the Browser shows the page at {@code url}, whole. Event thread. */
+    public static boolean loaded(String url) {
+        WebBrowserTopComponent window = window();
+        FxBrowserPanel browser = window == null ? null : window.docsBrowser();
+        return browser != null && browser.docsLoaded(url);
+    }
+
     /** Polled on the EDT: the page loaded, then the pick landed, then a beat for the styles. */
     @Override
     public boolean ready() {

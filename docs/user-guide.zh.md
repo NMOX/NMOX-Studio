@@ -13,11 +13,10 @@
 
 **macOS（推荐）：**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-`brew trust` 这一行是 Homebrew 对任何第三方 tap 的一次性确认：以后更新不会再问。应用已使用 Apple Developer ID 签名并经 Apple 公证，因此 Gatekeeper 原样接受它 —— cask 只是复制它，不再做任何处理。手动从 DMG 安装也是一样。
+Homebrew 会问一次你是否信任这个 cask：回答 `y`。以后更新时不会再问。应用已使用 Apple Developer ID 签名并经 Apple 公证，因此 Gatekeeper 原样接受它 —— cask 只是复制它，不再做任何处理。手动从 DMG 安装也是一样。
 
 **其他平台：**从[最新版本](https://github.com/NMOX/NMOX-Studio/releases/latest)下载文件 — macOS 用 `.dmg`，Windows 用 `-setup.exe`，Debian/Ubuntu 用 `.deb`，Linux 通用则用 `.tar.gz`。这四种都自带 Java 运行时，无需事先安装任何东西。`-portable.zip` 是唯一使用你自己的 Java 的构件（需要 PATH 中有 Java 21+，或用 `--jdkhome <jdk-路径>` 启动）。
 
@@ -192,7 +191,7 @@ KVASIR 会用 NMOX Studio 当前设置的语言回答。
 <a id="5-the-editor"></a>
 ## 5. 编辑器
 
-![NMOX Phosphor 配色下的 jQuery 代码，结构显示在导航器中](images/zh/editor.png)
+![一个用 TypeScript 写的小商店：结构显示在导航器中，商店自己的页面就在代码旁边](images/zh/editor.png)
 
 70 多种语言都能正确高亮 — 现代技术栈、经典技术栈（含 CoffeeScript），以及整个配置层，一直到 `.env`、`.editorconfig`、nginx 与 Apache 配置、Dockerfile 和锁文件。
 

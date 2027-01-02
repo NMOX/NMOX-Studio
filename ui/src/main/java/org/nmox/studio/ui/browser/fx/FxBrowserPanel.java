@@ -147,7 +147,7 @@ public final class FxBrowserPanel extends JPanel {
         devTools = new DevToolsPanel(console, network, this::runScript,
                 bridge.runtimeErrors());
         add(toolbar(), BorderLayout.NORTH);
-        split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, fxPanel, devTools);
+        split = BrowserBar.narrows(new JSplitPane(JSplitPane.VERTICAL_SPLIT, fxPanel, devTools));
         split.setResizeWeight(0.68);
         split.setDividerSize(0);
         devTools.setVisible(false);
@@ -162,7 +162,6 @@ public final class FxBrowserPanel extends JPanel {
 
     /** EDT. The Swing toolbar row. */
     private JPanel toolbar() {
-        JPanel bar = new JPanel(new BorderLayout(4, 0));
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEADING, 2, 2));
         JButton back = navButton("←", Bundle.FxBrowserPanel_backTip(), () -> history(-1));
         JButton forward = navButton("→", Bundle.FxBrowserPanel_forwardTip(), () -> history(+1));
@@ -172,7 +171,6 @@ public final class FxBrowserPanel extends JPanel {
         left.add(forward);
         left.add(navButton("⟳", Bundle.FxBrowserPanel_reloadTip(), () -> onFx(() -> engine.reload())));
         left.add(navButton("✕", Bundle.FxBrowserPanel_stopTip(), () -> onFx(() -> engine.getLoadWorker().cancel())));
-        bar.add(left, BorderLayout.LINE_START);
 
         urlField.addActionListener(e -> {
             String url = BrowserUrls.normalize(urlField.getText());
@@ -180,12 +178,8 @@ public final class FxBrowserPanel extends JPanel {
                 loadUrl(url);
             }
         });
-        bar.add(urlField, BorderLayout.CENTER);
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.LEADING, 2, 2));
-        progress.setPreferredSize(new Dimension(70, 14));
-        progress.setVisible(false);
-        right.add(progress);
         // responsive presets (v1.228.0): cap the page to a device viewport
         // so CSS breakpoints fire exactly as in a window of that size
         javax.swing.JComboBox<ViewportPresets.Preset> viewport =
@@ -207,8 +201,8 @@ public final class FxBrowserPanel extends JPanel {
         devToolsToggle.setToolTipText(Bundle.FxBrowserPanel_devToolsTip());
         devToolsToggle.addActionListener(e -> setDevToolsVisible(devToolsToggle.isSelected()));
         right.add(devToolsToggle);
-        bar.add(right, BorderLayout.LINE_END);
-        return bar;
+        progress.setVisible(false);
+        return new BrowserBar(left, BrowserBar.underlined(urlField, progress), right);
     }
 
     private static JButton navButton(String text, String tip, Runnable action) {

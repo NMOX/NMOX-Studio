@@ -26,4 +26,15 @@ class NodeTypeStrippingTest {
         assertThat(NodeTypeStripping.wall("ExperimentalWarning: Type Stripping is an experimental feature")).isNull();
         assertThat(NodeTypeStripping.wall(null)).isNull();
     }
+
+    @Test
+    @DisplayName("a TypeScript file that an older Node does not know is said in words; another unknown file is not ours")
+    void noTypeScript() {
+        // as Node 22.9 prints it for the demo shop's tests
+        assertThat(NodeTypeStripping.wall("TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension \".ts\" for /shop/src/cart.ts"))
+                .startsWith("↳").contains("22.18").contains("Environment Doctor");
+        assertThat(NodeTypeStripping.wall("TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension \".vue\" for /shop/App.vue")).isNull();
+        assertThat(NodeTypeStripping.wall("TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension \".tsx\" for /shop/a.tsx"))
+                .as("no Node runs that one by itself").isNull();
+    }
 }

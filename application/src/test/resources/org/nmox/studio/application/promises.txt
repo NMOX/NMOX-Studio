@@ -7,13 +7,13 @@
 
 # --- the README's facts and its paragraph on the laws
 
-Account, sign-in, telemetry | None. Nothing reports usage, and a gate holds that
+Account, sign-in, telemetry | None. Nothing reports usage, and a test fails the build if something does
   = NoTelemetryGateTest
 
-Download | 216 to 308 MB by platform; 631 MB installed on macOS
+Download | about 220 to 310 MB by platform; about 630 MB installed on macOS
   = FootprintGateTest
 
-Memory, idle | 420 to 620 MB by platform
+Memory, idle | about 420 to 630 MB by platform
   = not held: each release is measured on the three systems, and scripts/footprint.sh report prints the record
 
 Network without being asked | Two GitHub requests for updates, each with an off switch. What else can go out, and when, is one table
@@ -28,7 +28,7 @@ A folder you cloned | None of its code runs until you trust it
 Licence | Apache-2.0, no paid tier
   = LicenseConsistencyGateTest
 
-Downloads are release 3.24.8's; size and memory were measured on 3.24.5 to 3.24.8.
+Every release is measured after it is installed.
   = FootprintGateTest
 
 How, and everything else people ask first, is in the questions page.

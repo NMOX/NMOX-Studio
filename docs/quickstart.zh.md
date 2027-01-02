@@ -12,11 +12,10 @@
 **macOS，使用 Homebrew：**
 
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-对任何第三方 tap，Homebrew 都会要求你运行一次 `brew trust`。以后更新时不会再问。
+Homebrew 会问一次你是否信任这个 cask：回答 `y`。以后更新时不会再问。
 
 **macOS、Windows、Linux，不用 Homebrew：**从[版本发布页](https://github.com/NMOX/NMOX-Studio/releases/latest)下载适合你系统的最新版本：
 
@@ -87,6 +86,17 @@ nmox .
 ## 5. 测试它（三十秒）
 
 按 **⌃F6**（Windows 和 Linux 上是 Alt+F6）运行项目的测试。想在运行任何测试之前看到项目里的每一个测试，用 ⌥⌘2 打开**测试**窗口。
+
+<a id="6-plug-a-cable-one-minute"></a>
+## 6. 插一根线（一分钟）
+
+一根线能让一个工具启动另一个工具。这里由测试来启动你的服务器。
+
+1. 打开**任务机架**标签页。你需要两个设备：**VERITAS** 运行测试，**SURGE** 运行服务器。缺哪一个，就在左边的设备架上双击它。
+2. 按 **Tab**。机架会翻过来，露出插孔。点 VERITAS 的 **OK**，再点 SURGE 的 **RUN**：线就接好了。
+3. 再按一次 **Tab**，然后按 VERITAS 上的 **TEST**。测试通过，服务器就启动；有一个失败，就不启动。
+
+手边没有带测试的项目？克隆 NMOX Studio 的仓库，打开 [`examples/demo-shop`](../examples/demo-shop/README.md)：它的机架已经接好线，其中一个测试是故意失败的。
 
 <a id="if-you-have-no-project-handy"></a>
 ## 如果手边没有项目

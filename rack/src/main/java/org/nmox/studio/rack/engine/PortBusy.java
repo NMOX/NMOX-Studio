@@ -21,7 +21,7 @@ import org.openide.util.NbBundle.Messages;
     "PortBusy_titleUnknown=The port is in use",
     "PortBusy_show=Show which program uses it"
 })
-final class PortBusy {
+public final class PortBusy {
 
     private static final Pattern PORT = Pattern.compile("(?i)(?::|port:? )(\\d{2,5})\\b");
     /** What a line begins with in many logs, and it has colons too. */
@@ -33,7 +33,7 @@ final class PortBusy {
     }
 
     /** The port a tool's line names, or 0. */
-    static int portIn(String line) {
+    public static int portIn(String line) {
         Matcher m = PORT.matcher(TIME.matcher(line).replaceAll(""));
         int port = m.find() ? Integer.parseInt(m.group(1)) : 0;
         return port <= 65535 ? port : 0;

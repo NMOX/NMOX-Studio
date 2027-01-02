@@ -13,11 +13,10 @@ Wie man das Produkt tatsächlich benutzt. Dieses Handbuch geht die Funktionen in
 
 **macOS (empfohlen):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Die Zeile `brew trust` ist Homebrews einmalige Bestätigung für jeden Tap von Dritten — bei Aktualisierungen werden Sie nicht erneut gefragt. Die Anwendung ist mit einer Apple Developer ID signiert und von Apple notarisiert, daher akzeptiert Gatekeeper sie so, wie sie ist — der Cask kopiert sie und tut sonst nichts damit. Die Installation von Hand aus dem DMG funktioniert genauso.
+Homebrew fragt einmal, ob Sie diesem Cask vertrauen: Antworten Sie mit `y`. Bei Aktualisierungen fragt es nicht erneut. Die Anwendung ist mit einer Apple Developer ID signiert und von Apple notarisiert, daher akzeptiert Gatekeeper sie so, wie sie ist — der Cask kopiert sie und tut sonst nichts damit. Die Installation von Hand aus dem DMG funktioniert genauso.
 
 **Alles andere:** Laden Sie eine Datei der [neuesten Version](https://github.com/NMOX/NMOX-Studio/releases/latest) herunter — `.dmg` für macOS, `-setup.exe` für Windows, `.deb` für Debian/Ubuntu, generisches `.tar.gz` für Linux. Alle vier bringen ihre eigene Java-Laufzeit mit; vorher ist nichts zu installieren. Die `-portable.zip` ist das einzige Artefakt mit eigenem Java (benötigt Java 21+ im PATH oder Start mit `--jdkhome <Pfad-zum-JDK>`).
 
@@ -192,7 +191,7 @@ Das Rack ist erweiterbar: Erweiterungen von Dritten können Geräte hinzufügen 
 <a id="5-the-editor"></a>
 ## 5. Der Editor
 
-![jQuery-Code in der NMOX-Phosphor-Palette, die Struktur im Navigator](images/de/editor.png)
+![Ein kleiner Laden in TypeScript: die Struktur im Navigator, und neben dem Code die Seite des Ladens](images/de/editor.png)
 
 Über 70 Sprachen werden richtig eingefärbt — der moderne Stapel, der klassische (CoffeeScript eingeschlossen) und die ganze Konfigurationsschicht bis hinunter zu `.env`, `.editorconfig`, nginx- und Apache-Konfigurationen, Dockerfiles und Sperrdateien.
 

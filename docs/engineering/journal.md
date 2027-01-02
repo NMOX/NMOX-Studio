@@ -20,6 +20,29 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-02: v3.24.33
+
+Packages E2, E3 and E4 of the developer-experience plan.
+
+1. **A picture that would not come out was a defect of the product.** The scene put
+   the page beside the code, and the code was cut off. The divider did not move.
+   The Browser asked for 743 pixels because a hidden panel's width counts in Swing's
+   split, and because a component without a layout gives the size it has as its
+   smallest. A person with a small screen had met it since the Browser exists.
+2. **Three guesses at one number.** The first two mends were each right about a
+   part and changed nothing that could be seen. What ended it was printing the
+   smallest width of every component on the way, in the running app. Measure
+   before the second guess.
+3. **The line before the install line was asked for by nobody.** The pages had it
+   because Homebrew's documentation speaks of it. One run on a clean Mac showed that
+   the one line is enough.
+4. **The demo needed the most of whoever shows it.** A wizard, an install, a
+   language server, a key and a network, before minute zero. What shows the
+   product best asks for none of them.
+5. **A reviewer who sets the demo up wrong finds what a person will.** The port was
+   busy and Node was old, and both times the product said something untrue or
+   nothing. The author's machine had the port free and a new Node, every time.
+
 ## 2027-01-02: v3.24.32
 
 Packages X1 to X4 of the developer-experience plan.

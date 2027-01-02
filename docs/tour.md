@@ -54,7 +54,7 @@ Svelte components, and stylesheets. Language servers launch through
 Workspace Trust: a cloned repo's committed binaries never run without
 your yes.
 
-![Polyglot editor in the NMOX Phosphor palette](images/editor.png)
+![A small shop in TypeScript: its structure in the Navigator, and its own page beside the code](images/editor.png)
 
 ### The AI faces
 `ASK · EDIT · COMPLETE · DRAFT COMMIT · EXPLAIN`
@@ -253,8 +253,6 @@ Engine overview, containers, images, volumes, networks — plus a
 Dockerize tab that generates a production Dockerfile, .dockerignore and
 compose file tuned to your detected toolchain.
 
-![Docker control panel](images/docker-panel.png)
-
 ---
 
 ## Learning & wayfinding
@@ -304,8 +302,6 @@ opens it in the in-app Browser, the **⎇ branch** chip carries the git
 verbs and your pull requests through your own `gh`, and the **⌁ agent
 port** chip says when something can read the IDE.
 
-![Quick Search reaching devices, servers and studios](images/quick-search.png)
-
 ---
 
 ## House laws — enforced by tests, not intentions
@@ -319,7 +315,6 @@ port** chip says when something can read the IDE.
 - No external text renders as markup — a hostile file name is just its letters
 - Every refusal speaks; nothing fails silently
 
-**Install:** on macOS, the one-time `brew trust --cask nmox/nmox-studio/nmox-studio`,
-then `brew install nmox/nmox-studio/nmox-studio` — or the macOS / Linux /
+**Install:** on macOS, `brew install nmox/nmox-studio/nmox-studio` — or the macOS / Linux /
 Windows installers with bundled runtimes on
 [every release](https://github.com/NMOX/NMOX-Studio/releases/latest).

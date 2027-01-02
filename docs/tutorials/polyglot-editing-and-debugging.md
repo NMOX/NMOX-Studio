@@ -9,7 +9,7 @@ Navigator outline, and language-server intelligence — and it debugs
 JavaScript/TypeScript (and the browser) out of the box with breakpoints
 that actually stop. This tutorial hits a breakpoint in a Node app.
 
-![A JavaScript breakpoint hit: execution paused, the Node call stack, and live V8 variables](../images/debug-javascript.png)
+![A JavaScript breakpoint hit: execution paused, with the scopes in the Variables window and the Call Stack beside it](../images/debug-javascript.png)
 
 ## Before you start
 

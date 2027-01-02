@@ -185,12 +185,12 @@ class FootprintGateTest {
         assertThat(List.of(faq.group(4), faq.group(5), faq.group(2), faq.group(3), faq.group(1), faq.group(6), faq.group(7)))
                 .as("window, memory, size, release, day")
                 .isEqualTo(List.of(claude.group(1), claude.group(2), claude.group(3), claude.group(4), claude.group(5), claude.group(7), claude.group(8)));
-        assertThat(Files.readString(REPO.resolve("README.md"))).as("and the front page the same size")
-                .contains("; " + faq.group(1) + " MB installed on macOS");
+        assertThat(Files.readString(REPO.resolve("README.md"))).as("and the front page the same size, to the nearest ten")
+                .contains("; about " + toTen(Integer.parseInt(faq.group(1))) + " MB installed on macOS");
     }
 
     @Test
-    @DisplayName("the README, INSTALL.md and the FAQ name the same downloads: their release, each size, and the README's range")
+    @DisplayName("the README, INSTALL.md and the FAQ name the same downloads: their release and each size in two of them, and the README's range to the nearest ten")
     void oneSetOfDownloads() throws IOException {
         String faq = Files.readString(REPO.resolve("docs/faq.md"), StandardCharsets.UTF_8);
         String install = Files.readString(REPO.resolve("INSTALL.md"), StandardCharsets.UTF_8);
@@ -201,10 +201,15 @@ class FootprintGateTest {
         assertThat(Pattern.compile("(?m)^\\| .* \\| (\\d+) MB \\|$").matcher(install).results().map(m -> Integer.valueOf(m.group(1))).toList())
                 .as("INSTALL.md's").isEqualTo(sizes);
         List<Integer> installers = sizes.subList(0, 4).stream().sorted().toList();
-        assertThat(readme).contains("| Download | " + installers.get(0) + " to " + installers.get(3) + " MB by platform;");
+        assertThat(readme).contains("| Download | about " + toTen(installers.get(0)) + " to " + toTen(installers.get(3)) + " MB by platform;");
         String release = "release ([\\d.]+\\d)'s";
-        assertThat(List.of(first("downloads are\\s+" + release, faq), first("Sizes are " + release, install), first("Downloads are " + release, readme)))
-                .as("the release they are taken from: FAQ, INSTALL.md, README").containsOnly(first("Sizes are " + release, install));
+        assertThat(first("All of it is\\s+" + release, faq)).as("the release they are taken from: FAQ and INSTALL.md")
+                .isEqualTo(first("Sizes are " + release, install));
+    }
+
+    /** The front page rounds: a number that moves with each release says less there than one that stays. */
+    private static int toTen(int megabytes) {
+        return (int) Math.round(megabytes / 10.0) * 10;
     }
 
     private static String first(String regex, String text) {

@@ -13,11 +13,10 @@ Cách dùng sản phẩm. Hướng dẫn này đi qua các tính năng theo th�
 
 **macOS (khuyến nghị):**
 ```bash
-brew trust --cask nmox/nmox-studio/nmox-studio
 brew install nmox/nmox-studio/nmox-studio
 ```
 
-Dòng `brew trust` là xác nhận một lần của Homebrew cho mọi tap của bên thứ ba — các lần cập nhật sau sẽ không hỏi lại. Ứng dụng được ký bằng Apple Developer ID và được Apple công chứng, nên Gatekeeper chấp nhận nó nguyên trạng — cask chỉ sao chép nó và không làm gì thêm. Cài thủ công từ DMG cũng vậy.
+Homebrew hỏi một lần xem bạn có tin cask này không: trả lời `y`. Nó sẽ không hỏi lại khi bạn cập nhật. Ứng dụng được ký bằng Apple Developer ID và được Apple công chứng, nên Gatekeeper chấp nhận nó nguyên trạng — cask chỉ sao chép nó và không làm gì thêm. Cài thủ công từ DMG cũng vậy.
 
 **Mọi thứ khác:** tải một tệp từ [bản phát hành mới nhất](https://github.com/NMOX/NMOX-Studio/releases/latest) — `.dmg` cho macOS, `-setup.exe` cho Windows, `.deb` cho Debian/Ubuntu, `.tar.gz` thông thường cho Linux. Cả bốn đều mang sẵn môi trường chạy Java; không cần cài gì trước. `-portable.zip` là tạo phẩm duy nhất dùng Java của chính bạn (cần Java 21+ trong PATH, hoặc chạy với `--jdkhome <đường-dẫn-jdk>`).
 
@@ -192,7 +191,7 @@ Giá có thể mở rộng: các trình cắm của bên thứ ba có thể thê
 <a id="5-the-editor"></a>
 ## 5. Trình soạn thảo
 
-![Mã jQuery trong bảng màu NMOX Phosphor, cấu trúc nằm trong Trình duyệt cấu trúc](images/vi/editor.png)
+![Một cửa hàng nhỏ viết bằng TypeScript: cấu trúc nằm trong Trình duyệt cấu trúc, và trang của nó ở cạnh mã](images/vi/editor.png)
 
 Hơn 70 ngôn ngữ được tô màu đúng cách — bộ hiện đại, bộ cổ điển (kể cả CoffeeScript) và trọn lớp cấu hình, xuống tới `.env`, `.editorconfig`, cấu hình nginx và Apache, các tệp Dockerfile và các tệp khóa phiên bản.
 
