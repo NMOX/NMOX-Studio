@@ -19,6 +19,9 @@ final class Texts {
         if (s.has("serverCount") && s.has("diagnosticCount")) {
             return ideContext(s);
         }
+        if (s.has("failed")) {
+            return failure(s);
+        }
         if (s.has("directory")) {
             return projectState(s);
         }
@@ -42,9 +45,6 @@ final class Texts {
         }
         if (s.has("matches")) {
             return search(s);
-        }
-        if (s.has("failed")) {
-            return failure(s);
         }
         if (s.has("totalFindings")) {
             return diagnostics(s);
@@ -124,6 +124,9 @@ final class Texts {
                 sb.append(" [").append(e.getInt("exitCode")).append(']');
             }
             sb.append(' ').append(e.getString("text"));
+            if (!e.isNull("directory")) {
+                sb.append(" in ").append(e.getString("directory"));
+            }
             if (!e.isNull("durationMs")) {
                 sb.append(" (").append(String.format(java.util.Locale.ROOT, "%.1f", e.getLong("durationMs") / 1000.0)).append(" s)");
             }
@@ -233,6 +236,9 @@ final class Texts {
         StringBuilder sb = new StringBuilder();
         sb.append("Device: ").append(s.getString("device")).append('\n');
         sb.append("Command: ").append(s.getString("command")).append('\n');
+        if (!s.isNull("directory")) {
+            sb.append("Folder: ").append(s.getString("directory")).append('\n');
+        }
         sb.append("Exit code: ").append(s.getInt("exitCode"));
         JSONArray lines = s.optJSONArray("errorLines");
         if (lines != null && !lines.isEmpty()) {
@@ -261,8 +267,8 @@ final class Texts {
             JSONArray findings = t.getJSONArray("findings");
             for (int j = 0; j < findings.length(); j++) {
                 JSONObject f = findings.getJSONObject(j);
-                sb.append("  ").append(f.getString("file")).append(':')
-                        .append(f.getInt("line")).append(' ')
+                sb.append("  ").append(f.getString("path")).append(':')
+                        .append(f.getInt("line")).append(f.isNull("column") ? "" : ":" + f.getInt("column")).append(' ')
                         .append(f.getString("severity")).append(" — ")
                         .append(f.getString("message")).append('\n');
             }

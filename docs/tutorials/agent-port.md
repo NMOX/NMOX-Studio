@@ -46,6 +46,31 @@ The block holds the token, so do not commit it: a `.mcp.json` in a project's
 folder usually goes into git. The line for Claude Code keeps the token in
 `~/.claude.json`, in your home folder, and for this project only.
 
+Run that line in the folder in which you start Claude Code, because it counts
+for that folder. If Claude Code says that `nmox-studio` already exists, run
+`claude mcp remove nmox-studio` first. For an agent that should still connect
+tomorrow, tick the two boxes described below before you copy.
+
+Other agents write the same entry in other words. Choose yours in the window,
+and it shows the entry in that agent's own form and the file it goes into. Each
+form was read in the agent's documentation:
+
+| Agent | File | Documentation | Read on |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+Where the file has entries already, add this one among them. An agent that is not
+in the list and can connect over HTTP takes the address and the header from
+*Most agents*.
+
+The port speaks the protocol's versions 2025-11-25, 2025-06-18 and 2025-03-26,
+and answers in the one the agent asks for. An agent that knows a newer one
+begins again in an older one by itself.
+
 The token is never logged. Unless you ask otherwise it exists only in that
 dialog and dies with the port, so the next start has a new address and a
 new token. Tick **Keep this address and token** and it is stored in your
@@ -73,12 +98,17 @@ real output by the build), and is annotated `readOnlyHint: true`.
 | `live_servers` | Every dev server the IDE knows is serving, with its URL | — |
 | `live_runs` | Every command running right now (what the toolbar ■ would stop), with when it started | — |
 | `last_failure` | The most recent failed run: device, command, exit code, up to five lines of its output that say why | — |
-| `diagnostics` | What the linters and checkers currently report | `file` (substring filter) |
+| `diagnostics` | What the linters and checkers currently report: each finding with its `path` from the project's folder, its line and its column | `file` (substring filter), `limit` |
 | `find_symbol` | Where a name is declared — the same index as Go to Symbol (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | One file's structure — the Navigator's own items | `file` |
 | `search_text` | Lines containing a literal, case-insensitive, bounded and every cap reported; `.env` and `.mcp.json` files, package-manager rc files, Terraform's variables and state, and private keys are never searched | `query`, `limit` |
 | `editor_state` | The file being edited (the focused editor tab, else the one showing in the editor area) and every open tab, unsaved ones flagged | — |
 | `rack_devices` | The devices mounted on the task rack, in order | — |
+
+An answer about a run names the `directory` it was started in. The IDE knows
+the runs it started itself; what an agent runs in a shell of its own is not
+among them. To show you a place, an agent runs `nmox <file>:<line>` in that
+shell, and the file opens in the editor.
 
 Every list is bounded and says so: `find_symbol` and `outline` report a
 partial index, `search_text` reports `truncated` only when a further
@@ -187,7 +217,7 @@ listens and the log messages arrive.
 
 | You do | The port says |
 |--------|---------------|
-| Call without the token, or with a stale one | `401` — nothing else, not even the tool list |
+| Call without the token, or with a stale one | `401`, and one line that says where the token that counts is; not even the tool list |
 | Call from a page in a browser (any `Origin`) | `403` |
 | A plain `GET` | `405` — the port is not a page; only the SSE `GET` (with `Accept: text/event-stream`) is served, as the subscription stream |
 | Subscribe to `nmox://nonesuch`, or to an outline outside the project | JSON-RPC `-32002` (resource not found) |

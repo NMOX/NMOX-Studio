@@ -61,7 +61,7 @@ class OpsHubLiveTest {
     @TempDir
     Path tmp;
 
-    private final List<OpsEvent> feed = Collections.synchronizedList(new ArrayList<>());
+    private final List<OpsEvent> feed = new java.util.concurrent.CopyOnWriteArrayList<>();
     private OpsHub hub;
     private RemoteRunner ssh;
     private SshTarget target;

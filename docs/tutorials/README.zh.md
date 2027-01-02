@@ -29,6 +29,7 @@
 | [任务看板与冲刺](task-board.zh.md) | 用一个签入版本库的文件跑看板：计时、一键站会、冲刺燃尽图 | ⌥⌘1 |
 | [讲给一屋子人看](show-it-to-a-room.zh.md) | 在 IDE 里演示、分享、截图 — 从演示模式到将项目树复制为 Markdown | 视图 ▸ 演示模式 |
 | [KVASIR](kvasir.zh.md) | 问 AI 一次运行为什么失败 | 机架 → KVASIR |
+| [在你自己的电脑上运行模型](local-model.zh.md) | 不用账户也不用密钥，由在本机运行的模型作答 | 设置 ▸ 机架与云 |
 | [解释一切](explain-anything.zh.md) | 用 KVASIR 的四副面孔：运行、代码、API 响应、数据库错误 | 任何出错的地方 |
 | [从 Postman 迁移](migrating-from-postman.zh.md) | 导入你的集合、HAR 捕获文件等等 — 密钥进钥匙串 | ⌥⌘8 → 导入… |
 | [Image Kit (Web)](image-kit.zh.md) | 压一遍项目里的图片：更小的 JPEG、WebP 副本、诚实的报告 | 文件 ▸ 添加到项目 ▸ Image Kit (Web)… |

@@ -26,8 +26,15 @@ public final class FlightRecorder implements RackBus.Listener {
         STOPPED
     }
 
-    /** One timeline entry. durationMs is -1 except on exits. */
-    public record Event(long at, String device, Kind kind, String text, long durationMs) {
+    /**
+     * One timeline entry. durationMs is -1 except on exits; folder is where the
+     * run started, one recorder serves every project, and null where nobody noted it.
+     */
+    public record Event(long at, String device, Kind kind, String text, long durationMs, String folder) {
+
+        public Event(long at, String device, Kind kind, String text, long durationMs) {
+            this(at, device, kind, text, durationMs, null);
+        }
     }
 
     /** Rolling duration stats for one device's successful runs. */
@@ -92,6 +99,8 @@ public final class FlightRecorder implements RackBus.Listener {
 
     private final Deque<Event> events = new ArrayDeque<>();
     private final Map<String, Long> launchAt = new HashMap<>();
+    /** Where each device's latest run started; null where that cannot be said. */
+    private final Map<String, String> folderOf = new HashMap<>();
     /** The lines of stderr that are on the tape for the run that is going on, or the last one. */
     private final Map<String, List<String>> errorsThisRun = new HashMap<>();
     /** What each run that is going on has printed, its beginning and its end, should it fail. */
@@ -116,6 +125,18 @@ public final class FlightRecorder implements RackBus.Listener {
     }
 
     @Override
+    public void launched(String device, String line, java.io.File dir) {
+        synchronized (this) {
+            String folder = dir == null ? null : dir.getAbsolutePath();
+            // a line names its device and not its run: while an older run in
+            // another folder has not ended, nobody can say whose the next is
+            boolean two = launchAt.containsKey(device) && !java.util.Objects.equals(folder, folderOf.get(device));
+            folderOf.put(device, two ? null : folder);
+        }
+        line(device, line, false);
+    }
+
+    @Override
     public void line(String device, String line, boolean err) {
         long now = clock.getAsLong();
         if (line.startsWith("[exit ")) {
@@ -128,7 +149,7 @@ public final class FlightRecorder implements RackBus.Listener {
                     launchAt.put(device, now);
                     errorsThisRun.put(device, new ArrayList<>());
                     printed.put(device, new ErrorLines());
-                    record(new Event(now, device, Kind.LAUNCH, line.substring(2), -1));
+                    record(new Event(now, device, Kind.LAUNCH, line.substring(2), -1, folderOf.get(device)));
                 } else {
                     ErrorLines soFar = printed.get(device);
                     if (soFar != null && !line.isBlank()) {
@@ -137,7 +158,7 @@ public final class FlightRecorder implements RackBus.Listener {
                     List<String> seen = errorsThisRun.computeIfAbsent(device, d -> new ArrayList<>());
                     if (err && !line.isBlank() && seen.size() < ERRORS_PER_RUN) {
                         seen.add(kept);
-                        record(new Event(now, device, Kind.ERROR, line, -1));
+                        record(new Event(now, device, Kind.ERROR, line, -1, folderOf.get(device)));
                     }
                 }
             }
@@ -175,12 +196,12 @@ public final class FlightRecorder implements RackBus.Listener {
         long ms = started == null ? -1 : now - started;
         synchronized (this) {
             if (stopped) {
-                record(new Event(now, device, Kind.STOPPED, "exit " + code, ms));
+                record(new Event(now, device, Kind.STOPPED, "exit " + code, ms, folderOf.get(device)));
             } else if (code == 0) {
                 Stats st = stats.computeIfAbsent(device, d -> new Stats());
                 st.addOk(ms);
                 st.stampOk(now);
-                record(new Event(now, device, Kind.EXIT_OK, "OK", ms));
+                record(new Event(now, device, Kind.EXIT_OK, "OK", ms, folderOf.get(device)));
             } else {
                 if (why != null) {
                     reasons.put(device, new Reason(now, why));
@@ -188,9 +209,9 @@ public final class FlightRecorder implements RackBus.Listener {
                 // the tape has the first lines of stderr; the reason goes with
                 // them, so that a run of yesterday can still be explained
                 for (String told : missing) {
-                    record(new Event(now, device, Kind.ERROR, told, -1));
+                    record(new Event(now, device, Kind.ERROR, told, -1, folderOf.get(device)));
                 }
-                record(new Event(now, device, Kind.EXIT_FAIL, "exit " + code, ms));
+                record(new Event(now, device, Kind.EXIT_FAIL, "exit " + code, ms, folderOf.get(device)));
             }
         }
     }
@@ -365,7 +386,7 @@ public final class FlightRecorder implements RackBus.Listener {
         return new org.json.JSONObject()
                 .put("at", e.at()).put("device", e.device())
                 .put("kind", e.kind().name()).put("text", e.text())
-                .put("ms", e.durationMs()).toString();
+                .put("ms", e.durationMs()).putOpt("dir", e.folder()).toString();
     }
 
     static Event eventFromJson(String line) {
@@ -373,7 +394,7 @@ public final class FlightRecorder implements RackBus.Listener {
             org.json.JSONObject o = new org.json.JSONObject(line);
             return new Event(o.getLong("at"), o.getString("device"),
                     Kind.valueOf(o.getString("kind")), o.getString("text"),
-                    o.optLong("ms", -1));
+                    o.optLong("ms", -1), o.optString("dir", null));
         } catch (RuntimeException ex) {
             return null; // a corrupt line is not a corrupt tape
         }

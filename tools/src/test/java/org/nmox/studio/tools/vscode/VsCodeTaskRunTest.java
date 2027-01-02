@@ -412,7 +412,7 @@ class VsCodeTaskRunTest {
         // the program knows the password only shifted by one letter, so
         // "got-it" proves it arrived and the file's text cannot be what leaks it
         VsCodeTaskSearchProvider.asker = (task, input) -> Optional.of("hunter2");
-        List<String> bus = Collections.synchronizedList(new ArrayList<>());
+        List<String> bus = new java.util.concurrent.CopyOnWriteArrayList<>();
         RackBus.Listener tap = (device, line, err) -> bus.add(line);
         RackBus.subscribe(tap);
         try {
@@ -518,7 +518,7 @@ class VsCodeTaskRunTest {
         VsCodeTaskSearchProvider.spawner = realSpawner;
         VsCodeTaskSearchProvider.host = VsCodeTasks.Host.of(VsCodeTasks.Os.current(),
                 name -> "NMOX_R1_TOKEN".equals(name) ? "secret" : System.getenv(name));
-        List<String> bus = Collections.synchronizedList(new ArrayList<>());
+        List<String> bus = new java.util.concurrent.CopyOnWriteArrayList<>();
         RackBus.Listener tap = (device, line, err) -> bus.add(line);
         RackBus.subscribe(tap);
         try {

@@ -33,6 +33,7 @@ For the wide reference (install, every menu, every safety net) see the
 | [The Task Board and sprints](task-board.md) | Run a kanban with a time clock, a one-click standup, and a sprint burndown from one checked-in file | ⌥⌘1 |
 | [Show it to a room](show-it-to-a-room.md) | Present, share, and screenshot from inside the IDE — Presentation Mode through Copy Project Tree as Markdown | View ▸ Presentation Mode |
 | [KVASIR](kvasir.md) | Ask the AI why a run failed | Rack → KVASIR |
+| [A model on your own computer](local-model.md) | Get answers with no account and no key, from a model that runs here | Settings ▸ Rack & Cloud |
 | [Explain anything](explain-anything.md) | Use KVASIR's four faces: runs, code, API responses, DB errors | anywhere something fails |
 | [Migrating from Postman](migrating-from-postman.md) | Import your collections, HAR captures, and more — secrets go keychain-side | ⌥⌘8 → Import… |
 | [Image Kit (Web)](image-kit.md) | Press a project's images: smaller JPEGs, WebP siblings, honest report | File ▸ Add to Project ▸ Image Kit (Web)… |

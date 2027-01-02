@@ -12,6 +12,8 @@ KVASIR 是一台机架设备，它读取你最近一次失败的运行，然后�
 
 你需要 KVASIR 支持的三家服务商之一的 API 密钥：Anthropic（Claude）、OpenAI（ChatGPT）或 Google（Gemini）。如果用你自己的模型服务器（Ollama、LM Studio 或任何兼容 OpenAI 的服务器），就不需要密钥：在 **KEY…** 里选择它，并填写它的地址和模型名称。按前面板上的 **KEY…** 选择服务商，把它的密钥存进操作系统钥匙串；或者导出该服务商的环境变量 — `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`、`OPENAI_API_KEY` / `CHATGPT_API_KEY`，或 `GEMINI_API_KEY` / `GOOGLE_API_KEY`。服务商的选择对 KVASIR 的每一副面孔都有效，也可以在 选项 ▸ 机架与云 里设置。
 
+要使用这台电脑上的模型，请看[它自己的页面](local-model.zh.md)。
+
 ## 步骤
 
 1. **制造一次失败。**运行一个会失败的东西 — 一次带语法错误的构建，一个会抛异常的测试。机架的飞行记录器会记下命令、退出码，以及最多五行说明问题所在的输出。

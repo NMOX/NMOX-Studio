@@ -40,7 +40,8 @@ import org.openide.util.NbPreferences;
     "RackOptionsPanelController_doTokenLabel=DigitalOcean API token:",
     "RackOptionsPanelController_hetznerTokenLabel=Hetzner Cloud token:",
     "RackOptionsPanelController_cloudflareTokenLabel=Cloudflare API token:",
-    "RackOptionsPanelController_tokenNote=<html><i>Blank token fields keep the stored value. Env vars (DIGITALOCEAN_TOKEN, HCLOUD_TOKEN, CLOUDFLARE_API_TOKEN) act as fallbacks. KVASIR keys are set per provider on the device's KEY… button.</i></html>"
+    "RackOptionsPanelController_tokenNote=<html><i>Blank token fields keep the stored value. Env vars (DIGITALOCEAN_TOKEN, HCLOUD_TOKEN, CLOUDFLARE_API_TOKEN) act as fallbacks.</i></html>",
+    "RackOptionsPanelController_kvasirKey=API Key…"
 })
 public class RackOptionsPanelController extends OptionsPanelController {
 
@@ -224,6 +225,36 @@ public class RackOptionsPanelController extends OptionsPanelController {
         return panel == null || !ownModelPicked() || kvasirLocal.refusal().isEmpty();
     }
 
+    /**
+     * The form goes on from what this page shows, and after OK the page shows
+     * what the form stored. Only what the form stored: an address typed here
+     * is still here when another provider was chosen there, and so is what
+     * was typed while the keychain was being asked.
+     */
+    private void askForKey() {
+        int picked = kvasirProvider.getSelectedIndex();
+        java.util.List<String> typed = kvasirLocal.typed();
+        org.nmox.studio.rack.service.KvasirKeySetup.open(org.nmox.studio.rack.engine.KvasirProvider.values()[picked], kvasirLocal,
+                (provider, has) -> keyGiven(picked, typed, provider));
+    }
+
+    private void keyGiven(int picked, java.util.List<String> typed, org.nmox.studio.rack.engine.KvasirProvider stored) {
+        loading = true;
+        try {
+            loadedProvider = org.nmox.studio.rack.engine.KvasirProvider.configured().ordinal();
+            if (kvasirProvider.getSelectedIndex() == picked) {
+                kvasirProvider.setSelectedIndex(loadedProvider);
+            }
+            if (stored == org.nmox.studio.rack.engine.KvasirProvider.LOCAL && kvasirLocal.typed().equals(typed)) {
+                kvasirLocal.load();
+            }
+            kvasirLocal.setActive(ownModelPicked());
+        } finally {
+            loading = false;
+        }
+        kvasirMoved();
+    }
+
     /** True while the provider combo shows the own-model provider. */
     private boolean ownModelPicked() {
         return org.nmox.studio.rack.engine.KvasirProvider.values()[kvasirProvider.getSelectedIndex()]
@@ -379,11 +410,17 @@ public class RackOptionsPanelController extends OptionsPanelController {
         providerLabel.setLabelFor(kvasirProvider);
         panel.add(providerLabel, c);
         c.gridx = 1;
-        panel.add(kvasirProvider, c);
+        JPanel answers = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING, 0, 0));
+        answers.add(kvasirProvider);
+        javax.swing.JButton key = new javax.swing.JButton(Bundle.RackOptionsPanelController_kvasirKey());
+        key.addActionListener(e -> askForKey());
+        answers.add(javax.swing.Box.createHorizontalStrut(6));
+        answers.add(key);
+        panel.add(answers, c);
 
         // under the provider it belongs to; greyed unless that provider is
-        // the one picked. Its key is set where every KVASIR key is, on the
-        // device's KEY… button (the note at the foot says so)
+        // the one picked. Its key is set where every KVASIR key is, in the
+        // form behind the button beside the provider
         c.gridx = 0;
         c.gridy++;
         c.gridwidth = 2;

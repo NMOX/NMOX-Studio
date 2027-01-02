@@ -136,6 +136,11 @@ public final class CompleteWithKvasirAction implements ActionListener {
     }
 
     private static void deliver(Proposal p, JTextComponent target, int caret) {
+        if (p.status() == KvasirCompleteEngine.Status.NO_KEY) {
+            StatusDisplayer.getDefault().setStatusText("");
+            org.nmox.studio.rack.service.KvasirKeySetup.offer(p.message(), target::requestFocusInWindow);
+            return;
+        }
         if (p.status() != KvasirCompleteEngine.Status.PROPOSED) {
             StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(firstLine(p.message())));
             return;

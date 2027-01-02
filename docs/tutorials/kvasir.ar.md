@@ -21,6 +21,8 @@ Anthropic ‏(Claude)، أو OpenAI ‏(ChatGPT)، أو Google ‏(Gemini). ول
 `CHATGPT_API_KEY`، أو `GEMINI_API_KEY` / `GOOGLE_API_KEY`. اختيار المزوّد
 بيسري على كل وشوش KVASIR، وموجود كمان في الخيارات ◂ الراك والسحابة.
 
+لو عايزين تستخدموا موديل على الجهاز ده، امشوا على [الصفحة بتاعته](local-model.ar.md).
+
 ## الخطوات
 
 1. **اعملوا فشل.** شغّلوا حاجة بتفشل — build فيه غلطة syntax، أو اختبار

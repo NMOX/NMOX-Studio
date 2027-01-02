@@ -98,7 +98,10 @@ public final class EditWithKvasirAction implements ActionListener {
         int start = editor.getSelectionStart();
         String fileName = AskKvasirAction.fileName(doc);
         String language = AskKvasirAction.language(doc);
+        KvasirKeySetup.whenReady(() -> ask(doc, start, selection, fileName, language)); // before the instruction is typed
+    }
 
+    private static void ask(Document doc, int start, String selection, String fileName, String language) {
         JTextField instruction = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField());
         javax.swing.JComboBox<String> model =
                 new javax.swing.JComboBox<>(AskKvasirModel.labels());
@@ -151,6 +154,10 @@ public final class EditWithKvasirAction implements ActionListener {
             String original, String fileName) {
         if (proposal.status() != KvasirEditEngine.Status.PROPOSED) {
             StatusDisplayer.getDefault().setStatusText("");
+            if (proposal.status() == KvasirEditEngine.Status.NO_KEY) {
+                KvasirKeySetup.offer(proposal.message(), () -> { });
+                return;
+            }
             DialogDisplayer.getDefault().notify(
                     new NotifyDescriptor.Message(org.nmox.studio.core.util.PlainDialogs.plain(proposal.message(), "Message")));
             return;

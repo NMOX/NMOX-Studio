@@ -16,6 +16,11 @@ public final class RackBus {
     public interface Listener {
 
         void line(String device, String line, boolean err);
+
+        /** A run begins: its launch line, and the folder it starts in. */
+        default void launched(String device, String line, java.io.File dir) {
+            line(device, line, false);
+        }
     }
 
     private static final List<Listener> LISTENERS = new CopyOnWriteArrayList<>();
@@ -32,9 +37,18 @@ public final class RackBus {
     }
 
     public static void publish(String device, String line, boolean err) {
+        tell(l -> l.line(device, line, err));
+    }
+
+    /** The launch line of a run that starts in {@code dir}. */
+    public static void publishLaunch(String device, String line, java.io.File dir) {
+        tell(l -> l.launched(device, line, dir));
+    }
+
+    private static void tell(java.util.function.Consumer<Listener> what) {
         for (Listener l : LISTENERS) {
             try {
-                l.line(device, line, err);
+                what.accept(l);
             } catch (RuntimeException ignored) {
                 // a misbehaving tap must not stall the output pump
             }

@@ -47,10 +47,70 @@ class McpProtocolTest {
                 tools(new AtomicReference<>()));
         JSONObject result = r.getJSONObject("result");
         assertThat(result.getString("protocolVersion"))
-                .isEqualTo(McpProtocol.PROTOCOL_VERSION);
+                .as("a client that names no version gets the newest").isEqualTo("2025-11-25");
         assertThat(result.getJSONObject("capabilities").has("tools")).isTrue();
         assertThat(result.getJSONObject("serverInfo").getString("version"))
                 .isEqualTo("9.9.9");
+    }
+
+    @Test
+    @DisplayName("the version the client asks for where we speak it, and our newest for any other (3.24.31)")
+    void versions() {
+        for (String[] row : new String[][]{{"2025-11-25", "2025-11-25"}, {"2025-06-18", "2025-06-18"}, {"2025-03-26", "2025-03-26"},
+                {"2024-11-05", "2025-11-25"}, {"2026-07-28", "2025-11-25"}, {"2099-01-01", "2025-11-25"}}) {
+            JSONObject r = handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"" + row[0] + "\"}}",
+                    tools(new AtomicReference<>()));
+            assertThat(r.getJSONObject("result").getString("protocolVersion")).as(row[0]).isEqualTo(row[1]);
+        }
+    }
+
+    private static String body(String body, String version) {
+        return McpProtocol.handleBody(body, version, tools(new AtomicReference<>()), "9.9.9", null, McpCompletions.production());
+    }
+
+    @Test
+    @DisplayName("an array that takes too long is not done to its end: what is left is answered as not done, and a notification is not")
+    void slowArray() {
+        java.time.Duration before = McpProtocol.ARRAY_TIME;
+        try {
+            McpProtocol.ARRAY_TIME = java.time.Duration.ofNanos(-1);
+            org.json.JSONArray answers = new org.json.JSONArray(body("[{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":\"ping\"},"
+                    + "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}]", null));
+            assertThat(answers.length()).isEqualTo(2);
+            assertThat(answers.getJSONObject(0).getString("id")).isEqualTo("a");
+            assertThat(answers.getJSONObject(1).getInt("id")).isEqualTo(2);
+            for (int i = 0; i < 2; i++) {
+                assertThat(answers.getJSONObject(i).has("result")).isFalse();
+                assertThat(answers.getJSONObject(i).getJSONObject("error").getInt("code")).isEqualTo(-32000);
+                assertThat(answers.getJSONObject(i).getJSONObject("error").getString("message")).startsWith("Not done");
+            }
+        } finally {
+            McpProtocol.ARRAY_TIME = before;
+        }
+    }
+
+    @Test
+    @DisplayName("an array of messages is taken in the version that has them, and refused with its name in the others")
+    void arrays() {
+        String ping = "{\"jsonrpc\":\"2.0\",\"id\":%d,\"method\":\"ping\"}";
+        String told = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
+        String two = " [" + ping.formatted(7) + "," + told + ",5," + ping.formatted(8) + "]";
+        for (String version : new String[]{null, "2025-03-26"}) {
+            org.json.JSONArray answers = new org.json.JSONArray(body(two, version));
+            assertThat(answers.length()).as("a notification has no answer").isEqualTo(3);
+            assertThat(answers.getJSONObject(0).getInt("id")).isEqualTo(7);
+            assertThat(answers.getJSONObject(1).getJSONObject("error").getInt("code")).isEqualTo(-32600);
+            assertThat(answers.getJSONObject(2).getInt("id")).isEqualTo(8);
+        }
+        for (String version : new String[]{"2025-06-18", "2025-11-25"}) {
+            assertThat(new JSONObject(body(two, version)).getJSONObject("error").getString("message")).contains(version);
+        }
+        assertThat(body("[" + told + "]", null)).as("nothing to say back").isNull();
+        assertThat(new JSONObject(body("[]", null)).getJSONObject("error").getInt("code")).isEqualTo(-32600);
+        String most = String.join(",", java.util.Collections.nCopies(McpProtocol.MOST_IN_ARRAY, ping.formatted(1)));
+        assertThat(new org.json.JSONArray(body("[" + most + "]", null)).length()).isEqualTo(McpProtocol.MOST_IN_ARRAY);
+        assertThat(new JSONObject(body("[" + most + "," + told + "]", null)).getJSONObject("error").getInt("code")).isEqualTo(-32600);
+        assertThat(new JSONObject(body("[", null)).getJSONObject("error").getInt("code")).isEqualTo(-32700);
     }
 
     @Test

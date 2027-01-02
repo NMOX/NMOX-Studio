@@ -97,9 +97,9 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | F3 | From "created" to "my change is on the page" | M | F1 | done, 3.24.29 |
 | F4 | Ordinary repositories are read right, or told why not | L | F1 | done, 3.24.30 |
 | F5 | Empty windows and first errors name the next step | S | | done, 3.24.29 |
-| M2 | An agent that still works tomorrow and can act on what it is told | M | M1 | todo |
-| M3 | The port speaks the client's version, and every client has a page | M | M2 | todo |
-| M4 | AI help without a key leads to the key, and the local model has a recipe | S | | todo |
+| M2 | An agent that still works tomorrow and can act on what it is told | M | M1 | done, 3.24.31 |
+| M3 | The port speaks the client's version, and every client has a page | M | M2 | done, 3.24.31 |
+| M4 | AI help without a key leads to the key, and the local model has a recipe | S | | done, 3.24.31 |
 | X1 | The device loop tells the truth: saved, seen, refused in words | M | | todo |
 | X2 | The extender's pages and examples | M | X1 | todo |
 | X3 | The Java path builds from the page alone | M | | todo |
@@ -335,6 +335,14 @@ descriptions' words.
 **Proof.** A protocol test per supported version and one for an unknown
 version. The nightly walk's line. The docs table's dates.
 
+**As built.** Looked up on 2027-01-01, and some of the above is wrong. VS Code calls
+`.vscode/mcp.json` deprecated for new configurations; the entry goes into
+`~/.copilot/mcp-config.json`. Cursor's and Windsurf's pages lead to pages that no
+longer name them, so both are left out. The version 2024-11-05 used another
+transport, which this server never had, so it is not among the three. A revision
+of 2026-07-28 has no handshake; ledger 197. The walk runs as the journey
+`agent-client`, with the client of the handshake and the newer one.
+
 ### M4. AI help without a key leads to the key, and the local model has a recipe
 
 - Verified: select code, Ask KVASIR About Selection, type the question,
@@ -368,6 +376,11 @@ version. The nightly walk's line. The docs table's dates.
 **Proof.** A UI test: no key, Ask, one click reaches the key field, and
 the typed question is still there. The recipe's commands are run once on
 a runner in the live lane.
+
+**As built.** The sentence about the Dock and a shell's variables is not in the
+guide: no page of Apple's that says it was found. With the key form in the editor
+and in the settings, fewer people need the variable. The recipe's commands are
+those of the live lane, with a larger model for Ollama.
 
 ## E. The front door
 

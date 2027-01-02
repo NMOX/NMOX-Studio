@@ -49,6 +49,30 @@ Ten blok zawiera token, więc nie dodawaj go do commita: plik `.mcp.json` w
 folderze projektu zwykle trafia do gita. Linia dla Claude Code trzyma token
 w `~/.claude.json`, w twoim folderze domowym i tylko dla tego projektu.
 
+Uruchom tę linię w folderze, w którym uruchamiasz Claude Code, bo działa ona dla
+tego folderu. Jeśli Claude Code powie, że `nmox-studio` już istnieje, uruchom
+najpierw `claude mcp remove nmox-studio`. Jeśli agent ma się łączyć także jutro,
+przed skopiowaniem zaznacz dwa pola opisane niżej.
+
+Inni agenci zapisują ten sam wpis innymi słowami. Wybierz swojego w oknie, a pokaże
+ono wpis w postaci właściwej dla tego agenta i plik, do którego on trafia. Każdą
+postać odczytano z dokumentacji agenta:
+
+| Agent | Plik | Dokumentacja | Odczytano |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+Jeśli plik ma już wpisy, dodaj ten między nimi. Agent, którego nie ma na liście, a
+który potrafi łączyć się przez HTTP, bierze adres i nagłówek z pozycji
+*Większość agentów*.
+
+Port mówi wersjami protokołu 2025-11-25, 2025-06-18 i 2025-03-26 i odpowiada w tej, o
+którą prosi agent. Agent, który zna nowszą, sam zaczyna od nowa w starszej.
+
 Token nigdy nie trafia do dziennika. Jeśli nie poprosisz inaczej, istnieje
 tylko w tym oknie i umiera razem z portem, więc następne uruchomienie ma nowy
 adres i nowy token. Zaznacz **Zachowaj ten adres i token**, a zostanie zapisany
@@ -78,12 +102,17 @@ sprawdza schemat na prawdziwym wyjściu) i ma adnotację
 | `live_servers` | Każdy serwer deweloperski, o którym IDE wie, że serwuje, z jego adresem | — |
 | `live_runs` | Każde polecenie działające w tej chwili (to, co zatrzymałoby ■ na pasku narzędzi), z czasem startu | — |
 | `last_failure` | Najnowsze nieudane uruchomienie: urządzenie, polecenie, kod wyjścia, do pięciu wierszy jego wyjścia, które mówią, co poszło nie tak | — |
-| `diagnostics` | Co w tej chwili zgłaszają lintery i narzędzia sprawdzające | `file` (filtr podciągu) |
+| `diagnostics` | Co w tej chwili zgłaszają lintery i narzędzia sprawdzające: każde znalezisko ze swoim `path` od folderu projektu, wierszem i kolumną | `file` (filtr podciągu), `limit` |
 | `find_symbol` | Gdzie zadeklarowano nazwę — ten sam indeks co Przejdź do symbolu (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Struktura jednego pliku — te same elementy co w Nawigatorze | `file` |
 | `search_text` | Wiersze zawierające dosłowny tekst, bez rozróżniania wielkości liter, z limitem i z każdym przycięciem zgłoszonym; pliki `.env` i `.mcp.json`, pliki rc menedżerów pakietów, zmienne i stan Terraform oraz klucze prywatne nigdy nie są przeszukiwane | `query`, `limit` |
 | `editor_state` | Edytowany plik (karta edytora z fokusem, a jeśli jej nie ma, ta pokazana w obszarze edytora) i każda otwarta karta, z oznaczeniem niezapisanych | — |
 | `rack_devices` | Urządzenia zamontowane na stojaku zadań, po kolei | — |
+
+Odpowiedź o uruchomieniu podaje w `directory` folder, w którym się zaczęło. IDE zna
+uruchomienia, które samo rozpoczęło; tego, co agent uruchamia we własnej powłoce,
+wśród nich nie ma. Aby pokazać ci miejsce, agent uruchamia w tej powłoce
+`nmox <file>:<line>`, a plik otwiera się w edytorze.
 
 Każda lista ma limit i to mówi: `find_symbol` i `outline` zgłaszają
 częściowy indeks, `search_text` zgłasza `truncated` tylko wtedy, gdy
@@ -198,7 +227,7 @@ przyjdą.
 
 | Robisz | Port odpowiada |
 |--------|---------------|
-| Wywołujesz bez tokenu albo z nieaktualnym | `401` — nic więcej, nawet listy narzędzi |
+| Wywołujesz bez tokenu albo z nieaktualnym | `401` i jedna linia, która mówi, gdzie jest ważny token; nawet nie lista narzędzi |
 | Wywołujesz ze strony w przeglądarce (dowolny `Origin`) | `403` |
 | Zwykły `GET` | `405` — port nie jest stroną; obsługiwany jest tylko `GET` SSE (z `Accept: text/event-stream`), jako strumień subskrypcji |
 | Subskrybujesz `nmox://nonesuch` albo konspekt spoza projektu | JSON-RPC `-32002` (nie znaleziono zasobu) |

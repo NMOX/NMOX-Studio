@@ -49,6 +49,30 @@ thư mục dự án thường được đưa vào git. Dòng dành cho Claude Co
 thông báo trong `~/.claude.json`, ở thư mục chính của bạn và chỉ cho dự án
 này.
 
+Hãy chạy dòng đó trong thư mục nơi bạn khởi động Claude Code, vì nó chỉ có hiệu
+lực cho thư mục đó. Nếu Claude Code báo rằng `nmox-studio` đã tồn tại, hãy chạy
+`claude mcp remove nmox-studio` trước. Để tác nhân vẫn kết nối được vào ngày mai,
+hãy chọn hai ô được mô tả bên dưới trước khi sao chép.
+
+Các tác nhân khác viết cùng một mục bằng từ ngữ khác. Hãy chọn tác nhân của bạn trong
+cửa sổ, cửa sổ sẽ hiện mục đó theo dạng riêng của tác nhân và tệp cần đặt vào. Mỗi dạng
+đều được đọc trong tài liệu của tác nhân:
+
+| Tác nhân | Tệp | Tài liệu | Đọc ngày |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+Nếu tệp đã có các mục khác, hãy thêm mục này vào giữa chúng. Tác nhân không có trong danh
+sách mà kết nối được qua HTTP thì lấy địa chỉ và header từ *Hầu hết tác nhân*.
+
+Cổng này nói các phiên bản giao thức 2025-11-25, 2025-06-18 và 2025-03-26, và trả lời
+theo phiên bản mà tác nhân yêu cầu. Tác nhân biết phiên bản mới hơn sẽ tự bắt đầu lại
+bằng một phiên bản cũ hơn.
+
 Token không bao giờ được ghi vào nhật ký. Trừ khi bạn yêu cầu khác, nó chỉ tồn
 tại trong hộp thoại đó và mất đi cùng với cổng, nên lần khởi động sau có địa
 chỉ mới và token mới. Đánh dấu **Giữ địa chỉ và mã thông báo này** thì nó được
@@ -77,12 +101,17 @@ kiểm schema đối chiếu với kết quả thật), và được chú thích
 | `live_servers` | Mọi máy chủ phát triển mà IDE biết đang phục vụ, kèm URL | — |
 | `live_runs` | Mọi lệnh đang chạy ngay lúc này (thứ mà nút ■ trên thanh công cụ sẽ dừng), kèm thời điểm bắt đầu | — |
 | `last_failure` | Lần chạy hỏng gần nhất: thiết bị, lệnh, mã thoát, tối đa năm dòng đầu ra cho biết điều gì đã sai | — |
-| `diagnostics` | Những gì các trình soi lỗi và trình kiểm tra đang báo | `file` (lọc theo chuỗi con) |
+| `diagnostics` | Những gì các trình soi lỗi và trình kiểm tra đang báo: mỗi phát hiện kèm `path` tính từ thư mục dự án, dòng và cột | `file` (lọc theo chuỗi con), `limit` |
 | `find_symbol` | Một cái tên được khai báo ở đâu — cùng chỉ mục với Đi tới ký hiệu (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Cấu trúc của một tệp — chính các mục của Bộ điều hướng | `file` |
 | `search_text` | Các dòng chứa một chuỗi nguyên văn, không phân biệt hoa thường, có giới hạn và báo mọi lần chạm trần; tệp `.env` và `.mcp.json`, tệp rc của trình quản lý gói, biến và trạng thái của Terraform, cùng khóa riêng không bao giờ được tìm | `query`, `limit` |
 | `editor_state` | Tệp đang sửa (thẻ soạn thảo có tiêu điểm, nếu không thì thẻ đang hiện trong vùng soạn thảo) và mọi thẻ đang mở, thẻ chưa lưu được đánh dấu | — |
 | `rack_devices` | Các thiết bị gắn trên giá tác vụ, theo thứ tự | — |
+
+Câu trả lời về một lượt chạy nêu trong `directory` thư mục nơi nó bắt đầu. IDE
+biết những lượt chạy do chính nó khởi động; những gì tác nhân chạy trong shell của
+riêng mình không nằm trong số đó. Để chỉ cho bạn một chỗ, tác nhân chạy
+`nmox <file>:<line>` trong shell ấy và tệp mở ra trong trình soạn thảo.
 
 Mọi danh sách đều có giới hạn và nói rõ điều đó: `find_symbol` và `outline`
 báo khi chỉ mục chưa đầy đủ, `search_text` báo `truncated` chỉ khi còn kết
@@ -191,7 +220,7 @@ sẽ tới.
 
 | Bạn làm | Cổng nói |
 |--------|---------------|
-| Gọi mà không có token, hoặc với token đã cũ | `401` — không gì khác, kể cả danh sách công cụ |
+| Gọi mà không có token, hoặc với token đã cũ | `401` và một dòng cho biết mã thông báo còn hiệu lực nằm ở đâu; không có cả danh sách công cụ |
 | Gọi từ một trang trong trình duyệt (bất kỳ `Origin` nào) | `403` |
 | Một `GET` thông thường | `405` — cổng không phải là một trang; chỉ `GET` SSE (với `Accept: text/event-stream`) được phục vụ, làm luồng đăng ký |
 | Đăng ký `nmox://nonesuch`, hoặc một dàn ý nằm ngoài dự án | JSON-RPC `-32002` (không tìm thấy tài nguyên) |

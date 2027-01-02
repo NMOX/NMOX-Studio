@@ -46,18 +46,24 @@ import org.openide.util.RequestProcessor;
 @ActionReference(path = "Menu/Tools", position = 95)
 @Messages({
     "CTL_AgentPortAction=Agent Port (MCP)…",
-    "AgentPortAction_disclosure=<html><body style=''width: {0}''><b>The Agent Port is listening on 127.0.0.1:{1}</b> — loopback only.<br><br>Any program holding the token below can READ, and only read: <i>{2}</i> — and be told when a run starts, a server goes live, or a file you edit changes, and hear a run''s own output at the level it asks for.<br>Nothing it says can run a command or change a file.<br><br>For Claude Code, use the first button below: its command keeps the token in your own settings. For another agent, paste this into its .mcp.json. It holds the token, so do not commit it:</body></html>",
+    "AgentPortAction_disclosure=<html><body style=''width: {0}''><b>The Agent Port is listening on 127.0.0.1:{1}</b> — loopback only.<br><br>Any program holding the token below can READ, and only read: <i>{2}</i> — and be told when a run starts, a server goes live, or a file you edit changes, and hear a run''s own output at the level it asks for.<br>Nothing it says can run a command or change a file.<br><br>For Claude Code, use the first button below: its command keeps the token in your own settings. Run it in the folder you start Claude Code in, because it counts for that folder. If Claude Code says that nmox-studio already exists, run <code>claude mcp remove nmox-studio</code> first. For another agent, choose it here and paste the text into the file named beside it. The text holds the token, so do not commit it:</body></html>",
     "AgentPortAction_startFailed=The Agent Port could not start: {0}",
     "AgentPortAction_listening=Agent Port listening on 127.0.0.1:{0}",
     "AgentPortAction_configName=MCP client configuration",
     "AgentPortAction_copyConfig=Copy Config",
     "AgentPortAction_configCopied=Agent Port config copied.",
+    "AgentPortAction_client=Agent:",
+    "AgentPortAction_anyClient=Most agents",
+    "# {0} - a file",
+    "AgentPortAction_goesInto=Goes into {0}",
     "AgentPortAction_stop=Stop Agent Port",
     "AgentPortAction_close=Close",
     "AgentPortAction_title=Agent Port (MCP)",
     "AgentPortAction_stopped=Agent Port stopped — nothing is listening.",
     "AgentPortAction_copyClaude=Copy for Claude Code",
-    "AgentPortAction_claudeCopied=Claude Code command copied — run it once in a terminal.",
+    "AgentPortAction_claudeCopied=Claude Code command copied. Run it once, in the folder you start Claude Code in.",
+    "AgentPortAction_copiedUntilQuit=Copied. This address and token work until NMOX Studio quits, unless you tick “{0}”.",
+    "AgentPortAction_untilQuitNote=This address and token work until NMOX Studio quits. Tick both boxes, and an agent that is set up once connects again tomorrow.",
     "AgentPortAction_claudeRefused=Not copied: the token holds a character a shell would change.",
     "AgentPortAction_keep=Keep this address and token",
     "AgentPortAction_autostart=Start when NMOX Studio starts",
@@ -182,17 +188,47 @@ public final class AgentPortAction implements ActionListener {
     }
 
     /**
-     * The honest sentence under the two boxes: what ticking them has done,
-     * or nothing when neither is ticked. The keychain half is said whenever
+     * The sentence under the two boxes: what ticking them has done, or what
+     * is lost at the end when neither is ticked. The keychain half is said whenever
      * Keep is on; the start-with-the-IDE half only when both are.
      */
     static String keepNote(boolean keep, boolean autostart) {
         if (!keep) {
-            return "";
+            return Bundle.AgentPortAction_untilQuitNote();
         }
         return autostart
                 ? Bundle.AgentPortAction_keepNote() + " " + Bundle.AgentPortAction_autostartNote()
                 : Bundle.AgentPortAction_keepNote();
+    }
+
+    /**
+     * What the boxes and the buttons of the dialog answer, under the boxes:
+     * there is where the person looks. The status line has it too, but a
+     * notice of more weight, such as the one of a folder that waits for
+     * trust, holds that line, and until 3.24.31 "kept for this session only"
+     * was said to nobody then.
+     */
+    static final class Answers {
+
+        /** PLAIN-LABEL-EXEMPT: the markup is the width it wraps at, and what it says is escaped. */
+        final JLabel line = new JLabel();
+
+        /** What stands there while nothing was pressed. */
+        void rest(String text) {
+            String wrapped = "<html><body width=" + LABEL_WIDTH + ">" + PlainText.escape(text);
+            // PLAIN-LABEL-EXEMPT: what it says is escaped, and the markup is the width
+            line.setText(wrapped);
+        }
+
+        void say(String text) {
+            rest(text);
+            StatusDisplayer.getDefault().setStatusText(org.nmox.studio.core.util.PlainStatus.text(text));
+        }
+    }
+
+    /** What is said after a copy: for an address nobody keeps, first that it ends with the app. */
+    private static String copied(String kept) {
+        return AgentPortKeep.production().keeping() ? kept : Bundle.AgentPortAction_copiedUntilQuit(Bundle.AgentPortAction_keep());
     }
 
     @Override
@@ -307,42 +343,53 @@ public final class AgentPortAction implements ActionListener {
         if (port == null) {
             return;
         }
-        String snippet = """
-                {
-                  "mcpServers": {
-                    "nmox-studio": {
-                      "type": "http",
-                      "url": "%s",
-                      "headers": { "Authorization": "Bearer %s" }
-                    }
-                  }
-                }""".formatted(port.url(), shownToken(port));
         JPanel panel = new JPanel(new BorderLayout(0, 8));
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 8, 8, 8));
         panel.add(disclosureLabel(port.port(), McpProtocol.disclosure(McpTools.production())),
                 BorderLayout.NORTH);
-        JTextArea config = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea(snippet));
+        JTextArea config = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new JTextArea(13, 60));
         config.setEditable(false);
         config.setFont(new java.awt.Font(java.awt.Font.MONOSPACED,
                 java.awt.Font.PLAIN, 12));
         config.getAccessibleContext().setAccessibleName(Bundle.AgentPortAction_configName());
-        panel.add(new JScrollPane(config), BorderLayout.CENTER);
+        javax.swing.JComboBox<String> client = new javax.swing.JComboBox<>(AgentClient.ALL.stream()
+                .map(c -> c.name() == null ? Bundle.AgentPortAction_anyClient() : c.name()).toArray(String[]::new));
+        JLabel forWhom = new JLabel(Bundle.AgentPortAction_client());
+        forWhom.setLabelFor(client);
+        JLabel goesInto = new JLabel();
+        Runnable choose = () -> {
+            AgentClient chosen = AgentClient.ALL.get(client.getSelectedIndex());
+            config.setText(chosen.entry(port.url(), shownToken(port)));
+            config.setCaretPosition(0);
+            goesInto.setText(PlainText.plain(Bundle.AgentPortAction_goesInto(chosen.file())));
+        };
+        client.addActionListener(ev -> choose.run());
+        choose.run();
+        JPanel chooser = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
+        chooser.add(forWhom);
+        chooser.add(client);
+        chooser.add(goesInto);
+        JPanel entry = new JPanel(new BorderLayout());
+        entry.add(chooser, BorderLayout.NORTH);
+        entry.add(new JScrollPane(config), BorderLayout.CENTER);
+        panel.add(entry, BorderLayout.CENTER);
+        Answers answers = new Answers();
         JButton copy = new JButton(Bundle.AgentPortAction_copyConfig());
         copy.addActionListener(ev -> {
             java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new java.awt.datatransfer.StringSelection(snippet), null);
-            StatusDisplayer.getDefault().setStatusText(Bundle.AgentPortAction_configCopied());
+                    .setContents(new java.awt.datatransfer.StringSelection(config.getText()), null);
+            answers.say(copied(Bundle.AgentPortAction_configCopied()));
         });
         JButton copyClaude = new JButton(Bundle.AgentPortAction_copyClaude());
         copyClaude.addActionListener(ev -> {
             String command = claudeCodeCommand(port.url(), shownToken(port));
             if (command == null) {
-                StatusDisplayer.getDefault().setStatusText(Bundle.AgentPortAction_claudeRefused());
+                answers.say(Bundle.AgentPortAction_claudeRefused());
                 return;
             }
             java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
                     .setContents(new java.awt.datatransfer.StringSelection(command), null);
-            StatusDisplayer.getDefault().setStatusText(Bundle.AgentPortAction_claudeCopied());
+            answers.say(copied(Bundle.AgentPortAction_claudeCopied()));
         });
         JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
         // the one that keeps the token out of the project's files comes first (3.24.28)
@@ -355,36 +402,35 @@ public final class AgentPortAction implements ActionListener {
         JCheckBox keepBox = new JCheckBox(Bundle.AgentPortAction_keep(), keep.keeping());
         JCheckBox autostartBox = new JCheckBox(Bundle.AgentPortAction_autostart(), keep.autostart());
         autostartBox.setEnabled(keepBox.isSelected());
-        JLabel note = new JLabel(PlainText.plain(keepNote(keepBox.isSelected(), autostartBox.isSelected())));
-        Runnable renote = () -> note.setText(PlainText.plain(
-                keepNote(keepBox.isSelected(), autostartBox.isSelected())));
+        answers.rest(keepNote(keepBox.isSelected(), autostartBox.isSelected()));
         keepBox.addActionListener(ev -> {
             boolean on = keepBox.isSelected();
             autostartBox.setEnabled(on);
             if (!on) {
                 autostartBox.setSelected(false);
             }
-            renote.run();
             LANE.post(() -> {
                 if (on) {
                     boolean durable = keep.keep(port);
-                    EventQueue.invokeLater(() -> StatusDisplayer.getDefault().setStatusText(durable
-                            ? Bundle.AgentPortAction_kept() : Bundle.AgentPortAction_keptSession()));
+                    EventQueue.invokeLater(() -> answers.say(durable ? Bundle.AgentPortAction_kept() + " " + Bundle.AgentPortAction_keepNote()
+                            : Bundle.AgentPortAction_keptSession()));
                 } else {
                     boolean gone = keep.forget();
-                    EventQueue.invokeLater(() -> StatusDisplayer.getDefault().setStatusText(gone
+                    EventQueue.invokeLater(() -> answers.say(gone
                             ? Bundle.AgentPortAction_forgotten() : Bundle.AgentPortAction_forgottenButThere()));
                 }
             });
         });
         autostartBox.addActionListener(ev -> {
             boolean on = autostartBox.isSelected();
-            renote.run();
-            LANE.post(() -> keep.setAutostart(on));
+            LANE.post(() -> {
+                boolean set = keep.setAutostart(on);
+                EventQueue.invokeLater(() -> answers.rest(keepNote(keepBox.isSelected(), on && set)));
+            });
         });
         JPanel south = new JPanel();
         south.setLayout(new javax.swing.BoxLayout(south, javax.swing.BoxLayout.PAGE_AXIS));
-        for (javax.swing.JComponent c : new javax.swing.JComponent[]{buttons, keepBox, autostartBox, note}) {
+        for (javax.swing.JComponent c : new javax.swing.JComponent[]{keepBox, autostartBox, answers.line, buttons}) {
             c.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
             south.add(c);
         }

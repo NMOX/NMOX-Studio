@@ -24,6 +24,8 @@ keychain, or export the provider's environment variable —
 `CHATGPT_API_KEY`, or `GEMINI_API_KEY` / `GOOGLE_API_KEY`. The provider choice covers every
 KVASIR face and also lives in Options ▸ Rack & Cloud.
 
+To use a model on this computer, follow [its own page](local-model.md).
+
 ## Steps
 
 1. **Cause a failure.** Run something that fails — a build with a syntax

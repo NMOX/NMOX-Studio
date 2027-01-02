@@ -34,6 +34,7 @@ listahan ng mga device, tingnan ang [devices.md](../devices.md).
 | [Ang Task Board at mga sprint](task-board.tl.md) | Magpatakbo ng kanban na may time clock, standup sa isang click, at sprint burndown mula sa iisang file sa repo | ⌥⌘1 |
 | [Ipakita sa isang silid](show-it-to-a-room.tl.md) | Magpresenta, magbahagi, at kumuha ng screenshot mula sa loob ng IDE — mula Mode ng presentasyon hanggang Kopyahin ang Project Tree bilang Markdown | Tingnan ▸ Mode ng presentasyon |
 | [KVASIR](kvasir.tl.md) | Tanungin ang AI kung bakit nabigo ang isang pagtakbo | Rack → KVASIR |
+| [Isang modelo sa sarili mong computer](local-model.tl.md) | Mga sagot na walang account at walang key, mula sa modelong tumatakbo rito | Settings ▸ Rack at Cloud |
 | [Ipaliwanag ang anuman](explain-anything.tl.md) | Gamitin ang apat na mukha ng KVASIR: mga pagtakbo, code, API response, DB error | kahit saan may nabigo |
 | [Paglipat mula sa Postman](migrating-from-postman.tl.md) | I-import ang iyong mga collection, HAR capture, at iba pa — sa keychain ang mga lihim | ⌥⌘8 → Mag-import… |
 | [Image Kit (Web)](image-kit.tl.md) | Pigain ang mga larawan ng proyekto: mas maliit na JPEG, WebP sa tabi, tapat na ulat | Talaksan ▸ Idagdag sa Proyekto ▸ Image Kit (Web)… |

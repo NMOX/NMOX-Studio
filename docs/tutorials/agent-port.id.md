@@ -50,6 +50,31 @@ Blok itu memuat token, jadi jangan di-commit: `.mcp.json` di folder sebuah
 proyek biasanya masuk ke git. Baris untuk Claude Code menyimpan token di
 `~/.claude.json`, di folder home Anda, dan hanya untuk proyek ini.
 
+Jalankan baris itu di folder tempat Anda memulai Claude Code, karena berlakunya
+untuk folder tersebut. Jika Claude Code mengatakan `nmox-studio` sudah ada, jalankan
+dulu `claude mcp remove nmox-studio`. Agar sebuah agen masih terhubung besok,
+centang dua kotak yang dijelaskan di bawah sebelum menyalin.
+
+Agen lain menulis entri yang sama dengan kata lain. Pilih agen Anda di jendela itu, dan
+jendela menampilkan entri dalam bentuk milik agen tersebut serta berkas tempatnya.
+Setiap bentuk dibaca dari dokumentasi agennya:
+
+| Agen | Berkas | Dokumentasi | Dibaca pada |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+Jika berkas itu sudah berisi entri, tambahkan yang ini di antaranya. Agen yang tidak ada
+dalam daftar dan dapat terhubung lewat HTTP memakai alamat dan header dari
+*Kebanyakan agen*.
+
+Porta ini memakai versi protokol 2025-11-25, 2025-06-18, dan 2025-03-26, dan menjawab
+dalam versi yang diminta agen. Agen yang mengenal versi lebih baru memulai lagi sendiri
+dalam versi yang lebih lama.
+
 Tokennya tidak pernah dicatat. Kecuali Anda meminta lain, ia hanya ada di
 dialog itu dan mati bersama portanya, jadi awal berikutnya mendapat alamat baru
 dan token baru. Centang **Simpan alamat dan token ini** dan ia disimpan di
@@ -79,12 +104,17 @@ terhadap keluaran sungguhan oleh build), dan dianotasi
 | `live_servers` | Setiap server pengembangan yang diketahui IDE sedang menyajikan, dengan URL-nya | — |
 | `live_runs` | Setiap perintah yang sedang berjalan saat ini (yang akan dihentikan ■ di bilah alat), dengan waktu mulainya | — |
 | `last_failure` | Jalannya gagal yang paling baru: perangkat, perintah, kode keluar, sampai lima baris keluarannya yang menyebutkan apa yang salah | — |
-| `diagnostics` | Apa yang saat ini dilaporkan linter dan pemeriksa | `file` (penyaring substring) |
+| `diagnostics` | Apa yang saat ini dilaporkan linter dan pemeriksa: setiap temuan dengan `path`-nya dari folder proyek, baris, dan kolomnya | `file` (penyaring substring), `limit` |
 | `find_symbol` | Di mana sebuah nama dideklarasikan — indeks yang sama dengan Ke simbol (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Struktur satu berkas — butir-butir milik Navigator sendiri | `file` |
 | `search_text` | Baris yang memuat sebuah literal, tanpa membedakan huruf besar-kecil, terbatas dan setiap batasnya dilaporkan; berkas `.env` dan `.mcp.json`, berkas rc manajer paket, variabel dan state Terraform, serta kunci privat tidak pernah dicari | `query`, `limit` |
 | `editor_state` | Berkas yang sedang disunting (tab penyunting yang terfokus, atau yang tampil di area penyunting) dan setiap tab yang terbuka, yang belum disimpan ditandai | — |
 | `rack_devices` | Perangkat yang terpasang di rak tugas, berurutan | — |
+
+Jawaban tentang sebuah proses menyebutkan di `directory` folder tempat proses itu
+dimulai. IDE mengenal proses yang dimulainya sendiri; yang dijalankan agen di shell
+miliknya tidak termasuk. Untuk menunjukkan suatu tempat kepada Anda, agen menjalankan
+`nmox <file>:<line>` di shell itu, dan berkasnya terbuka di editor.
 
 Setiap daftar terbatas dan mengatakannya: `find_symbol` dan `outline`
 melaporkan indeks yang parsial, `search_text` melaporkan `truncated`
@@ -200,7 +230,7 @@ sebuah JAWABAN sebagai kejutan), sehingga job CI bisa membacanya; tekan
 
 | Anda melakukan | Porta menjawab |
 |--------|---------------|
-| Memanggil tanpa token, atau dengan token basi | `401` — tidak ada yang lain, bahkan daftar alat pun tidak |
+| Memanggil tanpa token, atau dengan token basi | `401` dan satu baris yang menyebutkan di mana token yang berlaku; daftar alatnya pun tidak |
 | Memanggil dari halaman di peramban (`Origin` apa pun) | `403` |
 | `GET` biasa | `405` — porta ini bukan halaman; hanya `GET` SSE (dengan `Accept: text/event-stream`) yang dilayani, sebagai aliran langganan |
 | Berlangganan ke `nmox://nonesuch`, atau ke kerangka di luar proyek | JSON-RPC `-32002` (sumber daya tidak ditemukan) |

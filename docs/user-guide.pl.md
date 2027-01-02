@@ -177,7 +177,7 @@ Stojak jest sercem produktu. Każde narzędzie twojego procesu pracy — npm, bu
 
 KVASIR odpowiada w języku ustawionym w NMOX Studio.
 
-**Wybierz swoją SI, włóż swój klucz.** KVASIR działa z **Claude (Anthropic)**, **ChatGPT (OpenAI)** albo **Gemini (Google)** — twój klucz, twój wybór. Naciśnij **KEY…**, aby wybrać dostawcę i wkleić jego klucz; wybór jest zapamiętywany, a klucz mieszka w pęku kluczy systemu (w Windows: zaszyfrowany w ustawieniach aplikacji). Zwykłe zmienne środowiskowe każdego dostawcy też są czytane, a klucz zapisany wygrywa z kluczem ze środowiska.
+**Wybierz swoją SI, włóż swój klucz.** KVASIR działa z **Claude (Anthropic)**, **ChatGPT (OpenAI)** albo **Gemini (Google)** — twój klucz, twój wybór. Naciśnij **KEY…**, aby wybrać dostawcę i wkleić jego klucz; wybór jest zapamiętywany, a klucz mieszka w pęku kluczy systemu (w Windows: zaszyfrowany w ustawieniach aplikacji). Zwykłe zmienne środowiskowe każdego dostawcy też są czytane, a klucz zapisany wygrywa z kluczem ze środowiska. Jeśli zapytasz KVASIR z edytora, zanim dostanie klucz, pokaże ten sam formularz, zanim wpiszesz pytanie; w ustawieniach jest na stronie **Stojak i chmura** pod przyciskiem **Klucz API…**. Dla modelu na własnym komputerze jest [osobna strona](tutorials/local-model.pl.md).
 
 **Albo własny serwer modeli.** Czwarta pozycja na tej samej liście to własny serwer modeli (Ollama, LM Studio, dowolny zgodny z OpenAI): podaj jego adres i nazwę modelu. Klucz nie jest potrzebny, chyba że twój serwer go wymaga. Zwykłe `http://` jest przyjmowane tylko dla tej maszyny (`localhost`, `127.0.0.1`, `[::1]`); każdy inny host musi być `https://`. Zgoda nazywa serwer i jest potrzebna ponownie, gdy adres zmieni się na inny serwer.
 

@@ -33,6 +33,7 @@ liste complète des appareils, voyez [devices.md](../devices.md).
 | [Le Tableau des tâches et les sprints](task-board.fr.md) | Mener un kanban avec pointeuse, standup en un clic et burndown de sprint, le tout dans un seul fichier versionné | ⌥⌘1 |
 | [Montrer à une salle](show-it-to-a-room.fr.md) | Présenter, partager et faire des captures depuis l’IDE — du Mode présentation à la copie de l’arborescence en Markdown | `Affichage ▸ Mode présentation` |
 | [KVASIR](kvasir.fr.md) | Demander à l’IA pourquoi une exécution a échoué | Rack → KVASIR |
+| [Un modèle sur votre propre ordinateur](local-model.fr.md) | Obtenir des réponses sans compte ni clé, d’un modèle qui tourne ici | Réglages ▸ Rack et cloud |
 | [Tout expliquer](explain-anything.fr.md) | Utiliser les quatre visages de KVASIR : exécutions, code, réponses d’API, erreurs de base de données | partout où quelque chose échoue |
 | [Migrer depuis Postman](migrating-from-postman.fr.md) | Importer vos collections, captures HAR et le reste — les secrets vont dans le trousseau | ⌥⌘8 → Importer… |
 | [Image Kit (Web)](image-kit.fr.md) | Compresser les images d’un projet : JPEG plus légers, variantes WebP, rapport honnête | `Fichier ▸ Ajouter au projet ▸ Image Kit (Web)…` |

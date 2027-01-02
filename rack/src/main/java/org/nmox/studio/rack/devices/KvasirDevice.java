@@ -18,6 +18,7 @@ import org.nmox.studio.rack.engine.KvasirProvider;
 import org.nmox.studio.core.util.PlainText;
 import org.nmox.studio.rack.model.RackDevice;
 import org.nmox.studio.rack.service.KvasirConsent;
+import org.nmox.studio.rack.service.KvasirKeySetup;
 import org.nmox.studio.rack.service.KvasirKeys;
 import org.nmox.studio.rack.ui.controls.Knob;
 import org.nmox.studio.rack.ui.controls.LcdDisplay;
@@ -106,35 +107,6 @@ public class KvasirDevice extends RackDevice {
     /** Runs {@code r} off the EDT on KVASIR's own lane, never the shared device lane. */
     static org.openide.util.RequestProcessor.Task onConsultLane(Runnable r) {
         return CONSULT_LANE.post(r);
-    }
-
-    /**
-     * The key save's own lane. It used to share the consult lane, so a key
-     * typed while a model was answering was not stored until the answer
-     * came (up to the whole deadline later), and was then bound to
-     * whatever address was stored by then. A keychain write can wait on an
-     * unlock prompt, so it is still off the paint thread; one thread, so
-     * two saves land in the order they were pressed.
-     */
-    private static final org.openide.util.RequestProcessor KEY_LANE =
-            new org.openide.util.RequestProcessor("nmox-kvasir-keys", 1);
-
-    /** The newest key save, so an ask pressed right after OK waits for the key it is about to need. */
-    private volatile org.openide.util.RequestProcessor.Task keySave;
-
-    /** How long an ask waits for a key save in flight (a keychain unlock prompt) before going without. */
-    static final long KEY_SAVE_WAIT_MS = 15_000;
-
-    private void awaitKeySave() {
-        org.openide.util.RequestProcessor.Task saving = keySave;
-        if (saving == null || saving.isFinished()) {
-            return;
-        }
-        try {
-            saving.waitFinished(KEY_SAVE_WAIT_MS);
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     // ---- seams: production wiring, overridable by tests ----
@@ -266,7 +238,7 @@ public class KvasirDevice extends RackDevice {
      * try that owns the reading.
      */
     private org.nmox.studio.rack.engine.KvasirPin readingAfterKeySave() {
-        awaitKeySave();
+        KvasirKeySetup.awaitSave();
         return org.nmox.studio.rack.engine.KvasirPin.open();
     }
 
@@ -763,208 +735,25 @@ public class KvasirDevice extends RackDevice {
 
     // ---- the key dialog (password field, never InputLine) ------------------
 
-    /**
-     * The provider-and-key dialog: which AI answers (Claude, ChatGPT,
-     * Gemini or the user's own model server — remembered for every KVASIR
-     * face) and that provider's key
-     * in a password field — never the LcdDisplay double-click editor,
-     * whose {@code InputLine} echoes plaintext. On OK the key goes straight
-     * to the keychain off the EDT. A blank key keeps the one already
-     * stored (switching providers must not demand retyping); the checkbox
-     * is the explicit way to forget one. The own-model provider adds its
-     * address and model names ({@code KvasirLocalPanel}); OK is disabled
-     * while that provider is picked and its address is refused.
-     */
+    /** The form every KVASIR door opens ({@link KvasirKeySetup}), and what the glass says after it. */
     private void promptForKey() {
-        KeyForm form = new KeyForm();
-        org.openide.NotifyDescriptor nd = new org.openide.NotifyDescriptor(
-                form.panel, "KVASIR — provider and API key",
-                org.openide.NotifyDescriptor.OK_CANCEL_OPTION,
-                org.openide.NotifyDescriptor.PLAIN_MESSAGE, null, null);
-        // OK is offered only for something that can be saved: while the
-        // own-model provider is picked and its address or model name is
-        // refused, or the key typed is one no header can carry, the form
-        // says why and the button waits
-        form.onValidity = () -> nd.setValid(form.valid());
-        nd.setValid(form.valid());
-        if (org.openide.DialogDisplayer.getDefault().notify(nd)
-                != org.openide.NotifyDescriptor.OK_OPTION) {
-            form.field.setText("");
+        KvasirKeySetup.open(KvasirProvider.configured(), this::keyStored);
+    }
+
+    /** Paint thread: the form was closed with OK and what it held is stored. */
+    void keyStored(KvasirProvider chosen, boolean has) {
+        if (chosen == KvasirProvider.LOCAL) {
+            // a key is optional there; what makes it ready is the address
+            Optional<String> notReady = chosen.notReady();
+            if (notReady.isPresent()) {
+                refuseSetup(notReady.get());
+            } else {
+                lastRefusal = null;
+                setVerdict(SERVER_SET, RackStyle.LCD_TEXT);
+            }
             return;
         }
-        KvasirProvider chosen = form.chosen();
-        char[] entered = form.field.getPassword();
-        form.field.setText("");
-        boolean drop = form.forget.isSelected();
-        // the server the key was typed for is the one on screen at this
-        // press. It is captured here, because the save runs later on its
-        // own lane and the stored address may have been changed by then
-        String keyServer = chosen == KvasirProvider.LOCAL ? form.local.typedScope() : "";
-        // the address is saved BEFORE the provider is remembered and before
-        // the key is: a key is bound to the server it is saved for, and a
-        // provider nothing can reach must not become the one in force
-        if (chosen == KvasirProvider.LOCAL && !form.local.save()) {
-            Arrays.fill(entered, '\0');
-            refuseSetup(chosen.notReady().orElse(""));
-            return;
-        }
-        KvasirProvider.remember(chosen);
-        storeKey(chosen, entered, drop, keyServer);
-    }
-
-    /**
-     * The KEY… dialog's controls, built apart from the showing of them so a
-     * test can type, pick and read what a person would.
-     */
-    static final class KeyForm {
-
-        final KvasirProvider[] providers = KvasirProvider.values();
-        final javax.swing.JComboBox<String> provider;
-        final javax.swing.JPasswordField field;
-        final javax.swing.JCheckBox forget;
-        final org.nmox.studio.rack.service.KvasirLocalPanel local;
-        /** Says why a typed key cannot be used, as it is typed; never the key. */
-        final JTextArea keyCheck;
-        final javax.swing.JPanel panel;
-        /** Told whenever {@link #valid()} may have changed. */
-        Runnable onValidity = () -> { };
-
-        KeyForm() {
-            String[] labels = new String[providers.length];
-            for (int i = 0; i < providers.length; i++) {
-                labels[i] = providers[i].label();
-            }
-            provider = new javax.swing.JComboBox<>(labels);
-            provider.setSelectedIndex(KvasirProvider.configured().ordinal());
-            provider.getAccessibleContext().setAccessibleName("AI provider");
-            field = org.nmox.studio.core.util.TextDirection.keepLeftToRight(new javax.swing.JPasswordField(28));
-            field.getAccessibleContext().setAccessibleName("API key");
-            forget = new javax.swing.JCheckBox("Forget the stored key for this provider");
-            javax.swing.JLabel keyLabel = new javax.swing.JLabel(PlainText.plain(keyPrompt(chosen())));
-            // the own-model provider's address and model names: one panel,
-            // the same one Options shows, in force only while that provider
-            // is the one picked above it
-            local = new org.nmox.studio.rack.service.KvasirLocalPanel();
-            local.setTypedKey(field::getPassword);
-            keyCheck = org.nmox.studio.core.util.PlainDialogs.plain("", "API key check");
-
-            javax.swing.JPanel keys = new javax.swing.JPanel(new java.awt.GridLayout(0, 1, 0, 6));
-            keys.add(new javax.swing.JLabel("Which AI answers KVASIR (every face follows this choice):"));
-            keys.add(provider);
-            keys.add(keyLabel);
-            keys.add(field);
-            keys.add(keyCheck);
-            keys.add(forget);
-            keys.add(new javax.swing.JLabel(
-                    "Leave the key blank to keep the one already stored. Keys live in the OS keychain, never in plain text."));
-            panel = new javax.swing.JPanel(new BorderLayout(0, 12));
-            panel.add(keys, BorderLayout.PAGE_START);
-            panel.add(local, BorderLayout.CENTER);
-
-            local.setOnChange(this::settle);
-            field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-                @Override
-                public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                    settle();
-                }
-
-                @Override
-                public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                    settle();
-                }
-
-                @Override
-                public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                    settle();
-                }
-            });
-            provider.addActionListener(e -> {
-                keyLabel.setText(PlainText.plain(keyPrompt(chosen())));
-                // one field serves four providers. Whatever was typed in it
-                // was typed for the provider shown at the time, and so was
-                // the "forget" tick: neither follows the choice to another
-                // provider (a Claude key typed, then ChatGPT picked, then
-                // OK, used to store the Claude key as the ChatGPT key)
-                field.setText("");
-                forget.setSelected(false);
-                local.setActive(chosen() == KvasirProvider.LOCAL);
-                settle();
-            });
-            local.setActive(chosen() == KvasirProvider.LOCAL);
-            settle();
-        }
-
-        KvasirProvider chosen() {
-            return providers[provider.getSelectedIndex()];
-        }
-
-        /** Whether OK may be pressed: the own-model fields are lawful if in force, and the key can be sent. */
-        boolean valid() {
-            char[] typed = field.getPassword();
-            try {
-                return (chosen() != KvasirProvider.LOCAL || local.refusal().isEmpty())
-                        && org.nmox.studio.rack.engine.KvasirLocal.keyRefusal(typed).isEmpty();
-            } finally {
-                Arrays.fill(typed, '\0');
-            }
-        }
-
-        private void settle() {
-            char[] typed = field.getPassword();
-            keyCheck.setText(org.nmox.studio.rack.engine.KvasirLocal.keyRefusal(typed).orElse(""));
-            Arrays.fill(typed, '\0');
-            onValidity.run();
-        }
-    }
-
-    /**
-     * Stores (or forgets) a key off the paint thread, on the key lane, and
-     * then says on the LCD what state that leaves the provider in. The
-     * array is wiped here. {@code keyServer} is the own-model server the
-     * key was typed for, captured when OK was pressed.
-     */
-    org.openide.util.RequestProcessor.Task storeKey(KvasirProvider chosen, char[] entered,
-            boolean drop, String keyServer) {
-        org.openide.util.RequestProcessor.Task task = KEY_LANE.post(() -> {
-            try {
-                if (drop) {
-                    KvasirKeys.delete(chosen);
-                } else if (entered.length > 0 && chosen == KvasirProvider.LOCAL) {
-                    KvasirKeys.saveLocalFor(keyServer, entered);
-                } else if (entered.length > 0) {
-                    KvasirKeys.save(chosen, entered);
-                }
-            } finally {
-                Arrays.fill(entered, '\0');
-            }
-            if (chosen == KvasirProvider.LOCAL) {
-                // a key is optional there; what makes it ready is the address
-                Optional<String> notReady = chosen.notReady();
-                onEdt(() -> {
-                    if (notReady.isPresent()) {
-                        refuseSetup(notReady.get());
-                    } else {
-                        lastRefusal = null;
-                        setVerdict(SERVER_SET, RackStyle.LCD_TEXT);
-                    }
-                });
-                return;
-            }
-            boolean has = KvasirKeys.hasKey(chosen);
-            onEdt(() -> setVerdict(has
-                    ? chosen.product().toUpperCase(Locale.ROOT) + " KEY SET — PRESS EXPLAIN"
-                    : NO_KEY, RackStyle.LCD_TEXT));
-        });
-        keySave = task;
-        return task;
-    }
-
-    /** The key field's caption; its two sinks above guard it with PlainText.plain (the markup-render law). */
-    static String keyPrompt(KvasirProvider p) {
-        if (p == KvasirProvider.LOCAL) {
-            return "API key for your own model server, only if it asks for one (stored in the OS keychain):";
-        }
-        return p.vendor() + " API key for " + p.product() + " (stored in the OS keychain):";
+        setVerdict(has ? chosen.product().toUpperCase(Locale.ROOT) + " KEY SET — PRESS EXPLAIN" : NO_KEY, RackStyle.LCD_TEXT);
     }
 
     // ---- the full-text popup (BLACKBOX dialog shape) -----------------------

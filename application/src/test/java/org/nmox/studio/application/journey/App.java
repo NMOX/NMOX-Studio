@@ -78,7 +78,11 @@ final class App implements AutoCloseable {
         Path preferences = userDir.resolve("config/Preferences/org/nmox/NMOX/Studio/rack.properties");
         Files.createDirectories(preferences.getParent());
         boolean opensPages = arguments.contains(OPENS_PAGES);
-        Files.writeString(preferences, "run.openServedPage=" + opensPages + "\n");
+        // a second start finds what the first one stored: until 3.24.31 this line wrote it all away
+        List<String> stored = new ArrayList<>(Files.exists(preferences) ? Files.readAllLines(preferences) : List.of());
+        stored.removeIf(line -> line.startsWith("run.openServedPage="));
+        stored.add("run.openServedPage=" + opensPages);
+        Files.write(preferences, stored);
 
         boolean windows = windows();
         Path program = appDir.resolve("bin").resolve(windows ? "nmoxstudio64.exe" : "nmoxstudio");

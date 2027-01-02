@@ -167,8 +167,10 @@ walkthrough, and a rack wired with a live REPL.
 ## 16:40 — an agent looks over your shoulder
 
 Tools ▸ **Agent Port (MCP)…** starts a loopback-only MCP server with a
-token that exists nowhere but this dialog. **Copy for Claude Code** gives
-the one line to run; for another agent, paste the config into its
+token that exists nowhere but this dialog, until you tick **Keep this address
+and token**: then it is in the system's keychain, and the agent connects again
+tomorrow. **Copy for Claude Code** gives
+the one line to run, in the folder you start Claude Code in; for another agent, paste the config into its
 `.mcp.json`, which then holds the token, so do not commit it. Now the
 agent can ask what is serving, what you have
 open, where `checkout` is declared, and what ran lately — a run you

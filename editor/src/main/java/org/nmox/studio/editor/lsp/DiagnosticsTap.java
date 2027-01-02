@@ -327,7 +327,8 @@ public final class DiagnosticsTap extends FilterInputStream {
             if (!code.isEmpty() && !"null".equals(code)) {
                 message = message + " (" + code + ")";
             }
-            out.add(new DiagnosticsBus.Problem(file, line, message, severity == 1));
+            out.add(new DiagnosticsBus.Problem(file, line, message, severity == 1,
+                    start == null ? 0 : Math.max(0, start.optInt("character", 0)) + 1));
         }
         return out;
     }

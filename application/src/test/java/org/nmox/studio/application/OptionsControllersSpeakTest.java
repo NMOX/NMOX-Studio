@@ -128,6 +128,9 @@ class OptionsControllersSpeakTest {
                     "a command: it asks the typed model server one fixed question and stores nothing. "
                     + "Pressing it from a gate would open a connection; what it tests is held by "
                     + "KvasirLocalPanelTest"),
+            new NotASetting("RackOptionsPanelController.java", "API Key…",
+                    "a command: it opens the dialog that takes the key, which stores it itself, so Options has "
+                    + "nothing to apply; held by KvasirKeyFromSettingsTest"),
             new NotASetting("RackOptionsPanelController.java", "Model server check",
                     "a line the panel writes and the person only reads: the refusal for the address as "
                     + "typed, or the answer to Test Connection. There is nothing in it to change"),

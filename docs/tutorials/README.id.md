@@ -33,6 +33,7 @@ lihat [Panduan pengguna](../user-guide.id.md). Untuk daftar perangkat lengkap li
 | [Papan Tugas dan sprint](task-board.id.md) | Menjalankan kanban dengan jam kerja, standup sekali klik, dan burndown sprint dari satu berkas yang dikomit | ⌥⌘1 |
 | [Tunjukkan ke seisi ruangan](show-it-to-a-room.id.md) | Mempresentasikan, berbagi, dan mengambil tangkapan layar dari dalam IDE — dari Mode presentasi sampai Salin Pohon Proyek sebagai Markdown | Tampilan ▸ Mode presentasi |
 | [KVASIR](kvasir.id.md) | Bertanya kepada AI mengapa sebuah jalannya gagal | Rak → KVASIR |
+| [Model di komputer Anda sendiri](local-model.id.md) | Jawaban tanpa akun dan tanpa kunci, dari model yang berjalan di sini | Pengaturan ▸ Rack & Awan |
 | [Jelaskan apa saja](explain-anything.id.md) | Memakai empat wajah KVASIR: jalannya, kode, tanggapan API, galat basis data | di mana pun ada yang gagal |
 | [Pindah dari Postman](migrating-from-postman.id.md) | Mengimpor koleksi, tangkapan HAR, dan lainnya — rahasia masuk ke gantungan kunci | ⌥⌘8 → Impor… |
 | [Image Kit (Web)](image-kit.id.md) | Memampatkan gambar proyek: JPEG yang lebih kecil, saudara WebP, laporan yang jujur | Berkas ▸ Tambahkan ke Proyek ▸ Image Kit (Web)… |

@@ -544,7 +544,11 @@ public class GitStatusLine implements StatusLineElementProvider {
                                 AskKvasirModel.chosen());
                 if (drafted.status() != org.nmox.studio.rack.engine
                         .KvasirCommitEngine.Status.DRAFTED) {
-                    status(drafted.message());
+                    if (drafted.status() == org.nmox.studio.rack.engine.KvasirCommitEngine.Status.NO_KEY) {
+                        java.awt.EventQueue.invokeLater(() -> KvasirKeySetup.offer(drafted.message(), () -> { }));
+                    } else {
+                        status(drafted.message());
+                    }
                     return;
                 }
                 java.awt.EventQueue.invokeLater(() -> showDraft(drafted.message()));

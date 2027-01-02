@@ -170,6 +170,10 @@ A tool keeps its name, and what it takes and returns may only gain optional
 fields. The port stays read-only; that is a promise to whoever allowed a
 tool once.
 
+The port speaks the protocol's revisions 2025-11-25, 2025-06-18 and 2025-03-26
+(`McpProtocol.VERSIONS`) and answers in the one the agent asks for. One may be
+added. One is taken away only when the specification has taken it away.
+
 ## The Device SPI
 
 `org.nmox.studio.core.spi.device` is compiled into other people's plugins.

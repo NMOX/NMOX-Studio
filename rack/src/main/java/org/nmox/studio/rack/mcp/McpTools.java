@@ -51,6 +51,13 @@ public final class McpTools {
             Function<JSONObject, ToolResult> handler) {
     }
 
+    /** Said by both tools that read the recorder: an agent that ran the tests itself asked for them here. */
+    static final String ONLY_ITS_OWN = "Only what NMOX Studio started: a command you ran "
+            + "in your own shell is not on this record.";
+
+    /** How many findings of each tool are told where nobody says how many. */
+    static final int FINDINGS = 5;
+
     private final List<Tool> tools;
 
     public McpTools(List<Tool> tools) {
@@ -218,6 +225,8 @@ public final class McpTools {
                 .put("device", type("string"))
                 .put("command", type("string"))
                 .put("exitCode", type("integer"))
+                // where it started: one recorder serves every project
+                .put("directory", nullableString())
                 .put("errorLines", arrayOf(type("string"))),
                 req("failed"));
     }
@@ -242,9 +251,10 @@ public final class McpTools {
                 .put("kind", type("string").put("enum",
                         new JSONArray().put("launched").put("ok").put("failed").put("stopped")))
                 .put("text", type("string"))
+                .put("directory", nullableString())
                 .put("durationMs", new JSONObject().put("type", new JSONArray().put("integer").put("null")))
                 .put("exitCode", new JSONObject().put("type", new JSONArray().put("integer").put("null"))),
-                req("at", "device", "kind", "text", "durationMs", "exitCode"));
+                req("at", "device", "kind", "text", "directory", "durationMs", "exitCode"));
         return objectSchema(new JSONObject()
                 .put("events", arrayOf(event))
                 .put("truncated", type("boolean")),
@@ -254,11 +264,14 @@ public final class McpTools {
     private static JSONObject diagnosticsObject() {
         JSONObject finding = objectSchema(new JSONObject()
                 .put("file", type("string"))
+                .put("path", stringType("The file, from the aimed project's folder; absolute where it lies outside."))
                 .put("line", type("integer"))
+                .put("column", stringType("From 1; null where the tool named none.")
+                        .put("type", new JSONArray().put("integer").put("null")))
                 .put("severity", type("string").put("enum",
                         new JSONArray().put("error").put("warning")))
                 .put("message", type("string")),
-                req("file", "line", "severity", "message"));
+                req("file", "path", "line", "column", "severity", "message"));
         JSONObject perTool = objectSchema(new JSONObject()
                 .put("tool", type("string"))
                 .put("count", type("integer"))
@@ -311,8 +324,8 @@ public final class McpTools {
                 new Tool("run_history",
                         "Run history",
                         "What ran lately: the flight recorder's launches and exits "
-                        + "(device, command, exit code, duration), newest first. Pass "
-                        + "\"limit\" (default 20, max 100).",
+                        + "(device, command, folder, exit code, duration), newest first. "
+                        + ONLY_ITS_OWN + " Pass \"limit\" (default 20, max 100).",
                         objectSchema(new JSONObject().put("limit", type("integer").put("description",
                                 "Most events to return (default 20, max 100)."))),
                         historyObject(),
@@ -336,21 +349,26 @@ public final class McpTools {
                         args -> render(liveRuns(defaultRuns()))),
                 new Tool("last_failure",
                         "Last failure",
-                        "The most recent failed run: device, command, exit code, "
-                        + "and up to five lines of its output that say why.",
+                        "The most recent failed run: device, command, folder, exit code, "
+                        + "and up to five lines of its output that say why. "
+                        + ONLY_ITS_OWN,
                         noArgs(),
                         failureObject(),
                         args -> render(lastFailure(defaultFailure()))),
                 new Tool("diagnostics",
                         "Diagnostics",
-                        "What the linters and checkers currently report. Pass "
-                        + "\"file\" to filter to findings whose path contains that "
-                        + "substring.",
-                        objectSchema(new JSONObject().put("file",
-                                stringType("Only findings whose file path contains this substring."))),
+                        "What the linters, the checkers and the language servers of open "
+                        + "files currently report, each with a path to open. Pass \"file\" "
+                        + "to filter to findings whose path contains that substring; "
+                        + "\"limit\" is the most of each tool (default 5, max 100).",
+                        objectSchema(new JSONObject()
+                                .put("file", stringType("Only findings whose path contains this substring."))
+                                .put("limit", type("integer").put("description",
+                                        "Most findings of each tool (default 5, max 100)."))),
                         diagnosticsObject(),
-                        args -> render(diagnostics(defaultDiagnostics(),
-                                args == null ? null : args.optString("file", null)))),
+                        args -> render(diagnostics(defaultAim().get(), defaultDiagnostics(),
+                                args == null ? null : args.optString("file", null),
+                                args == null ? FINDINGS : args.optInt("limit", FINDINGS)))),
                 new Tool("find_symbol",
                         "Find symbol",
                         "Where a name is declared in the aimed project — functions, "
@@ -497,10 +515,15 @@ public final class McpTools {
                     })
                     // a command may carry a key, and last_failure never says it (3.24.28)
                     .put("text", SecretShapes.takenOut(text))
+                    .put("directory", told(e.folder()))
                     .put("durationMs", exit && e.durationMs() >= 0 ? (Object) e.durationMs() : JSONObject.NULL)
                     .put("exitCode", exit ? (Object) FlightRecorder.parseExit(e.text()) : JSONObject.NULL));
         }
         return new JSONObject().put("events", events).put("truncated", truncated);
+    }
+
+    private static Object told(String folder) {
+        return folder == null ? JSONObject.NULL : SecretShapes.takenOut(folder);
     }
 
     static JSONObject liveServers(List<ServingRegistry.Serving> snapshot) {
@@ -590,11 +613,15 @@ public final class McpTools {
                 .put("available", true);
     }
 
-    static JSONObject lastFailure(java.util.Optional<FailureContext> failure) {
+    /** A failed run, and where it started. What goes to KVASIR has no folder in it, so it is beside it here. */
+    record Failure(FailureContext run, String folder) {
+    }
+
+    static JSONObject lastFailure(java.util.Optional<Failure> failure) {
         if (failure.isEmpty()) {
             return new JSONObject().put("failed", false);
         }
-        FailureContext ctx = failure.get();
+        FailureContext ctx = failure.get().run();
         JSONArray lines = new JSONArray();
         ctx.errorLines().forEach(lines::put);
         return new JSONObject()
@@ -602,11 +629,14 @@ public final class McpTools {
                 .put("device", ctx.device())
                 .put("command", ctx.command())
                 .put("exitCode", ctx.exitCode())
+                .put("directory", told(failure.get().folder()))
                 .put("errorLines", lines);
     }
 
-    static JSONObject diagnostics(Map<String, List<DiagnosticsBus.Problem>> byTool,
-            String fileFilter) {
+    static JSONObject diagnostics(File root, Map<String, List<DiagnosticsBus.Problem>> byTool,
+            String fileFilter, int limit) {
+        String wanted = fileFilter == null ? "" : fileFilter.replace('\\', '/');
+        int cap = Math.max(1, Math.min(100, limit));
         JSONArray tools = new JSONArray();
         int total = 0;
         for (Map.Entry<String, List<DiagnosticsBus.Problem>> e : byTool.entrySet()) {
@@ -615,19 +645,19 @@ public final class McpTools {
             // bus, and a JSON server reports on a malformed secrets.json
             List<DiagnosticsBus.Problem> matches = e.getValue().stream()
                     .filter(p -> !TextSearch.isSecretBearing(p.file().getName()))
-                    .filter(p -> fileFilter == null || fileFilter.isBlank()
-                            || p.file().getPath().contains(fileFilter))
+                    .filter(p -> wanted.isBlank() || p.file().getPath().replace('\\', '/').contains(wanted))
                     .toList();
             if (matches.isEmpty()) {
                 continue;
             }
             total += matches.size();
             JSONArray findings = new JSONArray();
-            // bounded: five per tool — an agent that wants the rest reads
-            // the files; this tool answers "what is failing"
-            matches.stream().limit(5).forEach(p -> findings.put(new JSONObject()
+            // bounded, and the count says how many there are
+            matches.stream().limit(cap).forEach(p -> findings.put(new JSONObject()
                     .put("file", p.file().getName())
+                    .put("path", fromProject(root, p.file()))
                     .put("line", p.line())
+                    .put("column", p.column() > 0 ? (Object) p.column() : JSONObject.NULL)
                     .put("severity", p.error() ? "error" : "warning")
                     .put("message", SecretShapes.takenOut(p.message()))));
             tools.put(new JSONObject()
@@ -644,6 +674,18 @@ public final class McpTools {
         return out;
     }
 
+    /** A path the agent can open: from the project's folder, as find_symbol and search_text say it, or whole. */
+    static String fromProject(File root, File file) {
+        if (root != null) {
+            java.nio.file.Path from = root.toPath().toAbsolutePath().normalize();
+            java.nio.file.Path at = file.toPath().toAbsolutePath().normalize();
+            if (at.startsWith(from)) {
+                return from.relativize(at).toString().replace('\\', '/');
+            }
+        }
+        return file.getAbsolutePath();
+    }
+
     static JSONObject rackDevices(List<RackDevice> devices) {
         JSONArray names = new JSONArray();
         for (RackDevice d : devices) {
@@ -656,10 +698,10 @@ public final class McpTools {
             List<ServingRegistry.Serving> servings,
             List<LiveRuns.Run> runs,
             String activeFile,
-            java.util.Optional<FailureContext> failure,
+            java.util.Optional<Failure> failure,
             Map<String, List<DiagnosticsBus.Problem>> diags) {
         JSONObject project = projectState(aim);
-        JSONObject diagnostics = diagnostics(diags, null);
+        JSONObject diagnostics = diagnostics(aim.get(), diags, null, FINDINGS);
         JSONObject failObj = lastFailure(failure);
         return new JSONObject()
                 .put("project", project.get("project"))
@@ -694,10 +736,20 @@ public final class McpTools {
         return LiveRuns.live();
     }
 
-    private static java.util.Optional<FailureContext> defaultFailure() {
+    private static java.util.Optional<Failure> defaultFailure() {
         File dir = RackService.getDefault().getRack().getProjectDir();
-        return FailureContext.fromRecorder(FlightRecorder.getDefault(),
-                dir == null ? "(no project)" : dir.getName());
+        return failure(FlightRecorder.getDefault(), dir == null ? "(no project)" : dir.getName());
+    }
+
+    static java.util.Optional<Failure> failure(FlightRecorder recorder, String project) {
+        for (int look = 0; ; look++) {
+            FlightRecorder.Event last = recorder.last();
+            var run = FailureContext.fromRecorder(recorder, project);
+            // another run may end between the two readings
+            if (last == recorder.last() || look == 3) {
+                return run.map(of -> new Failure(of, last == null ? null : last.folder()));
+            }
+        }
     }
 
     private static Map<String, List<DiagnosticsBus.Problem>> defaultDiagnostics() {

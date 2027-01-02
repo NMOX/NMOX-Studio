@@ -59,7 +59,12 @@ public final class AskKvasirAction implements ActionListener {
         Document doc = editor.getDocument();
         CodeQuestion preview = new CodeQuestion(
                 fileName(doc), language(doc), selection, "");
+        // before the question, not after it: nobody types one to be told that there is no key
+        KvasirKeySetup.whenReady(() -> ask(preview));
+    }
 
+    /** Asks for the question and opens the conversation with it. */
+    private static void ask(CodeQuestion preview) {
         JTextField question = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField());
         question.getAccessibleContext().setAccessibleName(Bundle.AskKvasirAction_questionField());
         javax.swing.JComboBox<String> model =
@@ -85,7 +90,7 @@ public final class AskKvasirAction implements ActionListener {
         }
         AskKvasirModel.remember(model.getSelectedIndex());
         CodeQuestion q = new CodeQuestion(preview.fileName(), preview.language(),
-                selection, question.getText().trim());
+                preview.code(), question.getText().trim());
 
         // one conversation per Ask: the subject is fixed, follow-ups ride
         // the same disclosure; the dialog runs every send off the EDT (the

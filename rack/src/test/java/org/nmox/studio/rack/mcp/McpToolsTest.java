@@ -27,8 +27,8 @@ class McpToolsTest {
     @Test
     @DisplayName("a finding, a run's name and a server's address are told without the key in them (3.24.28)")
     void nothingElseTellsAKey() {
-        assertThat(McpTools.diagnostics(Map.of("TYPES", List.of(new org.nmox.studio.rack.engine.DiagnosticsBus.Problem(new File("/p/src/a.ts"), 3,
-                "Type '\"ghp_abcdefghijklmnop1234\"' is not assignable to type 'number'.", true))), null).toString())
+        assertThat(McpTools.diagnostics(null, Map.of("TYPES", List.of(new org.nmox.studio.rack.engine.DiagnosticsBus.Problem(new File("/p/src/a.ts"), 3,
+                "Type '\"ghp_abcdefghijklmnop1234\"' is not assignable to type 'number'.", true))), null, 5).toString())
                 .contains("is not assignable").doesNotContain("ghp_");
         org.nmox.studio.core.spi.LiveRuns.Run run = new org.nmox.studio.core.spi.LiveRuns.Run("r", "deploy --token hunter2-secret", () -> { });
         assertThat(McpTools.liveRuns(List.of(run)).toString()).contains("deploy").doesNotContain("hunter2");
@@ -272,7 +272,7 @@ class McpToolsTest {
         assertThat(McpTools.lastFailure(Optional.empty()).getBoolean("failed")).isFalse();
         var ctx = new FailureContext("VERITAS", "npm test", 1,
                 List.of("FAIL src/a.test.js", "Expected 2, got 3"), "demo", 120L);
-        JSONObject s = McpTools.lastFailure(Optional.of(ctx));
+        JSONObject s = McpTools.lastFailure(Optional.of(new McpTools.Failure(ctx, "/work/demo")));
         assertThat(s.getBoolean("failed")).isTrue();
         assertThat(s.getString("device")).isEqualTo("VERITAS");
         assertThat(s.getInt("exitCode")).isEqualTo(1);
@@ -283,19 +283,80 @@ class McpToolsTest {
     @Test
     @DisplayName("diagnostics counts per tool, caps at five, and totals")
     void diagnostics() {
-        assertThat(Texts.of(McpTools.diagnostics(Map.of(), null)))
+        assertThat(Texts.of(McpTools.diagnostics(null, Map.of(), null, 5)))
                 .contains("every tool that has run is clean");
         List<DiagnosticsBus.Problem> many = new java.util.ArrayList<>();
         for (int i = 0; i < 8; i++) {
             many.add(new DiagnosticsBus.Problem(new File("a" + i + ".js"), i,
                     "issue " + i, true));
         }
-        JSONObject s = McpTools.diagnostics(Map.of("eslint", many), null);
+        JSONObject s = McpTools.diagnostics(null, Map.of("eslint", many), null, 5);
         assertThat(s.getInt("totalFindings")).isEqualTo(8);
         JSONObject tool = s.getJSONArray("tools").getJSONObject(0);
         assertThat(tool.getInt("count")).isEqualTo(8);
         // bounded: five shown, the rest are a file-read away
         assertThat(tool.getJSONArray("findings").length()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("two findings in files of one name are told apart: a path from the project, a column, and as many as asked for (3.24.31)")
+    void diagnosticsCanBeActedOn(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+        File project = dir.resolve("shop").toFile();
+        List<DiagnosticsBus.Problem> found = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            found.add(new DiagnosticsBus.Problem(new File(project, "packages/p" + i + "/src/index.ts"), 3, "broken", true, i));
+        }
+        found.add(new DiagnosticsBus.Problem(dir.resolve("shop-two/index.ts").toFile(), 1, "elsewhere", false));
+        Map<String, List<DiagnosticsBus.Problem>> byTool = Map.of("TYPES", found);
+
+        org.json.JSONArray told = McpTools.diagnostics(project, byTool, null, 100).getJSONArray("tools").getJSONObject(0).getJSONArray("findings");
+        assertThat(told.length()).isEqualTo(9);
+        JSONObject second = told.getJSONObject(1);
+        assertThat(second.getString("file")).isEqualTo("index.ts");
+        assertThat(second.getString("path")).isEqualTo("packages/p1/src/index.ts");
+        assertThat(new File(project, second.getString("path"))).isEqualTo(found.get(1).file());
+        assertThat(second.getInt("column")).isEqualTo(1);
+        assertThat(told.getJSONObject(0).isNull("column")).as("nobody named one").isTrue();
+        assertThat(told.getJSONObject(8).getString("path")).as("a folder whose name only begins like the project's")
+                .isEqualTo(found.get(8).file().getAbsolutePath());
+
+        JSONObject again = McpTools.diagnostics(project, byTool, second.getString("path"), 5);
+        assertThat(again.getInt("totalFindings")).as("the path that was told is a filter").isEqualTo(1);
+        assertThat(McpTools.diagnostics(project, byTool, "p1\\src\\index.ts", 5).getInt("totalFindings")).as("written the Windows way").isEqualTo(1);
+        assertThat(Texts.of(again)).contains("packages/p1/src/index.ts:3:1 error").doesNotContain("p2");
+        assertThat(Texts.of(McpTools.diagnostics(project, byTool, "packages/p0", 5))).contains("packages/p0/src/index.ts:3 error");
+        assertThat(McpTools.diagnostics(project, byTool, null, 0).getJSONArray("tools").getJSONObject(0).getJSONArray("findings").length()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a run says in which folder it started, so a failure of another project is not taken for this one's (3.24.31)")
+    void whereItRan() {
+        JSONObject failed = McpTools.lastFailure(Optional.of(new McpTools.Failure(
+                new FailureContext("VERITAS", "npm test", 1, List.of("boom"), "shop", 1L), "/work/blog")));
+        assertThat(failed.getString("directory")).isEqualTo("/work/blog");
+        assertThat(Texts.of(failed)).contains("Folder: /work/blog");
+        JSONObject unknown = McpTools.lastFailure(Optional.of(new McpTools.Failure(
+                new FailureContext("VERITAS", "npm test", 1, List.of("boom"), "shop", 1L), null)));
+        assertThat(unknown.isNull("directory")).isTrue();
+        assertThat(Texts.of(unknown)).doesNotContain("Folder");
+        var kind = org.nmox.studio.rack.engine.FlightRecorder.Kind.LAUNCH;
+        JSONObject history = McpTools.runHistory(List.of(
+                new org.nmox.studio.rack.engine.FlightRecorder.Event(1, "VERITAS", kind, "npm test", -1, "/work/blog"),
+                new org.nmox.studio.rack.engine.FlightRecorder.Event(2, "VERITAS", kind, "npm test", -1)), 20);
+        assertThat(history.getJSONArray("events").getJSONObject(1).getString("directory")).isEqualTo("/work/blog");
+        assertThat(history.getJSONArray("events").getJSONObject(0).isNull("directory")).as("recorded before 3.24.31").isTrue();
+        assertThat(Texts.of(history)).contains("npm test in /work/blog");
+    }
+
+    @Test
+    @DisplayName("an agent that ran the tests itself is told that they are not on this record (3.24.31)")
+    void whoseRunsTheyAre() {
+        for (String tool : List.of("run_history", "last_failure")) {
+            assertThat(McpTools.production().byName(tool).description()).as(tool).contains("a command you ran in your own shell is not");
+        }
+        String first = new JSONObject(McpProtocol.handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}", McpTools.production(), "1"))
+                .getJSONObject("result").getString("instructions");
+        assertThat(first).contains("not what you ran in your own shell").contains("nmox <file>:<line>");
     }
 
     @Test
@@ -305,13 +366,13 @@ class McpToolsTest {
         var user = new DiagnosticsBus.Problem(new File("src/user.js"), 9, "y", false);
         Map<String, List<DiagnosticsBus.Problem>> byTool =
                 Map.of("eslint", List.of(cart, user));
-        JSONObject filtered = McpTools.diagnostics(byTool, "cart");
+        JSONObject filtered = McpTools.diagnostics(null, byTool, "cart", 5);
         assertThat(filtered.getInt("totalFindings")).isEqualTo(1);
         assertThat(filtered.getJSONArray("tools").getJSONObject(0)
                 .getJSONArray("findings").getJSONObject(0).getString("file"))
                 .isEqualTo("cart.js");
         // a filter matching nothing is an honest empty, distinct from "clean"
-        JSONObject none = McpTools.diagnostics(byTool, "nowhere");
+        JSONObject none = McpTools.diagnostics(null, byTool, "nowhere", 5);
         assertThat(none.getInt("totalFindings")).isZero();
         assertThat(Texts.of(none)).isEqualTo("No findings match that filter.");
     }
@@ -325,8 +386,8 @@ class McpToolsTest {
                         ServingRegistry.Kind.WEB, new File("/tmp/proj"))),
                 List.of(new LiveRuns.Run("ide-run:/tmp/proj#1", "Run \u2014 proj", () -> { })),
                 "/tmp/proj/src/app.js",
-                Optional.of(new FailureContext("VERITAS", "npm test", 1,
-                        List.of("boom"), "proj", 1L)),
+                Optional.of(new McpTools.Failure(new FailureContext("VERITAS", "npm test", 1,
+                        List.of("boom"), "proj", 1L), "/tmp/proj")),
                 Map.of("eslint", List.of(new DiagnosticsBus.Problem(
                         new File("a.js"), 1, "x", true))));
         assertThat(s.getString("project")).isEqualTo("proj");

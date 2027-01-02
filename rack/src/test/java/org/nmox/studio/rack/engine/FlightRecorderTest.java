@@ -158,6 +158,26 @@ class FlightRecorderTest {
     }
 
     @Test
+    @DisplayName("each event carries the folder its run started in, through the journal too; a line of 3.24.30 has none (3.24.31)")
+    void whereItStarted(@org.junit.jupiter.api.io.TempDir java.io.File dir) {
+        FlightRecorder rec = new FlightRecorder(now::get);
+        rec.launched("VERITAS", "$ npm test", new java.io.File(dir, "shop"));
+        rec.launched("FORGE", "$ npm run build", new java.io.File(dir, "blog"));
+        rec.line("VERITAS", "boom", true);
+        rec.line("FORGE", "[exit 0]", false);
+        rec.line("VERITAS", "[exit 1]", true);
+        rec.launched("FORGE", "$ npm run build", null);
+        rec.line("FORGE", "[exit 143] stopped", false);
+        String shop = new java.io.File(dir, "shop").getAbsolutePath();
+        String blog = new java.io.File(dir, "blog").getAbsolutePath();
+        assertThat(rec.timeline()).extracting(FlightRecorder.Event::folder).containsExactly(shop, blog, shop, blog, shop, null, null);
+        for (FlightRecorder.Event e : rec.timeline()) {
+            assertThat(FlightRecorder.eventFromJson(FlightRecorder.eventToJson(e))).isEqualTo(e);
+        }
+        assertThat(FlightRecorder.eventFromJson("{\"at\":1,\"device\":\"A\",\"kind\":\"LAUNCH\",\"text\":\"x\",\"ms\":-1}").folder()).isNull();
+    }
+
+    @Test
     @DisplayName("A corrupt journal line is skipped, not fatal")
     void corruptJournalLineSkipped(@org.junit.jupiter.api.io.TempDir java.io.File dir) throws Exception {
         java.io.File journal = new java.io.File(dir, "flight.jsonl");
@@ -227,5 +247,22 @@ class FlightRecorderTest {
         assertThat(rec.last().kind()).isEqualTo(FlightRecorder.Kind.STOPPED);
         assertThat(KvasirClient.FailureContext.fromRecorder(rec, "p"))
                 .as("the user's own stop is not a failure to diagnose").isEmpty();
+    }
+
+    @Test
+    @DisplayName("two runs of one device in two folders: no folder is named until they have ended, rather than the wrong one")
+    void twoRunsInTwoFolders(@org.junit.jupiter.api.io.TempDir java.io.File dir) {
+        FlightRecorder rec = new FlightRecorder(() -> 1L);
+        java.io.File shop = new java.io.File(dir, "shop");
+        java.io.File blog = new java.io.File(dir, "blog");
+        rec.launched("RUN", "$ npm run a", shop);
+        rec.launched("RUN", "$ npm run b", blog);
+        rec.line("RUN", "[exit 1]", true);
+        rec.launched("RUN", "$ npm run b", blog);
+        rec.launched("RUN", "$ npm run b", blog);
+        rec.line("RUN", "[exit 1]", true);
+        String later = blog.getAbsolutePath();
+        assertThat(rec.timeline()).extracting(FlightRecorder.Event::folder)
+                .containsExactly(shop.getAbsolutePath(), null, null, later, later, later);
     }
 }

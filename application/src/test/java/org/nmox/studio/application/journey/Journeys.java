@@ -40,6 +40,7 @@ final class Journeys {
     static {
         INSTALLS.put("formatted", Journeys::formatted);
         INSTALLS.put("tested-php", Journeys::testedPhp);
+        INSTALLS.put("agent-client", Journeys::agentClient);
         ALONE.put("mistyped", Journeys::mistyped);
         ALONE.put("network-folder", Journeys::networkFolder);
         ALONE.put("updated", Updated::updated);
@@ -62,6 +63,7 @@ final class Journeys {
         ALL.put("saved-and-seen", Journeys::savedAndSeen);
         ALL.put("no-tools", Journeys::noTools);
         ALL.put("real-repository", Journeys::realRepository);
+        ALL.put("agent-tomorrow", Journeys::agentTomorrow);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -875,7 +877,7 @@ final class Journeys {
     private static void noKeychain(Runner.Stage stage) throws Exception {
         String key = "journey-key-" + java.util.UUID.randomUUID();
         String kvasir = "tab:RackTopComponent/KVASIR";
-        String asks = "dialog:KVASIR \u2014 provider and API key";
+        String asks = "dialog:KVASIR \u2014 AI and API key";
         Path project = Fixtures.hostile(stage.work(), DEVICES);
         Fixtures.standIns(stage.work());
         try (App app = stage.start("--aim", project.toString())) {
@@ -903,7 +905,7 @@ final class Journeys {
     }
 
     private static final String KVASIR = "tab:RackTopComponent/KVASIR";
-    private static final String KEY_DIALOG = "KVASIR \u2014 provider and API key";
+    private static final String KEY_DIALOG = "KVASIR \u2014 AI and API key";
     private static final String MASTER = "Enter Master Password";
     private static final String FORGET_ALL = "Delete All Saved Secrets";
 
@@ -1029,6 +1031,112 @@ final class Journeys {
     private static void hasKey(App app, Journal journal, boolean has) throws Exception {
         journal.await(has ? "it has the key" : "it has no key", 30, () -> said(app, KVASIR).contains(has ? "KEY SET" : "NO API KEY"));
         app.picture("key");
+    }
+
+    // ---- an agent, and the day after -----------------------------------
+
+    private static final String AGENT_PORT = "Agent Port (MCP)";
+
+    /**
+     * Open the Agent Port, tick the two boxes, end the IDE and start it
+     * again: what the agent was given on the first day is right on the
+     * second, and wrong once the box was cleared. The address and the token
+     * are read where a person copies them from. The platform's own password
+     * store stands in for the system's keychain, which is a person's.
+     */
+    private static void agentTomorrow(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        String password = "correct horse";
+        Path project = Fixtures.hostile(stage.work(), DEVICES);
+        Fixtures.standIns(stage.work());
+        String[] given = new String[2];
+        behindThePassword(stage, project, List.of(app -> {
+            agentPort(app, journal);
+            System.arraycopy(given(app), 0, given, 0, given.length);
+            Journal.check(answers(given, "ping") == 200, "the agent cannot connect on the first day");
+            Journal.check(answers(new String[]{given[0], given[1] + "x"}, "ping") == 401, "a wrong token is answered");
+            app.picture("until-it-quits");
+            app.ask("act", "dialog:" + AGENT_PORT, "check box", "Keep this address and token");
+            master(app, journal, password);
+            journal.await("the address and the token are kept", 30, () -> answered(app, "address and token kept"));
+            app.ask("act", "dialog:" + AGENT_PORT, "check box", "Start when NMOX Studio starts");
+            app.picture("kept");
+            app.ask("act", "dialog:" + AGENT_PORT, "push button", "Close");
+            journal.await("the dialog is closed", 20, () -> titles(app).isEmpty());
+        }, app -> {
+            master(app, journal, password);
+            journal.await("the agent connects with what it was given the day before", 60, () -> answers(given, "ping") == 200);
+            agentPort(app, journal);
+            app.picture("the-day-after");
+            app.ask("act", "dialog:" + AGENT_PORT, "check box", "Keep this address and token");
+            journal.await("they are forgotten", 30, () -> answered(app, "address and token forgotten"));
+            app.ask("act", "dialog:" + AGENT_PORT, "push button", "Close");
+            journal.await("the dialog is closed", 20, () -> titles(app).isEmpty());
+        }, app -> {
+            agentPort(app, journal); // asked for, for nothing starts it now
+            String[] now = given(app);
+            Journal.check(answers(now, "ping") == 200, "the port of the third day does not answer its own token");
+            Journal.check(answers(new String[]{now[0], given[1]}, "ping") == 401, "the token that was forgotten is still answered");
+            app.ask("act", "dialog:" + AGENT_PORT, "push button", "Stop Agent Port");
+            journal.await("the port is closed", 20, () -> titles(app).isEmpty());
+        }));
+    }
+
+    /**
+     * The official clients of the day, the one of the handshake and the one
+     * that looks for a newer server first, connect with what the dialog
+     * shows and use all the port offers ({@code scripts/agent-port-walk.mjs}).
+     */
+    private static void agentClient(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path walk = Path.of("scripts/agent-port-walk.mjs").toAbsolutePath();
+        Path project = Fixtures.agent(stage.work());
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            agentPort(app, journal);
+            String[] given = given(app);
+            String said = Outside.run(Map.of("NMOX_MCP_URL", given[0], "NMOX_MCP_TOKEN", given[1], "NMOX_WALK_LISTEN_MS", "1000",
+                    "NODE_PATH", project.resolve("node_modules").toString()), stage.work(), project, "node", walk.toString(), "shop.js");
+            said.lines().forEach(journal::note);
+            Journal.check(said.contains("WALK CLEAN"), "the walk did not say that it was clean");
+            Journal.check(said.contains("official clients: "), "it does not say which clients they were");
+            app.picture("connected");
+        }
+    }
+
+    /** What the window says under its boxes. The status line is a folder's that waits for trust. */
+    private static boolean answered(App app, String words) throws Exception {
+        return shown(app, "dialog:" + AGENT_PORT).stream().anyMatch(text -> text.contains(words));
+    }
+
+    /** The address and the token, read where a person copies them from. */
+    private static String[] given(App app) throws Exception {
+        String config = app.ask("dialogs").stream().map(Wire::fields).filter(d -> d.get(0).equals(AGENT_PORT)).findFirst().orElseThrow().get(1);
+        String[] given = new String[2];
+        for (int i = 0; i < given.length; i++) {
+            Matcher said = Pattern.compile(i == 0 ? "\"url\": \"([^\"]+)\"" : "Bearer ([^\"]+)\"").matcher(config);
+            Journal.check(said.find(), "the dialog does not say " + (i == 0 ? "the address" : "the token"));
+            given[i] = said.group(1);
+        }
+        return given;
+    }
+
+    private static void agentPort(App app, Journal journal) throws Exception {
+        app.ask("press", "Tools", "org.nmox.studio.rack.mcp.AgentPortAction");
+        journal.await("the Agent Port's dialog opens", 30, () -> titles(app).contains(AGENT_PORT));
+    }
+
+    /** What the port says to one request of an agent's, or 0 where nobody listens. */
+    private static int answers(String[] given, String method) throws InterruptedException {
+        try {
+            return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(given[0])).timeout(Duration.ofSeconds(20))
+                    .header("Content-Type", "application/json").header("Accept", "application/json, text/event-stream")
+                    .header("Authorization", "Bearer " + given[1])
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\"}")).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode();
+        } catch (IOException nobody) {
+            return 0;
+        }
     }
 
     // ---- a language chosen, and the start after it --------------------

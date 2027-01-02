@@ -284,10 +284,25 @@ class AgentPortKeepTest {
     @Test
     @DisplayName("the note under the boxes says what each ticked box does, and nothing when neither is")
     void keepNoteIsHonest() {
-        assertThat(AgentPortAction.keepNote(false, false)).isEmpty();
-        assertThat(AgentPortAction.keepNote(false, true)).isEmpty();
+        assertThat(AgentPortAction.keepNote(false, false)).contains("until NMOX Studio quits").contains("Tick both boxes");
+        assertThat(AgentPortAction.keepNote(false, true)).contains("until NMOX Studio quits");
         assertThat(AgentPortAction.keepNote(true, false)).contains("system keychain").doesNotContain("starts with");
         assertThat(AgentPortAction.keepNote(true, true)).contains("system keychain").contains("starts with NMOX Studio");
+    }
+
+    /**
+     * Found by the journey {@code agent-tomorrow}: a notice of more weight held
+     * the status line, so "kept for this session only" was said to nobody.
+     */
+    @Test
+    @DisplayName("what the window answers stands in the window, as text and wrapped")
+    void answersInTheWindow() {
+        AgentPortAction.Answers answers = new AgentPortAction.Answers();
+        answers.say("for this <b>session</b> only");
+        assertThat(answers.line.getText()).contains("for this &lt;b&gt;session&lt;/b&gt; only").doesNotContain("<b>")
+                .startsWith("<html><body width=" + AgentPortAction.LABEL_WIDTH);
+        answers.say(Bundle.AgentPortAction_forgottenButThere());
+        assertThat(answers.line.getPreferredSize().width).as("no wider than what stands above it").isLessThanOrEqualTo(AgentPortAction.LABEL_WIDTH + 20);
     }
 
     // ---- stand-ins ---------------------------------------------------------

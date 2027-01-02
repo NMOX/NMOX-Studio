@@ -7,9 +7,12 @@
 // its file), prompts, completion, logging. Every step prints OK or FAIL
 // with the port's own words; the refusal steps expect the port's own error
 // and count an ANSWER as the surprise. The exit code is the number of
-// surprises, so a CI job (or the next shift) can read the walk.
+// surprises, so a CI job can read the walk: the journey agent-client does it
+// every night with the clients of that day, and prints their versions. The
+// second client is the newer package: it looks for a server without a
+// handshake first and has to begin again with this one.
 //
-//   mkdir -p /tmp/nmox-walk && cd /tmp/nmox-walk && npm i @modelcontextprotocol/sdk@1
+//   mkdir -p /tmp/nmox-walk && cd /tmp/nmox-walk && npm i @modelcontextprotocol/sdk @modelcontextprotocol/client
 //   NMOX_MCP_URL=http://127.0.0.1:PORT/mcp NMOX_MCP_TOKEN=... \
 //     NODE_PATH=/tmp/nmox-walk/node_modules node scripts/agent-port-walk.mjs [file-to-touch]
 //
@@ -24,7 +27,9 @@ const require = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + "/
 const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
 const { StreamableHTTPClientTransport } = require("@modelcontextprotocol/sdk/client/streamableHttp.js");
 const { ResourceUpdatedNotificationSchema, LoggingMessageNotificationSchema } = require("@modelcontextprotocol/sdk/types.js");
-import { appendFileSync, existsSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+const versionOf = name => { try { return JSON.parse(readFileSync(process.env.NODE_PATH + "/@modelcontextprotocol/" + name + "/package.json", "utf8")).version; } catch { return "none"; } };
+console.log("official clients: sdk " + versionOf("sdk") + ", client " + versionOf("client"));
 
 const url = process.env.NMOX_MCP_URL, token = process.env.NMOX_MCP_TOKEN;
 if (!url || !token) { console.log("NO-URL-OR-TOKEN: set NMOX_MCP_URL and NMOX_MCP_TOKEN"); process.exit(2); }
@@ -52,7 +57,7 @@ const updated = [], logs = [];
 client.setNotificationHandler(ResourceUpdatedNotificationSchema, n => { updated.push(n.params.uri); console.log("     NOTIFIED " + n.params.uri); });
 client.setNotificationHandler(LoggingMessageNotificationSchema, n => { logs.push(n.params); console.log("     LOG " + n.params.level + " [" + n.params.logger + "] " + String(n.params.data).slice(0, 80)); });
 
-await step("initialize", async () => { await client.connect(transport); const v = client.getServerVersion(); return v.name + " " + v.version + "; caps=" + Object.keys(client.getServerCapabilities()).sort().join(","); });
+await step("initialize", async () => { await client.connect(transport); const v = client.getServerVersion(); return v.name + " " + v.version + "; speaking " + (transport.protocolVersion ?? "?") + "; caps=" + Object.keys(client.getServerCapabilities()).sort().join(","); });
 let projectDir = null;
 await step("tools/list", async () => { const t = await client.listTools(); return t.tools.length + " tools: " + t.tools.map(x => x.name).join(" "); });
 await step("tools/call ide_context", async () => { const r = await client.callTool({ name: "ide_context", arguments: {} }); return r.content[0].text.split("\n")[0]; });
@@ -87,5 +92,15 @@ console.log("     listening " + Math.round(listenMs / 1000) + " s for pushes and
 await sleep(listenMs);
 console.log("     pushes: " + updated.join(" ") + " | log messages: " + logs.length + " (levels " + [...new Set(logs.map(l => l.level))].join(",") + ")");
 await step("close", async () => { await client.close(); return "closed"; });
+if (versionOf("client") !== "none") {
+  const newer = require("@modelcontextprotocol/client");
+  const second = new newer.Client({ name: "nmox-agent-port-walk", version: "1.0.0" }, { versionNegotiation: { mode: "auto" } });
+  await step("the newer client looks for a newer server and begins again", async () => {
+    await second.connect(new newer.StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { Authorization: "Bearer " + token } } }));
+    return second.getProtocolEra() + ", " + second.getServerVersion().name;
+  });
+  await step("the newer client's tools/list", async () => { const t = await second.listTools(); if (!t.tools.length) throw new Error("no tools"); return t.tools.length + " tools"; });
+  await step("the newer client closes", async () => { await second.close(); return "closed"; });
+}
 console.log((surprises === 0 ? "WALK CLEAN — " : "WALK NOT CLEAN — ") + steps + " steps, " + surprises + " surprise" + (surprises === 1 ? "" : "s"));
 process.exitCode = surprises === 0 ? 0 : 1;

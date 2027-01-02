@@ -24,6 +24,8 @@ keychain ng OS, o i-export ang environment variable ng provider —
 provider ay para sa bawat mukha ng KVASIR, at nasa
 Mga Pagpipilian ▸ Rack at Cloud pati.
 
+Para gumamit ng modelo sa computer na ito, sundan ang [sarili nitong pahina](local-model.tl.md).
+
 ## Mga hakbang
 
 1. **Magdulot ng pagkabigo.** Magpatakbo ng bagay na nabibigo — build na

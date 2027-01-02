@@ -285,6 +285,28 @@ public final class KvasirLocalPanel extends JPanel {
         typedKey = source == null ? () -> new char[0] : source;
     }
 
+    /** What the three fields say, for a host that has to know whether they are still as they were. */
+    public java.util.List<String> typed() {
+        return java.util.List.of(url.getText(), fast.getText(), deep.getText());
+    }
+
+    /**
+     * Shows what was typed on another of these panels and not saved there.
+     * What is stored stays what it was, so that a save of this panel
+     * writes it.
+     */
+    void continueFrom(KvasirLocalPanel other) {
+        loading = true;
+        try {
+            url.setText(other.url.getText());
+            fast.setText(other.fast.getText());
+            deep.setText(other.deep.getText());
+        } finally {
+            loading = false;
+        }
+        describe();
+    }
+
     /** Called on the paint thread whenever a field changes, so the host can re-ask {@link #refusal()}. */
     public void setOnChange(Runnable listener) {
         onChange = listener == null ? () -> { } : listener;

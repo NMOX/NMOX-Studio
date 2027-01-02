@@ -34,6 +34,7 @@ Geräteliste steht in [devices.md](../devices.md).
 | [Das Aufgaben-Board und Sprints](task-board.de.md) | Ein Kanban mit Stechuhr, Standup per Klick und Sprint-Burndown aus einer eingecheckten Datei führen | ⌥⌘1 |
 | [Vor Publikum zeigen](show-it-to-a-room.de.md) | Aus der IDE heraus vorführen, teilen und Screenshots machen — vom Präsentationsmodus bis zu „Projektbaum als Markdown kopieren“ | Ansicht ▸ Präsentationsmodus |
 | [KVASIR](kvasir.de.md) | Die KI fragen, warum ein Lauf fehlschlug | Rack → KVASIR |
+| [Ein Modell auf Ihrem eigenen Computer](local-model.de.md) | Antworten ohne Konto und ohne Schlüssel, von einem Modell, das hier läuft | Einstellungen ▸ Rack & Cloud |
 | [Alles erklären lassen](explain-anything.de.md) | KVASIRs vier Gesichter nutzen: Läufe, Code, API-Antworten, Datenbankfehler | überall, wo etwas fehlschlägt |
 | [Umstieg von Postman](migrating-from-postman.de.md) | Sammlungen, HAR-Mitschnitte und mehr importieren — Geheimnisse wandern in den Schlüsselbund | ⌥⌘8 → Importieren… |
 | [Image Kit (Web)](image-kit.de.md) | Die Bilder eines Projekts pressen: kleinere JPEGs, WebP-Dateien daneben, ehrlicher Bericht | Datei ▸ Zum Projekt hinzufügen ▸ Image Kit (Web)… |

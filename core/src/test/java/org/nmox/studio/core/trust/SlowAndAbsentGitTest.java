@@ -70,7 +70,7 @@ class SlowAndAbsentGitTest {
         CountDownLatch release = new CountDownLatch(1);
         latches.add(release);
         GitWhere.ask = (real, ceiling) -> {
-            asked.incrementAndGet();
+            count(real);
             try {
                 release.await(30, TimeUnit.SECONDS);
             } catch (InterruptedException ex) {
@@ -79,6 +79,13 @@ class SlowAndAbsentGitTest {
             return Answer.of(kind);
         };
         return release;
+    }
+
+    /** Counts a question about this test's own home. One the test before it asked may arrive only now. */
+    private void count(File folder) {
+        if (folder.toPath().startsWith(home)) {
+            asked.incrementAndGet();
+        }
     }
 
     private static Start press(File folder) throws Exception {
@@ -142,7 +149,7 @@ class SlowAndAbsentGitTest {
         Files.delete(folder.toPath().resolve(".git"));
         Files.writeString(folder.toPath().resolve(".git"), "gitdir: " + home.resolve("elsewhere") + "\n");
         GitWhere.ask = (real, ceiling) -> {
-            asked.incrementAndGet();
+            count(real);
             return Answer.of(Kind.SILENT);
         };
 

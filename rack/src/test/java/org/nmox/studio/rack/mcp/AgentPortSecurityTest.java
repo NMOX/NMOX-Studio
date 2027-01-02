@@ -72,6 +72,47 @@ class AgentPortSecurityTest {
     }
 
     @Test
+    @DisplayName("a refusal says in one line which it is and where to look, and never a word of the token (3.24.31)")
+    void refusalsSpeak() throws Exception {
+        String stale = "Bearer " + AgentPort.newToken();
+        var old = http.send(req().header("Authorization", stale).POST(HttpRequest.BodyPublishers.ofString(PING)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(old.body()).contains("does not know this token").contains("Keep this address and token").contains("Agent Port (MCP)")
+                .doesNotContain(port.token()).doesNotContain(stale.substring(7));
+        assertThat(old.headers().firstValue("Content-Type").orElse("")).startsWith("text/plain");
+        var page = http.send(req().header("Authorization", "Bearer " + port.token()).header("Origin", "http://evil.example")
+                .POST(HttpRequest.BodyPublishers.ofString(PING)).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(page.body()).contains("Origin").doesNotContain(port.token());
+        var get = http.send(req().header("Authorization", "Bearer " + port.token()).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(get.body()).contains("POST");
+        var head = http.send(req().method("HEAD", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(head.statusCode()).isEqualTo(401);
+        assertThat(head.body()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a version nobody here speaks is 400 in plain words, and a client that began with a newer one may begin again (3.24.31)")
+    void versionHeader() throws Exception {
+        for (String version : List.of("2025-03-26", "2025-06-18", "2025-11-25")) {
+            assertThat(with(version, PING).statusCode()).as(version).isEqualTo(200);
+        }
+        for (String version : List.of("2026-07-28", "2024-11-05", "nonsense")) {
+            var no = with(version, PING);
+            assertThat(no.statusCode()).as(version).isEqualTo(400);
+            assertThat(no.body()).as("a JSON-RPC error would be read as a newer server's").startsWith("This Agent Port").contains("initialize", "2025-11-25");
+            assertThat(with(version, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}").statusCode()).isEqualTo(200);
+            assertThat(with(version, "{\"id\":1,\"method\":\"tools/list\",\"params\":{\"method\":\"initialize\"}}").statusCode()).isEqualTo(400);
+        }
+        assertThat(with("2025-03-26", "[" + PING + "]").body()).startsWith("[");
+        assertThat(with("2025-11-25", "[" + PING + "]").body()).contains("-32600");
+    }
+
+    private HttpResponse<String> with(String version, String body) throws Exception {
+        return http.send(req().header("Authorization", "Bearer " + port.token()).header("MCP-Protocol-Version", version)
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
     @DisplayName("An Origin header is refused outright — the rebinding defense")
     void originRefused() throws Exception {
         var r = http.send(req()

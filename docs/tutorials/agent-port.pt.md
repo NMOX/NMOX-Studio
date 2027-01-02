@@ -49,6 +49,31 @@ O bloco contém o token, então não faça commit dele: um `.mcp.json` na pasta
 de um projeto costuma ir para o git. A linha para o Claude Code guarda o
 token em `~/.claude.json`, na sua pasta pessoal e só para este projeto.
 
+Execute essa linha na pasta em que você inicia o Claude Code, porque ela vale
+para essa pasta. Se o Claude Code disser que `nmox-studio` já existe, execute antes
+`claude mcp remove nmox-studio`. Para um agente que ainda deve se conectar amanhã,
+marque as duas caixas descritas abaixo antes de copiar.
+
+Outros agentes escrevem a mesma entrada com outras palavras. Escolha o seu na janela,
+e ela mostra a entrada na forma própria desse agente e o arquivo em que ela vai. Cada
+forma foi lida na documentação do agente:
+
+| Agente | Arquivo | Documentação | Lida em |
+|---|---|---|---|
+| VS Code | `~/.copilot/mcp-config.json` | <https://code.visualstudio.com/docs/copilot/reference/mcp-configuration> | 2027-01-01 |
+| Codex | `~/.codex/config.toml` | <https://learn.chatgpt.com/docs/extend/mcp> | 2027-01-01 |
+| Gemini CLI | `~/.gemini/settings.json` | <https://geminicli.com/docs/tools/mcp-server/> | 2027-01-01 |
+| Zed | `settings.json` | <https://zed.dev/docs/ai/mcp> | 2027-01-01 |
+| opencode | `opencode.jsonc` | <https://opencode.ai/docs/mcp-servers/> | 2027-01-01 |
+
+Se o arquivo já tiver entradas, acrescente esta entre elas. Um agente que não está na
+lista e consegue se conectar por HTTP usa o endereço e o cabeçalho de
+*A maioria dos agentes*.
+
+A porta fala as versões 2025-11-25, 2025-06-18 e 2025-03-26 do protocolo e responde na
+que o agente pedir. Um agente que conhece uma mais nova recomeça sozinho em uma mais
+antiga.
+
 O token nunca vai para log. A menos que você peça o contrário, ele existe só
 nessa caixa de diálogo e morre com a porta, então a próxima inicialização tem
 um endereço novo e um token novo. Marque **Manter este endereço e este token**
@@ -77,12 +102,17 @@ valida o esquema contra a saída real) e vem anotada com
 | `live_servers` | Cada servidor de desenvolvimento que a IDE sabe estar servindo, com a URL | — |
 | `live_runs` | Cada comando rodando neste momento (o que o ■ da barra pararia), com a hora em que começou | — |
 | `last_failure` | A execução com falha mais recente: dispositivo, comando, código de saída, até cinco linhas da saída dela que dizem o que deu errado | — |
-| `diagnostics` | O que os linters e verificadores estão apontando agora | `file` (filtro por trecho) |
+| `diagnostics` | O que os linters e verificadores estão apontando agora: cada achado com seu `path` a partir da pasta do projeto, sua linha e sua coluna | `file` (filtro por trecho), `limit` |
 | `find_symbol` | Onde um nome é declarado — o mesmo índice de Ir para o símbolo (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | A estrutura de um arquivo — os próprios itens do Navegador (⌘7) | `file` |
 | `search_text` | Linhas que contêm um literal, sem diferenciar maiúsculas, com limite e cada corte informado; arquivos `.env` e `.mcp.json`, arquivos rc de gerenciadores de pacotes, as variáveis e o estado do Terraform e chaves privadas nunca são pesquisados | `query`, `limit` |
 | `editor_state` | O arquivo em edição (a aba de editor em foco, senão a que aparece na área do editor) e cada aba aberta, com as não salvas marcadas | — |
 | `rack_devices` | Os dispositivos montados no rack de tarefas, em ordem | — |
+
+Uma resposta sobre uma execução informa em `directory` a pasta em que ela começou.
+A IDE conhece as execuções que ela mesma iniciou; o que um agente executa no próprio
+shell não está entre elas. Para mostrar um lugar a você, o agente executa
+`nmox <file>:<line>` nesse shell, e o arquivo se abre no editor.
 
 Toda lista tem limite e diz isso: `find_symbol` e `outline` informam um
 índice parcial, `search_text` informa `truncated` só quando existe mais
@@ -195,7 +225,7 @@ enquanto ele escuta e as mensagens de log chegam.
 
 | Você faz | A porta diz |
 |--------|---------------|
-| Chama sem o token, ou com um vencido | `401` — mais nada, nem a lista de ferramentas |
+| Chama sem o token, ou com um vencido | `401` e uma linha que diz onde está o token que vale; nem mesmo a lista de ferramentas |
 | Chama de uma página num navegador (qualquer `Origin`) | `403` |
 | Um `GET` simples | `405` — a porta não é uma página; só o `GET` SSE (com `Accept: text/event-stream`) é atendido, como o stream de assinatura |
 | Assina `nmox://nonesuch`, ou um esquema fora do projeto | JSON-RPC `-32002` (recurso não encontrado) |

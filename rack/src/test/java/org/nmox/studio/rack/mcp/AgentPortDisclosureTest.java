@@ -64,7 +64,7 @@ class AgentPortDisclosureTest {
     @Test
     @DisplayName("the button that keeps the token out of the project is first, and the sentence above the block says not to commit it (3.24.28)")
     void theBlockIsNotForACommit() throws Exception {
-        assertThat(AgentPortAction.disclosureHtml(57511, TOOLS)).contains("It holds the token, so do not commit it:")
+        assertThat(AgentPortAction.disclosureHtml(57511, TOOLS)).contains("The text holds the token, so do not commit it:")
                 .contains("For Claude Code, use the first button below");
         String source = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/org/nmox/studio/rack/mcp/AgentPortAction.java"));
         assertThat(source.indexOf("buttons.add(copyClaude)")).isPositive().isLessThan(source.indexOf("buttons.add(copy)"));

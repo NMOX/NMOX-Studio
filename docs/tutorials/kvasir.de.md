@@ -25,6 +25,8 @@ Sie die Umgebungsvariable des Anbieters —
 Anbieters gilt für jedes Gesicht von KVASIR und steht auch unter
 Optionen ▸ Rack & Cloud.
 
+Für ein Modell auf diesem Computer folgen Sie [der eigenen Seite dazu](local-model.de.md).
+
 ## Schritte
 
 1. **Verursachen Sie einen Fehlschlag.** Führen Sie etwas aus, das
