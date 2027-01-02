@@ -34,6 +34,8 @@ NMOX Studio 自带一个 Model Context Protocol 服务器。任何会说 MCP 的
 claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "Authorization: Bearer TOKEN"
 ```
 
+这段配置里有令牌，所以不要提交它：项目文件夹里的 `.mcp.json` 通常会进入 git。给 Claude Code 的那一行把令牌保存在你主文件夹的 `~/.claude.json` 里，而且只用于这个项目。
+
 令牌从不写入日志。除非你另有要求，它只存在于那个对话框里，并随端口一起失效，所以下一次启动会得到新的地址和新的令牌。勾选 **保留此地址和令牌**，它就会存进系统的钥匙串并被重复使用，端口也不变，因此配置过一次的智能体明天照样能连上；如果那个端口已被别的程序占用，NMOX Studio 会绑定一个新端口，并告诉你。再勾选 **随 NMOX Studio 启动**，端口就会随 IDE 一起启动。取消勾选“保留”会删除钥匙串里的这一条目。**停止 Agent Port** 会结束它；退出 IDE 也会。它监听期间，状态栏上会显示 **⌁ agent port :N** — 能读取你 IDE 的端口永远不会是隐形的；这个标记的提示会统计正在接收流的智能体数量，点一下会重新打开对话框（查看配置，或者停止）。
 
 ## 2. 工具
@@ -51,7 +53,7 @@ claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "
 | `diagnostics` | 各代码检查器和检查工具当前报告的内容 | `file`（子串过滤） |
 | `find_symbol` | 某个名字在哪里声明 — 与转到符号（⌥⇧⌘O）用的是同一份索引 | `query`、`limit` |
 | `outline` | 单个文件的结构 — 就是导航器自己的那些条目 | `file` |
-| `search_text` | 包含某个字面量的行，不区分大小写，有上限且每处截断都会报告；`.env` 文件、包管理器的 rc 文件和私钥从不参与搜索 | `query`、`limit` |
+| `search_text` | 包含某个字面量的行，不区分大小写，有上限且每处截断都会报告；`.env` 和 `.mcp.json` 文件、包管理器的 rc 文件、Terraform 的变量和状态，以及私钥从不参与搜索 | `query`、`limit` |
 | `editor_state` | 正在编辑的文件（有焦点的编辑器标签页，否则是编辑区里正显示的那个），以及每个打开的标签页，未保存的会被标出 | — |
 | `rack_devices` | 任务机架上装着的设备，按顺序排列 | — |
 

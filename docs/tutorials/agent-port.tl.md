@@ -44,6 +44,11 @@ Claude Code** para sa iisang linyang tinatanggap ng Claude Code sa halip:
 claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "Authorization: Bearer TOKEN"
 ```
 
+Nasa block na ito ang token, kaya huwag itong i-commit: karaniwang napupunta
+sa git ang isang `.mcp.json` na nasa folder ng proyekto. Itinatago ng linya
+para sa Claude Code ang token sa `~/.claude.json`, sa iyong home folder, at
+para sa proyektong ito lamang.
+
 Hindi kailanman itinatala ang token. Maliban kung iba ang hilingin mo, umiiral
 ito sa dialog na iyon lamang at namamatay kasama ang port, kaya bagong address
 at bagong token ang kasunod na pagsisimula. I-tsek ang **Panatilihin ang
@@ -76,7 +81,7 @@ ang schema laban sa tunay na output), at may anotasyong `readOnlyHint: true`.
 | `diagnostics` | Ang kasalukuyang iniuulat ng mga linter at checker | `file` (substring na salaan) |
 | `find_symbol` | Kung saan idineklara ang isang pangalan — ang parehong index ng Pumunta sa simbolo (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Ang istruktura ng iisang file — ang mga item ng Navigator mismo | `file` |
-| `search_text` | Mga linyang may literal, hindi sensitibo sa malalaking titik, may hangganan at iniuulat ang bawat takda; hindi kailanman hinahanapan ang mga file na `.env`, ang mga rc file ng package manager, at ang mga private key | `query`, `limit` |
+| `search_text` | Mga linyang may literal, hindi sensitibo sa malalaking titik, may hangganan at iniuulat ang bawat takda; hindi kailanman hinahanapan ang mga file na `.env` at `.mcp.json`, ang mga rc file ng package manager, ang mga variable at state ng Terraform, at ang mga private key | `query`, `limit` |
 | `editor_state` | Ang file na ini-edit (ang naka-focus na tab ng editor, kung hindi ay ang nakikita sa lugar ng editor) at ang bawat bukás na tab, may marka ang hindi naka-save | — |
 | `rack_devices` | Ang mga kagamitang naka-mount sa rack ng gawain, ayon sa pagkakasunod | — |
 

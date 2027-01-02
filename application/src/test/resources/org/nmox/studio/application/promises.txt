@@ -205,3 +205,57 @@ From 3.14.0 a folder you have not trusted mounts its rack with every such switch
 
 From 3.17.0 the cables in that rack carry nothing either, so no press on one device can set off another.
   = OwnRackOpensAsSavedTest
+
+# --- the tour's house laws
+
+Private keys never touch the IDE — every chain CLI owns its identities
+  = NoPrivateKeyGateTest
+
+AI flows are consent-gated per disclosure; keys in the OS keychain (on Windows and on a Linux without one, encrypted in the settings), nothing sent without a gesture
+  = KvasirConsentTest, KeychainNamesTest, ledger 167
+
+A cloned repo's code never runs without Workspace Trust saying yes
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitHooksPlatformTest, GitFiltersPlatformTest
+
+Every HTTP, process and file read in the product is bounded
+  = BoundedReadLedgerTest, ProcessSupportTest, BoundedLineReadTest, ApiSendRobustnessTest, CouchBackendCapTest, HttpTransportRobustnessTest
+
+Quitting ends what the IDE started, except a background child whose script had already ended; after kill -9 the next start offers your session back
+  = CommandExecutorReaperTest, RackReaperTest, TerminalReaperTest, SessionSnapshotWriteTest, SessionResumeAsksOnceTest, ledger 125
+
+Destructive dialogs default to the safe button, everywhere
+  = DialogSafetyTest, RackDialogSafetyTest, StudioSafetyGateTest, DbStudioSafetyGateTest, CollectionsToolbarSafetyTest, ManageExperimentsSafetyTest, ImageKitActionSafetyTest
+
+No external text renders as markup — a hostile file name is just its letters
+  = PlainLabelGateTest, PlainMessageGateTest, PlainTableGateTest
+
+Every refusal speaks; nothing fails silently
+  = RefusalsAreSaidInFullTest, ledger 167
+
+# --- the features page, "Proven, not promised"
+
+CI runs real npm install/build/test/serve through the actual rack devices on every commit.
+  = RealPipelineTest
+
+Quitting the IDE ends the processes it started, dev servers and their children included; the one exception is a child a script put in the background before the script itself ended.
+  = CommandExecutorReaperTest, RackReaperTest, TerminalReaperTest, ledger 125
+
+Every commit also clears SpotBugs, find-sec-bugs, and per-module JaCoCo coverage floors on all ten code modules — coverage measured on the testable surface (pure-Swing windows and dialogs are excluded by name with a written reason, not chased with brittle tests), so the floors mean what they say.
+  = CoverageFloorGateTest, ThreadExclusionsGateTest
+
+# --- the site's house laws, whose English the other languages translate
+
+Refusals speak.
+  = RefusalsAreSaidInFullTest, ledger 167
+
+Secrets live in your keychain, or encrypted in the app’s settings on Windows and on a Linux without a keychain, never in a project file.
+  = KeychainNamesTest, SecretNeverLeaksCensusTest, ProjectSecretsTest, ledger 167
+
+Opening a stranger’s project runs none of its code without asking you first.
+  = SpawnSiteTrustLedgerTest, ServerTrustLedgerTest, GitHooksPlatformTest, GitFiltersPlatformTest
+
+Kits never clobber; wiring never doubles.
+  = KitFilesTest, KitsAndAnOpenPageTest, ClassicKitTest, StandardsKitTest
+
+Quitting ends what the app started, except what a finished script left in the background.
+  = CommandExecutorReaperTest, RackReaperTest, TerminalReaperTest, ledger 125

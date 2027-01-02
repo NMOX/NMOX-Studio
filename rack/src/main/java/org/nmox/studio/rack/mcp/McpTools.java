@@ -7,6 +7,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.nmox.studio.core.secrets.SecretShapes;
 import org.nmox.studio.core.spi.LiveRuns;
 import org.nmox.studio.core.spi.SymbolIndex;
 import org.nmox.studio.core.util.GitFacts;
@@ -494,7 +495,8 @@ public final class McpTools {
                         case STOPPED -> "stopped";
                         default -> "failed";
                     })
-                    .put("text", text)
+                    // a command may carry a key, and last_failure never says it (3.24.28)
+                    .put("text", SecretShapes.takenOut(text))
                     .put("durationMs", exit && e.durationMs() >= 0 ? (Object) e.durationMs() : JSONObject.NULL)
                     .put("exitCode", exit ? (Object) FlightRecorder.parseExit(e.text()) : JSONObject.NULL));
         }
@@ -506,7 +508,7 @@ public final class McpTools {
         for (ServingRegistry.Serving s : snapshot) {
             servers.put(new JSONObject()
                     .put("title", s.deviceTitle())
-                    .put("url", s.url())
+                    .put("url", SecretShapes.takenOut(s.url()))
                     .put("kind", s.kind().name()));
         }
         return new JSONObject().put("servers", servers);
@@ -518,7 +520,7 @@ public final class McpTools {
         JSONArray runs = new JSONArray();
         for (LiveRuns.Run r : live) {
             runs.put(new JSONObject()
-                    .put("label", r.label())
+                    .put("label", SecretShapes.takenOut(r.label()))
                     .put("since", org.nmox.studio.core.util.Clocks.stable(LiveRuns.startedAt(r.id())))
                     .put("startedAt", LiveRuns.startedAt(r.id())));
         }
@@ -538,6 +540,9 @@ public final class McpTools {
                 : index.search(root, q, cap);
         JSONArray hits = new JSONArray();
         for (SymbolIndex.Hit h : a.hits()) {
+            if (TextSearch.isSecretBearing(root, h.file())) {
+                continue; // its names of keys are not told either (3.24.28)
+            }
             hits.put(new JSONObject()
                     .put("name", h.name())
                     .put("kind", h.kind())
@@ -557,9 +562,7 @@ public final class McpTools {
         // the search's secret law at the outline too (v2.84.0): .npmrc is an
         // ini file whose outline would be its keys and values — refused
         // before the index reads a byte
-        String base = f.replace('\\', '/');
-        base = base.substring(base.lastIndexOf('/') + 1);
-        if (TextSearch.isSecretBearing(base)) {
+        if (TextSearch.isSecretBearing(root, f)) {
             return out.put("available", false).put("refusal", "secret-bearing file, never read for an agent: " + f);
         }
         SymbolIndex.Outline o = index.outline(root, f);
@@ -626,7 +629,7 @@ public final class McpTools {
                     .put("file", p.file().getName())
                     .put("line", p.line())
                     .put("severity", p.error() ? "error" : "warning")
-                    .put("message", p.message())));
+                    .put("message", SecretShapes.takenOut(p.message()))));
             tools.put(new JSONObject()
                     .put("tool", e.getKey())
                     .put("count", matches.size())

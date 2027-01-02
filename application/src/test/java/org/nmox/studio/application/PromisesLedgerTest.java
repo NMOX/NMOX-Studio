@@ -98,7 +98,20 @@ class PromisesLedgerTest {
         for (String s : sentences(between("docs/faq.md", "## What leaves my machine?", "\n## "))) {
             out.put(s, "docs/faq.md");
         }
-        assertThat(out).as("the promises were read").hasSizeGreaterThan(40);
+        for (String s : sentences(between("docs/tour.md", "## House laws — enforced by tests, not intentions", "**Install:**"))) {
+            out.put(s, "docs/tour.md");
+        }
+        for (String s : sentences(between("docs/features.md", "## ✅ Proven, not promised", "\n## "))) {
+            out.put(s, "docs/features.md");
+        }
+        // the page the app serves and the site shows, whose English is what the other fourteen languages translate
+        Matcher law = Pattern.compile("\"site\\.laws\\.l\\d\": \"([^\"]+)\"").matcher(Files.readString(
+                REPO.resolve("ui/src/main/release/website/locales/en.json"), StandardCharsets.UTF_8));
+        while (law.find()) {
+            out.put(law.group(1), "the site");
+        }
+        assertThat(out).as("the promises were read").containsValues("the site", "docs/features.md", "docs/tour.md")
+                .hasSizeGreaterThan(60);
         return out;
     }
 
@@ -126,7 +139,7 @@ class PromisesLedgerTest {
     }
 
     @Test
-    @DisplayName("each promise of the README, SECURITY.md and the questions page is listed, and nothing listed is gone from them")
+    @DisplayName("each promise of the README, SECURITY.md, the tour, the features page, the site and the questions page is listed, and nothing listed is gone from them")
     void everyPromiseIsListed() throws IOException {
         Map<String, String> promised = promised();
         Map<String, List<String>> listed = listed();

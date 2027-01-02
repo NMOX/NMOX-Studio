@@ -46,6 +46,10 @@ untuk satu baris yang diterima Claude Code sebagai gantinya:
 claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "Authorization: Bearer TOKEN"
 ```
 
+Blok itu memuat token, jadi jangan di-commit: `.mcp.json` di folder sebuah
+proyek biasanya masuk ke git. Baris untuk Claude Code menyimpan token di
+`~/.claude.json`, di folder home Anda, dan hanya untuk proyek ini.
+
 Tokennya tidak pernah dicatat. Kecuali Anda meminta lain, ia hanya ada di
 dialog itu dan mati bersama portanya, jadi awal berikutnya mendapat alamat baru
 dan token baru. Centang **Simpan alamat dan token ini** dan ia disimpan di
@@ -78,7 +82,7 @@ terhadap keluaran sungguhan oleh build), dan dianotasi
 | `diagnostics` | Apa yang saat ini dilaporkan linter dan pemeriksa | `file` (penyaring substring) |
 | `find_symbol` | Di mana sebuah nama dideklarasikan — indeks yang sama dengan Ke simbol (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Struktur satu berkas — butir-butir milik Navigator sendiri | `file` |
-| `search_text` | Baris yang memuat sebuah literal, tanpa membedakan huruf besar-kecil, terbatas dan setiap batasnya dilaporkan; berkas `.env`, berkas rc manajer paket, dan kunci privat tidak pernah dicari | `query`, `limit` |
+| `search_text` | Baris yang memuat sebuah literal, tanpa membedakan huruf besar-kecil, terbatas dan setiap batasnya dilaporkan; berkas `.env` dan `.mcp.json`, berkas rc manajer paket, variabel dan state Terraform, serta kunci privat tidak pernah dicari | `query`, `limit` |
 | `editor_state` | Berkas yang sedang disunting (tab penyunting yang terfokus, atau yang tampil di area penyunting) dan setiap tab yang terbuka, yang belum disimpan ditandai | — |
 | `rack_devices` | Perangkat yang terpasang di rak tugas, berurutan | — |
 

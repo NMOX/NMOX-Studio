@@ -27,7 +27,7 @@ Minsang ipinapatakbo sa iyo ng Homebrew ang `brew trust` para sa anumang third-p
 | Debian, Ubuntu | `nmox-studio_<version>_amd64.deb` | `sudo apt install ./nmox-studio_<version>_amd64.deb` |
 | Ibang Linux | `NMOX-Studio-<version>-linux.tar.gz` | I-unpack ito at patakbuhin ang `bin/nmoxstudio`. |
 
-May sariling Java runtime ang bawat isa sa mga file na ito, kaya wala ka nang ibang kailangang i-install. Ang portable zip lang ang nangangailangan ng Java 21 o mas bago na nasa makina na.
+May sariling Java runtime ang bawat isa sa mga file na ito, kaya wala ka nang ibang kailangang i-install. Ang portable zip lang ang nangangailangan ng Java 21 o mas bago na nasa makina na. Kailangan pa rin ng mga proyekto mo ang sarili nilang mga tool: kailangan ng proyektong JavaScript ang Node at npm.
 
 Para sa Apple silicon ang file ng macOS, para sa x64 ang file ng Windows, at para sa x86-64 ang mga file ng Linux. Sa ibang processor, gamitin ang portable zip at ang sarili mong Java 21 o mas bago. Nasa [mga tanong na unang itinatanong](faq.md), sa Ingles, ang laki, ang memory at kung ano ang ipinapadala ng app sa network.
 

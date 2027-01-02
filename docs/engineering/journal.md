@@ -20,6 +20,24 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.28
+
+Packages L0, M1 and E1 of the developer-experience plan.
+
+1. **A rule put at one door is asked for at the next.** Since 3.24.16 KVASIR
+   got a run's output with the keys taken out. The Agent Port sent the same
+   lines, whole, to whoever held the token, because it was written earlier and
+   nobody asked what else reads the bus.
+2. **A rule for a text does not hold for a stream**, and a name is not a run. A name on one line and its
+   value on the next, or a private key over fifty, are seen only by what
+   remembers the lines before. What was sent cannot be taken back, so the state
+   is kept whether or not anybody listens.
+3. **The list of secret files did not have our own.** The dialog tells a person
+   to paste a token into `.mcp.json`, and the search read `.mcp.json`.
+4. **The careful sentence was on one page of five.** 3.24.25 corrected the
+   README's promise about quitting. The site, the tour and the features page
+   kept the old one, because the ledger of promises read three pages.
+
 ## 2027-01-01: v3.24.27
 
 Ledger 175 and most of 167.

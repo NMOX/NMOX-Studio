@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.mcp;
 
+import java.io.File;
 import java.nio.file.FileVisitResult;
 import org.nmox.studio.core.util.Trees;
 import java.io.IOException;
@@ -37,14 +38,33 @@ final class TextSearch {
     static final Set<String> SKIP_DIRS =
             org.nmox.studio.core.util.HeavyDirs.plus("vendor");
 
-    /** Files that exist to hold secrets: never searched, never listed (v2.84.0). */
-    static final Set<String> SECRET_NAMES = Set.of(
-            ".npmrc", ".yarnrc", ".yarnrc.yml", ".netrc", ".git-credentials", ".pypirc",
-            ".htpasswd", ".dockercfg", "secrets.json", "secrets.yaml", "secrets.yml", "credentials.json",
-            "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519");
-    // "env" covers app.env / production.env (docker --env-file's shape) beside the dotenv family
-    static final Set<String> SECRET_EXTENSIONS = Set.of(
-            "env", "pem", "key", "p12", "pfx", "jks", "keystore", "ppk");
+    /**
+     * Files that hold secrets by design: never searched, never listed
+     * (v2.84.0). A star stands for any characters, and a name counts in
+     * whatever case it is written. The user guide prints this list, and
+     * {@code AgentPortDocsTest} holds the two together. Since 3.24.28 it
+     * names what agents and their tools write too: {@code .mcp.json} is
+     * where this very port's token is pasted.
+     */
+    static final List<String> SECRET_NAMES = List.of(
+            ".env", ".env.*", "*.env", ".envrc", ".envrc.*", ".dev.vars", ".dev.vars.*",
+            ".mcp.json", ".mcp.json.*", "mcp.json", "mcp_config.json", ".claude.json", "claude_desktop_config.json",
+            ".npmrc", ".yarnrc", ".yarnrc.yml", ".pypirc", "auth.json",
+            ".netrc", "_netrc", ".git-credentials", ".htpasswd", ".pgpass", "pgpass.conf", ".my.cnf",
+            ".dockercfg", "kubeconfig", ".vault-token",
+            "secrets.json", "secrets.yaml", "secrets.yml", "secrets.toml",
+            "credentials", "credentials.json", "credentials.yaml", "credentials.yml", "credentials.toml",
+            "application_default_credentials.json", "client_secret*.json", "local.settings.json",
+            "service-account*.json", "service_account*.json", "serviceaccount*.json", "*firebase-adminsdk*.json",
+            "*.tfvars", "*.tfvars.json", "*.tfstate", "*.tfstate.*", ".terraformrc",
+            "id_rsa", "id_dsa", "id_ecdsa", "id_ecdsa_sk", "id_ed25519", "id_ed25519_sk",
+            "*.pem", "*.key", "*.p8", "*.p12", "*.pfx", "*.jks", "*.keystore", "*.ppk");
+
+    private static final List<java.util.regex.Pattern> SECRET = SECRET_NAMES.stream()
+            .map(name -> java.util.regex.Pattern.compile(java.util.Arrays.stream(name.split("\\*", -1))
+                    .map(part -> part.isEmpty() ? "" : java.util.regex.Pattern.quote(part))
+                    .collect(java.util.stream.Collectors.joining(".*")), java.util.regex.Pattern.DOTALL))
+            .toList();
 
     private TextSearch() {
     }
@@ -53,20 +73,28 @@ final class TextSearch {
      * Whether a file is one the product never reads on an agent's behalf:
      * the .env family (the editor's own env law — an agent may learn a
      * KEY's name through the IDE, never its value), package-manager rc
-     * files that carry auth tokens, and private keys / certificates. A
+     * files that carry auth tokens, an agent's own configuration, the
+     * variables and state of Terraform, and private keys / certificates. A
      * search that could return {@code API_KEY=…} is a disclosure, so the
      * answer is total: not searched, not counted, not completable.
      */
     static boolean isSecretBearing(String fileName) {
         String n = fileName.toLowerCase(Locale.ROOT);
-        if (n.equals(".env") || n.startsWith(".env.")) {
-            return true;
+        return SECRET.stream().anyMatch(name -> name.matcher(n).matches());
+    }
+
+    /** The same for a path somebody wrote: as it is written, and as what it leads to. */
+    static boolean isSecretBearing(File root, String path) {
+        try {
+            Path asked = root.toPath().resolve(path.replace('\\', '/')).normalize();
+            if (asked.getFileName() != null && isSecretBearing(asked.getFileName().toString())) {
+                return true;
+            }
+            Path real = Files.exists(asked) ? asked.toRealPath() : asked;
+            return real.getFileName() != null && isSecretBearing(real.getFileName().toString());
+        } catch (IOException | java.nio.file.InvalidPathException unreadable) {
+            return false; // nobody can read it, the index included
         }
-        if (SECRET_NAMES.contains(n)) {
-            return true;
-        }
-        int dot = n.lastIndexOf('.');
-        return dot > 0 && SECRET_EXTENSIONS.contains(n.substring(dot + 1));
     }
 
     /** One hit: file relative to the root, 1-based line, the clipped line text. */

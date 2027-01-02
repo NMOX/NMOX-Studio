@@ -51,9 +51,10 @@ it. Installing from the DMG by hand works the same way.
 **Everything else:** grab an asset from the
 [latest release](https://github.com/NMOX/NMOX-Studio/releases/latest) —
 macOS `.dmg`, Windows `-setup.exe`, Debian/Ubuntu `.deb`, generic Linux
-`.tar.gz`. All four bundle their own Java runtime; nothing to install
-first. The `-portable.zip` is the one bring-your-own-Java artifact
-(needs Java 21+ on PATH, or launch with `--jdkhome <path-to-jdk>`).
+`.tar.gz`. All four bundle their own Java runtime, so the app needs
+nothing else; a JavaScript project also needs Node and npm. The
+`-portable.zip` is the one bring-your-own-Java artifact (needs Java 21+ on
+PATH, or launch with `--jdkhome <path-to-jdk>`).
 
 > **macOS, first launch:** double-click it. macOS asks once whether to
 > open an app downloaded from the internet, and says Apple checked it:
@@ -832,14 +833,37 @@ structured, not just text, and every tool is annotated read-only so a
 well-behaved agent knows it can call them freely.
 
 **What gates it.** The port is off until you start it, listens on
-loopback only, and hands you a token the agent must present — copy the
-ready-made `.mcp.json` from the dialog. While it listens the status
+loopback only, and hands you a token the agent must present: copy the
+line for Claude Code from the dialog, which keeps the token in your own
+settings, or paste the block into another agent's `.mcp.json`. That block
+holds the token, so do not commit it. While the port listens the status
 line shows **⌁ agent port :N** (click it for the dialog, or to stop);
 it also dies when the IDE quits. It is strictly read-only — nothing an
 agent asks can run a command or change a file, and the build fails if
-that ever changes — and it keeps the editor's own secret law: `.env`
-files, package-manager rc files and private keys are never searched,
-never listed, never outlined.
+that ever changes — and files that hold secrets by design are never
+searched, never listed, never outlined. What your runs print, and the
+commands they were started with, reach an agent with keys, tokens and
+passwords taken out, by the same rule that guards KVASIR. That rule knows
+the shapes of secrets; a secret that looks like an ordinary word is not
+recognized. Any other file is searched as it is, so a key written into your
+source code is shown to an agent that looks for its line.
+
+**Files an agent never reads.** By name, in any case, a star standing
+for any characters: `.env`, `.env.*`, `*.env`, `.envrc`, `.envrc.*`,
+`.dev.vars`, `.dev.vars.*`, `.mcp.json`, `.mcp.json.*`, `mcp.json`,
+`mcp_config.json`, `.claude.json`, `claude_desktop_config.json`,
+`.npmrc`, `.yarnrc`, `.yarnrc.yml`, `.pypirc`, `auth.json`, `.netrc`,
+`_netrc`, `.git-credentials`, `.htpasswd`, `.pgpass`, `pgpass.conf`,
+`.my.cnf`, `.dockercfg`, `kubeconfig`, `.vault-token`, `secrets.json`,
+`secrets.yaml`, `secrets.yml`, `secrets.toml`, `credentials`,
+`credentials.json`, `credentials.yaml`, `credentials.yml`,
+`credentials.toml`, `application_default_credentials.json`,
+`client_secret*.json`, `local.settings.json`, `service-account*.json`,
+`service_account*.json`, `serviceaccount*.json`,
+`*firebase-adminsdk*.json`, `*.tfvars`, `*.tfvars.json`, `*.tfstate`,
+`*.tfstate.*`, `.terraformrc`, `id_rsa`, `id_dsa`, `id_ecdsa`,
+`id_ecdsa_sk`, `id_ed25519`, `id_ed25519_sk`, `*.pem`, `*.key`, `*.p8`,
+`*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.ppk`.
 
 **A complete MCP server.** Besides tools it exposes **resources**
 (browsable URIs like `nmox://context`, `nmox://runs`, `nmox://editor`
@@ -871,7 +895,7 @@ official client.
   Knockout (via npm deps *or* plain script tags), their APIs appear in
   completion. jQuery 1.x/2.x projects get an honest end-of-life chip, not
   a nag.
-- **Navigator outline (⌘7)** shows file structure for 58 file types;
+- **Navigator outline (⌘7)** shows file structure for 64 file types;
   click to jump.
 - **Minimap** — a silhouette of the whole file beside every editor's
   scrollbar (one bar per line, indent to length, the visible band drawn
@@ -883,7 +907,7 @@ official client.
   (the class, then the method you scrolled into) stay pinned above the
   text, up to three rows of the source's own lines; click a row to jump
   to it. The rows are the Navigator outline's items, so they exist for
-  the same 58 file types; the bar disappears when nothing encloses the
+  the same 64 file types; the bar disappears when nothing encloses the
   top line. View ▸ Sticky Scroll toggles it for every open editor.
 - **Go to Symbol (⌥⇧⌘O**, or Navigate ▸ Go to Symbol…**)** jumps to any
   function, class, rule, or heading in the whole aimed project by

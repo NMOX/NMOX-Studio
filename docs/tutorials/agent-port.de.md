@@ -46,6 +46,11 @@ Claude Code kopieren** für die eine Zeile, die Claude Code stattdessen nimmt:
 claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "Authorization: Bearer TOKEN"
 ```
 
+Der Block enthält den Token, committen Sie ihn also nicht: Eine `.mcp.json`
+im Ordner eines Projekts landet meistens in Git. Die Zeile für Claude Code
+bewahrt den Token in `~/.claude.json` auf, in Ihrem Home-Ordner und nur für
+dieses Projekt.
+
 Das Token wird nie protokolliert. Sofern Sie nichts anderes verlangen,
 existiert es nur in diesem Dialog und stirbt mit dem Port, sodass der nächste
 Start eine neue Adresse und ein neues Token bekommt. Aktivieren Sie **Diese
@@ -80,7 +85,7 @@ prüft das Schema gegen die echte Ausgabe) und ist mit
 | `diagnostics` | Was Linter und Prüfer derzeit melden | `file` (Teilstring-Filter) |
 | `find_symbol` | Wo ein Name deklariert ist — derselbe Index wie Gehe zu Symbol… (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Die Struktur einer Datei — die Einträge des Navigators selbst | `file` |
-| `search_text` | Zeilen, die eine wörtliche Zeichenkette enthalten, ohne Beachtung der Groß- und Kleinschreibung, begrenzt und mit jeder Kappung gemeldet; `.env`-Dateien, rc-Dateien von Paketmanagern und private Schlüssel werden nie durchsucht | `query`, `limit` |
+| `search_text` | Zeilen, die eine wörtliche Zeichenkette enthalten, ohne Beachtung der Groß- und Kleinschreibung, begrenzt und mit jeder Kappung gemeldet; `.env`- und `.mcp.json`-Dateien, rc-Dateien von Paketmanagern, Variablen und Zustand von Terraform sowie private Schlüssel werden nie durchsucht | `query`, `limit` |
 | `editor_state` | Die bearbeitete Datei (der Editor-Tab mit Fokus, sonst der im Editorbereich sichtbare) und jeder offene Tab, ungespeicherte markiert | — |
 | `rack_devices` | Die im Task-Rack eingebauten Geräte, in ihrer Reihenfolge | — |
 

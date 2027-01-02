@@ -103,7 +103,7 @@ it and the thing that would cancel it. The last column was added on
 | Where developers already install from: winget and Scoop after signing, Flathub or the AUR, an Intel Mac and a Linux arm64 build | Asked in six of fourteen threads. Two processors are turned away today with a portable-zip workaround | Downloads stay overwhelmingly on the three built targets | Not done. Signing is not bought, and no channel but Homebrew exists |
 | KVASIR against a local or OpenAI-compatible endpoint | Own-model support was a positive trigger in two threads and a first-page question from the sceptical reader | Nobody adds a key at all | Shipped in 3.15.0. No real local server has met it yet (ledger 148) |
 | DB Studio: Apply refuses an update that would change more than one row (ledger 146) | A measured defect class, open | Never. This one is correctness | Shipped in 3.16.0. What is left is ledger 149 |
-| One feature list on the README, not three | The sceptical reader called it a wall in house voice | A real reader says the opposite | Not done |
+| One feature list on the README, not three | The sceptical reader called it a wall in house voice | A real reader says the opposite | Shipped in 3.15.0 |
 
 ## 5. Frozen until a user asks
 

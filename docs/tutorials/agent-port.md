@@ -42,6 +42,10 @@ for the one line Claude Code takes instead:
 claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "Authorization: Bearer TOKEN"
 ```
 
+The block holds the token, so do not commit it: a `.mcp.json` in a project's
+folder usually goes into git. The line for Claude Code keeps the token in
+`~/.claude.json`, in your home folder, and for this project only.
+
 The token is never logged. Unless you ask otherwise it exists only in that
 dialog and dies with the port, so the next start has a new address and a
 new token. Tick **Keep this address and token** and it is stored in your
@@ -72,7 +76,7 @@ real output by the build), and is annotated `readOnlyHint: true`.
 | `diagnostics` | What the linters and checkers currently report | `file` (substring filter) |
 | `find_symbol` | Where a name is declared — the same index as Go to Symbol (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | One file's structure — the Navigator's own items | `file` |
-| `search_text` | Lines containing a literal, case-insensitive, bounded and every cap reported; `.env` files, package-manager rc files and private keys are never searched | `query`, `limit` |
+| `search_text` | Lines containing a literal, case-insensitive, bounded and every cap reported; `.env` and `.mcp.json` files, package-manager rc files, Terraform's variables and state, and private keys are never searched | `query`, `limit` |
 | `editor_state` | The file being edited (the focused editor tab, else the one showing in the editor area) and every open tab, unsaved ones flagged | — |
 | `rack_devices` | The devices mounted on the task rack, in order | — |
 

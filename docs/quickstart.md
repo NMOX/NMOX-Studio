@@ -33,8 +33,9 @@ for your OS from
 | Other Linux | `NMOX-Studio-<version>-linux.tar.gz` | Unpack it and run `bin/nmoxstudio`. |
 
 Every one of these files includes its own Java runtime, so you have
-nothing else to install. Only the portable zip needs Java 21 or newer
-already on the machine.
+nothing else to install for the app itself. Only the portable zip needs
+Java 21 or newer already on the machine. Your projects still need their
+own tools: a JavaScript project needs Node and npm.
 
 The macOS file is built for Apple silicon, the Windows file for x64 and
 the Linux files for x86-64. On any other processor, take the portable zip

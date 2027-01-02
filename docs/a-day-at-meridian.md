@@ -13,7 +13,7 @@ or skim the pictures to see what the studio is.*
 You don't owe an idea a repository. The Welcome tab's START column
 leads with **New Experiment…** for exactly this moment:
 
-![The Welcome launchpad](images/story-01-welcome.png)
+![The Welcome launchpad](images/tabs/workbench.png)
 
 Pick a template, give it a throwaway name, and note the checkbox that
 is already on — dependencies install at creation, so the first Run
@@ -167,8 +167,10 @@ walkthrough, and a rack wired with a live REPL.
 ## 16:40 — an agent looks over your shoulder
 
 Tools ▸ **Agent Port (MCP)…** starts a loopback-only MCP server with a
-token that exists nowhere but this dialog. Paste the config into your
-agent's `.mcp.json` and it can ask what is serving, what you have
+token that exists nowhere but this dialog. **Copy for Claude Code** gives
+the one line to run; for another agent, paste the config into its
+`.mcp.json`, which then holds the token, so do not commit it. Now the
+agent can ask what is serving, what you have
 open, where `checkout` is declared, and what ran lately — a run you
 stopped yourself reads *stopped*, never *failed* — or subscribe and be
 told the moment a run starts. It can ask; it can never run, write, or

@@ -62,8 +62,10 @@ These are the product's own promises. Breaking one is a vulnerability.
   scope.
 
 Not in scope: what a tool does after you trusted the folder and started
-it, a language server's own defects, and anything that needs an attacker
-who already runs code as you.
+it, a language server's own defects, what a plugin you installed does, and
+anything that needs an attacker who already runs code as you. A plugin is
+code in the same process as the app, and no rule on this page holds it
+back: install one only from somebody you trust.
 
 ## Supported versions
 

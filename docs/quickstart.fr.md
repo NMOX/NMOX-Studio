@@ -27,7 +27,7 @@ Homebrew vous demande de lancer `brew trust` une seule fois pour tout tap tiers.
 | Debian, Ubuntu | `nmox-studio_<version>_amd64.deb` | `sudo apt install ./nmox-studio_<version>_amd64.deb` |
 | Autre Linux | `NMOX-Studio-<version>-linux.tar.gz` | Décompressez-le et lancez `bin/nmoxstudio`. |
 
-Chacun de ces fichiers contient son propre environnement Java : vous n’avez rien d’autre à installer. Seul le zip portable exige que Java 21 ou plus récent soit déjà présent sur la machine.
+Chacun de ces fichiers contient son propre environnement Java : vous n’avez rien d’autre à installer. Seul le zip portable exige que Java 21 ou plus récent soit déjà présent sur la machine. Vos projets ont toujours besoin de leurs propres outils : un projet JavaScript demande Node et npm.
 
 Le fichier macOS est compilé pour Apple silicon, le fichier Windows pour x64 et les fichiers Linux pour x86-64. Sur tout autre processeur, prenez le zip portable avec votre propre Java 21 ou plus récent. La taille, la mémoire et ce que l’application envoie sur le réseau sont dans [les questions que l’on pose en premier](faq.md), en anglais.
 

@@ -125,15 +125,15 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | T2 | The trust rule moves to `core` (D5, part two) | M | | done, 3.24.15 |
 | T3 | DB Studio says what a connection does about TLS | S | | done, 3.24.14 |
 | P2 | The release's two waits, and a red that reads as green | M | | done, 3.24.14 |
-| P3 | The journeys' promotion (B1d of the last plan) | S | ten green nights | todo |
+| P3 | The journeys' promotion (B1d of the last plan) | S | ten green nights | carried by [dx-plan-3.25.md](./dx-plan-3.25.md) |
 | I1 | Counting that subtracts our own machines, and the report door | S | | done, 3.24.14 |
 | N2 | What a runner can show now | L | | done, 3.24.16; 26 with U2 |
 | H3 | The pictures at the door | L | G1, N1 | done, 3.24.16 |
 | H4 | One feature list on the README | S | H1 | done, 3.24.14 |
-| U1 | The platform after RELEASE310 (C4a) | L | G6, NetBeans 33 | held, 2026-12-31 |
+| U1 | The platform after RELEASE310 (C4a) | L | G6, NetBeans 33 | held, 2026-12-31; carried by [dx-plan-3.25.md](./dx-plan-3.25.md) |
 | U2 | js-debug, with Node 20 and 21 measured (C4c) | M | | done, 3.24.18 |
 | U3 | The grammars from a current VS Code tag (C4b) | M | | done, 3.24.19 |
-| U4 | JavaFX after U1 | M | U1 | todo |
+| U4 | JavaFX after U1 | M | U1 | carried by [dx-plan-3.25.md](./dx-plan-3.25.md) |
 | U5 | Small pins | S | | done, 3.24.17 |
 | S1 | Parts that left a window count, and the thread findings are read | M | G6 | done, 3.24.16 |
 

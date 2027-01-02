@@ -23,6 +23,59 @@ import static org.assertj.core.api.Assertions.assertThat;
  * snapshot into one call.
  */
 class McpToolsTest {
+
+    @Test
+    @DisplayName("a finding, a run's name and a server's address are told without the key in them (3.24.28)")
+    void nothingElseTellsAKey() {
+        assertThat(McpTools.diagnostics(Map.of("TYPES", List.of(new org.nmox.studio.rack.engine.DiagnosticsBus.Problem(new File("/p/src/a.ts"), 3,
+                "Type '\"ghp_abcdefghijklmnop1234\"' is not assignable to type 'number'.", true))), null).toString())
+                .contains("is not assignable").doesNotContain("ghp_");
+        org.nmox.studio.core.spi.LiveRuns.Run run = new org.nmox.studio.core.spi.LiveRuns.Run("r", "deploy --token hunter2-secret", () -> { });
+        assertThat(McpTools.liveRuns(List.of(run)).toString()).contains("deploy").doesNotContain("hunter2");
+        assertThat(McpTools.liveServers(List.of(new ServingRegistry.Serving("dev", "Vite", "http://me:hunter2@localhost:5173/",
+                ServingRegistry.Kind.WEB, null))).toString()).contains("localhost:5173").doesNotContain("hunter2");
+    }
+
+    @Test
+    @DisplayName("neither a symbol nor an outline is told of a file that holds secrets, however its path is written (3.24.28)")
+    void noNamesFromSecretFiles(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Files.writeString(dir.resolve("secrets.yaml"), "stripe_live_key: x\n");
+        java.nio.file.Files.writeString(dir.resolve("app.yaml"), "stripe: x\n");
+        org.nmox.studio.core.spi.SymbolIndex index = new org.nmox.studio.core.spi.SymbolIndex() {
+            @Override
+            public Answer search(File root, String query, int limit) {
+                return new Answer(List.of(new Hit("stripe_live_key", "key", "secrets.yaml", 1), new Hit("stripe", "key", "app.yaml", 1)), false);
+            }
+
+            @Override
+            public Outline outline(File root, String file) {
+                return new Outline(List.of(new Node("stripe", "key", "", 1, 0)), null);
+            }
+        };
+        assertThat(McpTools.findSymbol(index, dir.toFile(), "stripe", 10).toString()).contains("app.yaml").doesNotContain("stripe_live_key");
+        for (String path : List.of("secrets.yaml", "secrets.yaml/", "secrets.yaml/.", "x/../SECRETS.yaml", "x\\secrets.yaml")) {
+            assertThat(McpTools.outline(index, dir.toFile(), path).getBoolean("available")).as(path).isFalse();
+        }
+        assertThat(McpTools.outline(index, dir.toFile(), "app.yaml").getBoolean("available")).isTrue();
+        try {
+            java.nio.file.Files.createSymbolicLink(dir.resolve("notes.yaml"), dir.resolve("secrets.yaml"));
+        } catch (java.io.IOException notAllowedHere) {
+            return; // Windows lets only some make a link
+        }
+        assertThat(McpTools.outline(index, dir.toFile(), "notes.yaml").getBoolean("available")).isFalse();
+    }
+
+    @Test
+    @DisplayName("run_history tells a command without the key in it, at the launch and at the exit (3.24.28)")
+    void historyWithoutKeys() {
+        String said = McpTools.runHistory(List.of(
+                new org.nmox.studio.rack.engine.FlightRecorder.Event(1L, "V", org.nmox.studio.rack.engine.FlightRecorder.Kind.LAUNCH,
+                        "deploy --token hunter2-secret web", -1),
+                new org.nmox.studio.rack.engine.FlightRecorder.Event(2L, "V", org.nmox.studio.rack.engine.FlightRecorder.Kind.EXIT_FAIL,
+                        "[exit 2]", 1)), 5).toString();
+        assertThat(said).doesNotContain("hunter2").contains("\"launched\"").contains("\"failed\"");
+        assertThat(said.split("deploy \\[redacted] web", -1)).as("both rows name the command").hasSize(3);
+    }
     /** A seam fake that answers only search — outline refuses (the seam grew a second method in v2.79.0). */
     private interface Searcher {
         org.nmox.studio.core.spi.SymbolIndex.Answer search(File root, String q, int limit);

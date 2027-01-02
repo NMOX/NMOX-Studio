@@ -43,7 +43,7 @@ command the product started for you.
 From TypeScript to Fortran to COBOL to the contract languages the Web3
 kit writes (Clarity, Aiken, Tact) — highlighting, typing intelligence,
 spellcheck-in-comments, keyword completion, and a structure outline for
-58 file types. Every editor carries a **minimap** beside its scrollbar
+64 file types. Every editor carries a **minimap** beside its scrollbar
 and **sticky scroll** pinning the enclosing declarations above the
 text; **Go to Symbol** (⌥⇧⌘O) reaches any symbol project-wide; the
 **Tests window** (⌥⌘2) lists every test before anything runs. Color
@@ -94,8 +94,8 @@ Breakpoints for JavaScript and TypeScript with zero setup — a vendored
 js-debug adapter plus a session multiplexer the platform lacked.
 "Debug in Chrome" launches a throwaway-profile browser at your live dev
 server and page breakpoints hit in the IDE. Every debug spawn passes
-the same trust gate, and a stopped session leaves zero orphan
-processes.
+the same trust gate, and stopping a session ends the processes it
+started.
 
 ![JavaScript breakpoint hit in the IDE](images/debug-javascript.png)
 
@@ -311,10 +311,10 @@ port** chip says when something can read the IDE.
 ## House laws — enforced by tests, not intentions
 
 - Private keys never touch the IDE — every chain CLI owns its identities
-- AI flows are consent-gated per disclosure; keys in the OS keychain ([on Windows, encrypted in the settings](user-guide.md#where-your-secrets-are-kept)), nothing sent without a gesture
+- AI flows are consent-gated per disclosure; keys in the OS keychain ([on Windows and on a Linux without one, encrypted in the settings](user-guide.md#where-your-secrets-are-kept)), nothing sent without a gesture
 - A cloned repo's code never runs without Workspace Trust saying yes
 - Every HTTP, process and file read in the product is bounded
-- Quit leaves zero orphan processes; `kill -9` resurrects your session
+- Quitting ends what the IDE started, except a background child whose script had already ended; after `kill -9` the next start offers your session back
 - Destructive dialogs default to the safe button, everywhere
 - No external text renders as markup — a hostile file name is just its letters
 - Every refusal speaks; nothing fails silently

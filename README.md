@@ -25,8 +25,8 @@ brew install nmox/nmox-studio/nmox-studio
 
 Not using Homebrew? [Download the latest release](https://github.com/NMOX/NMOX-Studio/releases/latest)
 for macOS (Apple silicon), Windows (x64) or Linux (x86-64). Every installer
-includes its own Java runtime, so there's nothing else to install
-([details](#download)).
+includes its own Java runtime, so the app needs nothing else installed
+([details](#download)). A JavaScript project also needs Node and npm.
 
 | The facts | |
 |---|---|
@@ -115,7 +115,7 @@ own phosphor styling is the website, <https://nmox.github.io/NMOX-Studio/>.
 Grab **[the latest release](https://github.com/NMOX/NMOX-Studio/releases/latest)** —
 DMG (macOS, Apple silicon), installer (Windows, x64), tar.gz/deb (Linux,
 x86-64), or portable zip. The DMG, installer, tar.gz and deb ship with
-their own Java runtime — nothing to install. The portable zip alone
+their own Java runtime, so the app needs nothing else. The portable zip alone
 expects a Java 21+ on the machine, and it is the one to use on an Intel
 Mac or an arm64 Linux machine (not tested on every release; the built-in
 Browser needs JavaFX in that Java).

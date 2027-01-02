@@ -395,14 +395,19 @@ final class McpSubscriptions {
      * holds its count at the cap.
      */
     void log(String level, String logger, String data) {
-        int i = LEVELS.indexOf(level);
-        if (i < 0 || i < this.level || sinks.isEmpty()) {
+        if (!wants(level)) {
             return;
         }
         byte[] line = logFrame(level, logger, data).getBytes(StandardCharsets.UTF_8);
         for (Sink s : sinks) {
             s.submit(line);
         }
+    }
+
+    /** Whether a line of this level would reach anybody: what it costs to make one is spent only then. */
+    boolean wants(String level) {
+        int i = LEVELS.indexOf(level);
+        return i >= 0 && i >= this.level && !sinks.isEmpty();
     }
 
     /** One keepalive pass: a comment to every stream that is not already known stuck; the dead are dropped. */

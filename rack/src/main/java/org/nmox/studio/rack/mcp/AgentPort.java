@@ -220,8 +220,15 @@ public final class AgentPort {
             // lifecycle at info (a failed exit at error), stderr at warning,
             // output at debug — so the default level carries only starts and
             // ends, and an agent that wants the firehose asks for it
-            org.nmox.studio.rack.engine.RackBus.Listener bus = (device, line, err) ->
-                    subs.log(logLevel(line, err), device, line);
+            StreamSecrets secrets = new StreamSecrets();
+            org.nmox.studio.rack.engine.RackBus.Listener bus = (device, line, err) -> {
+                String level = logLevel(line, err);
+                // heard whether or not anybody listens: a key lies across lines
+                java.util.function.Supplier<String> told = secrets.heard(device, line, err);
+                if (subs.wants(level)) {
+                    subs.log(level, device, told.get());
+                }
+            };
             org.nmox.studio.rack.engine.RackBus.subscribe(bus);
             unwatch.add(() -> org.nmox.studio.rack.engine.RackBus.unsubscribe(bus));
             org.nmox.studio.rack.engine.DiagnosticsBus.Listener d =

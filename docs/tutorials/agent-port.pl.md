@@ -45,6 +45,10 @@ Code**, by dostać jedną linię, którą Claude Code przyjmuje zamiast tego:
 claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "Authorization: Bearer TOKEN"
 ```
 
+Ten blok zawiera token, więc nie dodawaj go do commita: plik `.mcp.json` w
+folderze projektu zwykle trafia do gita. Linia dla Claude Code trzyma token
+w `~/.claude.json`, w twoim folderze domowym i tylko dla tego projektu.
+
 Token nigdy nie trafia do dziennika. Jeśli nie poprosisz inaczej, istnieje
 tylko w tym oknie i umiera razem z portem, więc następne uruchomienie ma nowy
 adres i nowy token. Zaznacz **Zachowaj ten adres i token**, a zostanie zapisany
@@ -77,7 +81,7 @@ sprawdza schemat na prawdziwym wyjściu) i ma adnotację
 | `diagnostics` | Co w tej chwili zgłaszają lintery i narzędzia sprawdzające | `file` (filtr podciągu) |
 | `find_symbol` | Gdzie zadeklarowano nazwę — ten sam indeks co Przejdź do symbolu (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Struktura jednego pliku — te same elementy co w Nawigatorze | `file` |
-| `search_text` | Wiersze zawierające dosłowny tekst, bez rozróżniania wielkości liter, z limitem i z każdym przycięciem zgłoszonym; pliki `.env`, pliki rc menedżerów pakietów i klucze prywatne nigdy nie są przeszukiwane | `query`, `limit` |
+| `search_text` | Wiersze zawierające dosłowny tekst, bez rozróżniania wielkości liter, z limitem i z każdym przycięciem zgłoszonym; pliki `.env` i `.mcp.json`, pliki rc menedżerów pakietów, zmienne i stan Terraform oraz klucze prywatne nigdy nie są przeszukiwane | `query`, `limit` |
 | `editor_state` | Edytowany plik (karta edytora z fokusem, a jeśli jej nie ma, ta pokazana w obszarze edytora) i każda otwarta karta, z oznaczeniem niezapisanych | — |
 | `rack_devices` | Urządzenia zamontowane na stojaku zadań, po kolei | — |
 
