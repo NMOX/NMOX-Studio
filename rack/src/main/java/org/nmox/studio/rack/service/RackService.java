@@ -625,6 +625,7 @@ public class RackService {
 
     /** Fires only from an explicit aim's completion callback — never a passive path. */
     private void publishToOpenProjects(File dir) {
+        OnItsWay.Opening opening = onItsWay.begins(dir);
         BRIDGE_RP.post(() -> {
             bridgePublishing = dir;
             try {
@@ -634,8 +635,21 @@ public class RackService {
                 // the rack aim stands on its own, exactly as before v1.45
             } finally {
                 bridgePublishing = null;
+                onItsWay.ends(opening);
             }
         });
+    }
+
+    private final OnItsWay onItsWay = new OnItsWay();
+
+    /** Whether a folder other than {@code project} was opened and is not the main project yet. */
+    public boolean opensAnother(File project) {
+        return onItsWay.another(project);
+    }
+
+    /** On the event thread, when the folder that was opened last is the main project, or is known not to be one. */
+    public void onceOpened(Runnable then) {
+        BRIDGE_RP.post(() -> java.awt.EventQueue.invokeLater(then));
     }
 
     /**
@@ -1132,9 +1146,12 @@ public class RackService {
         }
         cablesSaid = true;
         File folder = rack.getProjectDir();
-        statusThatLingers(WorkspaceTrust.isOwnFolder(folder)
-                ? Bundle.RackService_ownCablesOff()
-                : Bundle.RackService_cablesAtRest(folder.getName()));
+        if (WorkspaceTrust.isOwnFolder(folder)) {
+            statusThatLingers(Bundle.RackService_ownCablesOff());
+            return;
+        }
+        statusThatLingers(Bundle.RackService_cablesAtRest(folder.getName()));
+        PATCH_RP.post(() -> RackTrustNotice.announce(folder, 0, trusted, atRestNotice, RackService::askTrust));
     }
 
     // ---- whose rack is it, in the two folders that are never trusted (3.17.0) ----

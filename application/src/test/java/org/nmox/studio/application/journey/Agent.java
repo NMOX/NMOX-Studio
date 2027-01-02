@@ -136,6 +136,8 @@ public final class Agent {
             case "open" -> open(ask.get(1));
             case "status" -> onEdt(Agent::status);
             case "told" -> onEdt(Agent::told);
+            case "take" -> onEdt(() -> take(ask.get(1)));
+            case "folder" -> onEdt(() -> folder(new File(ask.get(1))));
             case "java" -> List.of(System.getProperty("java.home"));
             case "doubleclick" -> onEdt(() -> doubleClick(ask.get(1), ask.get(2)));
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
@@ -150,12 +152,34 @@ public final class Agent {
             case "output" -> onEdt(Agent::output);
             case "text" -> onEdt(() -> text(ask.get(1)));
             case "picture" -> onEdt(() -> picture(new File(ask.get(1))));
+            case "stands" -> stands();
             case "exit" -> exit();
             default -> throw new Refused("no such request: " + ask.get(0));
         };
     }
 
     // ---- threads -----------------------------------------------------
+
+    /** Every window that is open, and what each thread is doing that is inside the product or the toolkit. Not asked on the event thread, which may be what stands. */
+    private static List<String> stands() {
+        List<String> out = new ArrayList<>();
+        for (Window w : Window.getWindows()) {
+            if (w.isShowing()) {
+                out.add("open: " + w.getClass().getName() + " \"" + (w instanceof Dialog d ? d.getTitle() : w.getName()) + "\" " + w.getBounds());
+            }
+        }
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+            String all = java.util.Arrays.toString(stack);
+            if (thread != Thread.currentThread() && (thread.getName().startsWith("AWT-EventQueue")
+                    || all.contains("org.nmox.") || all.contains("sun.awt.shell") || all.contains("javax.swing"))) {
+                out.add(thread.getName() + " " + thread.getState());
+                for (int i = 0; i < Math.min(40, stack.length); i++) {
+                    out.add("  at " + stack[i]);
+                }
+            }
+        });
+        return out;
+    }
 
     /** On the event thread; one that does not answer is a finding, and its stack goes with it. */
     private static <T> T onEdt(Callable<T> work) throws Exception {
@@ -698,13 +722,57 @@ public final class Agent {
         return List.copyOf(out);
     }
 
-    /** The notifications the app holds, as {title, words}: a balloon is gone after a while, and its window is not always open. */
-    private static List<String> told() throws Exception {
+    /** Picks a folder in the one file chooser that is open, as its Open button does. */
+    private static List<String> folder(File folder) throws Exception {
+        List<javax.swing.JFileChooser> open = new ArrayList<>();
+        for (Window w : Window.getWindows()) {
+            if (w.isShowing()) {
+                components(w, c -> {
+                    if (c instanceof javax.swing.JFileChooser chooser) {
+                        open.add(chooser);
+                    }
+                });
+            }
+        }
+        if (open.size() != 1) {
+            throw new Refused(open.size() + " file choosers are open");
+        }
+        open.get(0).setSelectedFile(folder);
+        EventQueue.invokeLater(open.get(0)::approveSelection);
+        return List.of();
+    }
+
+    /** Clicks what a notification offers; its title says which. */
+    private static List<String> take(String title) throws Exception {
+        List<AbstractButton> offers = new ArrayList<>();
+        for (Object one : notifications()) {
+            Container balloon = (Container) one.getClass().getMethod("getBalloonComp").invoke(one);
+            if (title.equals(one.getClass().getMethod("getTitle").invoke(one)) && balloon != null) {
+                components(balloon, c -> {
+                    if (c instanceof AbstractButton b && b.getText() != null && !b.getText().isBlank()) {
+                        offers.add(b);
+                    }
+                });
+            }
+        }
+        if (offers.size() != 1) {
+            throw new Refused(offers.size() + " things to click in the notification \"" + title + "\"");
+        }
+        EventQueue.invokeLater(offers.get(0)::doClick);
+        return List.of();
+    }
+
+    private static List<?> notifications() throws Exception {
         Class<?> centre = platform("org.netbeans.modules.notifications.center.NotificationCenterManager");
         java.lang.reflect.Method all = centre.getDeclaredMethod("getFilteredNotifications");
         all.setAccessible(true);
+        return (List<?>) all.invoke(centre.getMethod("getInstance").invoke(null));
+    }
+
+    /** The notifications the app holds, as {title, words}: a balloon is gone after a while, and its window is not always open. */
+    private static List<String> told() throws Exception {
         List<String> out = new ArrayList<>();
-        for (Object one : (List<?>) all.invoke(centre.getMethod("getInstance").invoke(null))) {
+        for (Object one : notifications()) {
             List<String> words = new ArrayList<>();
             // a notification of the platform's own may have a title and no balloon
             Container balloon = (Container) one.getClass().getMethod("getBalloonComp").invoke(one);

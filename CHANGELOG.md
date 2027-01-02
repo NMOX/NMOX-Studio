@@ -4,6 +4,48 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.30] - 2027-01-02
+
+**You can open a repository you already have, press ▶, and the right program
+starts.** Django, a Python project with a virtual environment, a Go program
+under `cmd/`, a repository of many packages: each is read as it is laid out.
+
+### Added
+
+- **Run starts Django.** A project with Django's `manage.py` runs
+  `manage.py runserver`, and its address opens in the Browser. The folder that
+  `django-admin startproject` leaves, with no `requirements.txt` in it yet,
+  opens as a project too.
+- **A Python project runs on its own Python.** `python`, `pip` and `pytest` are
+  taken from the project's `.venv` or `venv`, for Run, the rack and the
+  debugger, once you trust the folder. It was the system's Python, which answered
+  "No module named django".
+- **A repository of many packages asks which one to run.** With no script in
+  its own `package.json`, Run said that there is nothing to run. It starts the
+  only package that can run, or shows them. What the list leaves out with a
+  `!` is no package, and `*`, `packages/*/*` and `packages/{web,api}` are read too.
+- **Next.js, Nuxt, Astro and SvelteKit get their own device** in the starter
+  rack, as Angular has.
+- **A rack that waits for trust says so in a notice you can click**, also where
+  only its cables wait.
+- **An Angular language server that is older than the project is said**, with
+  what makes it newer. npm picks it by the Node that is installed, and says nothing.
+
+### Fixed
+
+- **A site with a frontend one folder down ran the frontend.** The language
+  whose project file lies in the folder itself comes first now. Where that has
+  nothing to run, to build or to debug, the frontend's is taken.
+- **Run pressed just after Open Folder started the project before.** The
+  platform opens the new one behind the window, and until it had, ▶ belonged to
+  the old one. The press now waits for the folder that you opened.
+- **Run in a Bun project** started `start`, also where the project has a `dev`
+  script and no `start`.
+- **Yarn's Plug'n'Play and a package of a workspace were refused** with
+  "dependencies that aren't installed", though they were. The install that is
+  offered for a package is the whole repository's.
+- **A Go project with its program under `cmd/`** failed in Go's own words.
+
 ## [3.24.29] - 2027-01-01
 
 **You can make your first project, run it and see your own change on the page,
@@ -29398,6 +29440,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.30]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.29...v3.24.30
 [3.24.29]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.28...v3.24.29
 [3.24.28]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.27...v3.24.28
 [3.24.27]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.26...v3.24.27

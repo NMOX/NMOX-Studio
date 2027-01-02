@@ -87,7 +87,7 @@ public final class ProjectInspector {
         TACT("tact", null, "tact.config.json"),
         MAVEN("maven", "mvn", "pom.xml"),
         GRADLE("gradle", "gradle", "build.gradle", "build.gradle.kts"),
-        PYTHON("python", "pytest", "pyproject.toml", "requirements.txt", "setup.py"),
+        PYTHON("python", "pytest", "pyproject.toml", "requirements.txt", "setup.py", "manage.py"),
         RUBY("ruby", "rspec", "Gemfile", "Rakefile"),
         PHP("php", "phpunit", "composer.json"),
         // both run through the Makefile; neither names a test verb of its own
@@ -252,6 +252,7 @@ public final class ProjectInspector {
                 found.put(kind, dir);
             }
         }
+        found = rootFirst(found, projectDir);
         // STATIC is the true last resort: a ROOT index.html, and only when
         // no real manifest matched anywhere — so a Vite app (root
         // index.html beside package.json) never grows a spurious kind.
@@ -266,6 +267,31 @@ public final class ProjectInspector {
         }
         return found;
     }
+
+    /**
+     * What was opened is the project, and what lies one folder down is a part
+     * of it: {@code frontend/} in a Django project, {@code native/} beside it.
+     * So where a language's manifest is in place, everything of a folder below
+     * comes after it. In one folder the order of the kinds stands: a
+     * {@code package.json} beside another language's manifest is the page of
+     * the same project. What only runs tasks is no language and says nothing
+     * about which project this is.
+     */
+    private static java.util.LinkedHashMap<ProjectKind, File> rootFirst(
+            java.util.LinkedHashMap<ProjectKind, File> found, File projectDir) {
+        java.util.LinkedHashMap<ProjectKind, File> sorted = new java.util.LinkedHashMap<>();
+        for (var entry : found.entrySet()) {
+            if (!TASKS.contains(entry.getKey()) && entry.getValue().equals(projectDir)) {
+                sorted.put(entry.getKey(), entry.getValue());
+            }
+        }
+        found.forEach(sorted::putIfAbsent);
+        return sorted;
+    }
+
+    /** What runs the tasks of a project that is written in something else. */
+    private static final java.util.Set<ProjectKind> TASKS = java.util.EnumSet.of(ProjectKind.MAKE, ProjectKind.WEBPACK,
+            ProjectKind.GRUNT, ProjectKind.GULP, ProjectKind.BOWER);
 
     /** True when one of the kind's manifests sits directly in this directory. */
     public static boolean hasManifestAt(File dir, ProjectKind kind) {
@@ -453,11 +479,18 @@ public final class ProjectInspector {
      * {@code "packageManager"} pin in package.json wins (it is the
      * project's explicit contract), then the lockfile on disk, then npm.
      * AUTO lanes must never run the wrong manager: npm in a pnpm/yarn
-     * repo writes a second lockfile and a broken node_modules.
+     * repo writes a second lockfile and a broken node_modules. A package
+     * of a workspace that says neither is asked about in the workspace's
+     * own folder, where both are.
      */
     public static String nodePackageManager(File projectDir) {
         File dir = kindDir(projectDir, ProjectKind.NODE);
-        return nodePackageManager(read(projectDir), name -> new File(dir, name).isFile());
+        java.util.function.Predicate<String> has = name -> new File(dir, name).isFile();
+        boolean says = read(projectDir) != null && read(projectDir).has("packageManager")
+                || LOCK_FILES.stream().anyMatch(has);
+        File whole = says ? null : Workspaces.around(dir);
+        return whole == null ? nodePackageManager(read(projectDir), has)
+                : nodePackageManager(read(whole), name -> new File(whole, name).isFile());
     }
 
     /** The same of a project that is not written yet; {@code json} is its package.json or null, {@code has} says which files it will have. */
@@ -475,6 +508,8 @@ public final class ProjectInspector {
         }
         return has.test("pnpm-lock.yaml") ? "pnpm" : has.test("yarn.lock") ? "yarn" : "npm";
     }
+
+    private static final java.util.List<String> LOCK_FILES = java.util.List.of("pnpm-lock.yaml", "yarn.lock", "package-lock.json");
 
     private static JSONObject read(File projectDir) {
         File pkg = new File(kindDir(projectDir, ProjectKind.NODE), "package.json");

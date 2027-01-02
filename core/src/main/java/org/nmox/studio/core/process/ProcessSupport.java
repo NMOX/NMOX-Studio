@@ -96,6 +96,9 @@ public final class ProcessSupport {
         setVariable(env, "PATH", ToolLocator.augmentedPath());
         env.put("npm_config_yes", "true");   // npx auto-confirms downloads
         env.put("NO_COLOR", "1");             // tools that honor it skip ANSI
+        // -u is for one Python only: Django's server starts a second one that
+        // kept its address to itself until its buffer was full
+        env.put("PYTHONUNBUFFERED", "1");
         return startIn(pb, null);
     }
 

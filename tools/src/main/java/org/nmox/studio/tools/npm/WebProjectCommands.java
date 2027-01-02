@@ -36,7 +36,8 @@ final class WebProjectCommands {
                 return fixed(action, null, List.of("forge", "build"),
                         List.of("forge", "test"), List.of("forge", "clean"));
             case GO:
-                return fixed(action, List.of("go", "run", "."), List.of("go", "build", "./..."),
+                return fixed(action, ActionProvider.COMMAND_RUN.equals(action) && RunEntry.isThere(dir, kind)
+                                ? RunEntry.go(dir) : null, List.of("go", "build", "./..."),
                         List.of("go", "test", "./..."), List.of("go", "clean"));
             case ELIXIR:
                 return fixed(action, List.of("mix", "run"), List.of("mix", "compile"),
@@ -164,7 +165,7 @@ final class WebProjectCommands {
             // ---- v1.163.0: the kinds the rack always spoke but F6/F11
             // silently greyed — commands mirror the rack device tables ----
             case BUN:
-                return fixed(action, List.of("bun", "run", "start"),
+                return fixed(action, ActionProvider.COMMAND_RUN.equals(action) && RunEntry.isThere(dir, kind) ? RunEntry.bun(dir) : null,
                         List.of("bun", "run", "build"), List.of("bun", "test"), null);
             case DENO:
                 return fixed(action, List.of("deno", "task", "start"),

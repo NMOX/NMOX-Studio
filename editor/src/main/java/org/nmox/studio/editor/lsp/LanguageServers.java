@@ -1048,6 +1048,9 @@ public final class LanguageServers {
             File local = inBin(new File(modules, ".bin"), "ngserver");
             String bin = local != null ? local.getAbsolutePath() : "ngserver";
             ngProbe("launching bin=" + bin);
+            if (local != null) {
+                LanguageServerHealth.reportOldAngular(modules);
+            }
             return reported(launch(lookup, List.of(bin, "--stdio",
                     "--tsProbeLocations", modules.getAbsolutePath(),
                     "--ngProbeLocations", modules.getAbsolutePath())), "ngserver");

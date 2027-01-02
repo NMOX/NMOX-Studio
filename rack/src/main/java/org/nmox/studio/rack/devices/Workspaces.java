@@ -3,7 +3,6 @@ package org.nmox.studio.rack.devices;
 import org.nmox.studio.core.util.Trees;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.json.JSONArray;
@@ -14,10 +13,10 @@ import org.json.JSONObject;
  * {@code "workspaces"} globs (array form or {@code {"packages":[...]}})
  * and pnpm-workspace.yaml's {@code packages:} list, resolved to the
  * directories that actually carry a package.json. Pure and bounded — a
- * deliberate glob SUBSET ({@code *} matches one path segment,
- * {@code **} walks at most {@value #MAX_DEPTH} levels, exclusions
- * ({@code !...}) are skipped) because the rack steers lanes, it does
- * not re-implement npm. node_modules is never entered; the result is
+ * deliberate glob SUBSET ({@link WorkspaceGlob}; {@code **} walks at most
+ * {@value #MAX_DEPTH} levels, and what an exclusion ({@code !...}) names is
+ * no package, wherever in the list it stands) because the rack steers lanes,
+ * it does not re-implement npm. node_modules is never entered; the result is
  * capped at {@value #MAX_PACKAGES} packages.
  */
 public final class Workspaces {
@@ -49,13 +48,11 @@ public final class Workspaces {
         if (root == null || !root.isDirectory()) {
             return found;
         }
-        for (String glob : declaredGlobs(root)) {
-            if (!staysInside(glob)) {
-                continue;   // a clone's glob naming a path outside it (3.3 review)
-            }
-            for (File dir : resolve(root, glob)) {
-                if (!inside(root, dir)) {
-                    continue;   // reached through a link that leaves the repository
+        List<WorkspaceGlob> not = excluded(root);
+        for (WorkspaceGlob glob : declared(root)) {
+            for (File dir : glob.folders(root)) {
+                if (!inside(root, dir) || not.stream().anyMatch(no -> no.names(pathFrom(root, dir)))) {
+                    continue;   // reached through a link that leaves the repository, or left out by name
                 }
                 if (found.size() >= max) {
                     return found;
@@ -70,6 +67,56 @@ public final class Workspaces {
             }
         }
         return found;
+    }
+
+    /** Whether this folder says that it holds packages. Reads one or two small files. */
+    public static boolean isOne(File root) {
+        return root != null && !declared(root).isEmpty();
+    }
+
+    /**
+     * The repository that names {@code dir} as one of its packages, or null.
+     * Its packages are installed there, once for all of them, and its lock
+     * file says with what: a package has neither beside it.
+     */
+    public static File around(File dir) {
+        File own = dir.toPath().toAbsolutePath().normalize().toFile();
+        File folder = own.getParentFile();
+        for (int up = 0; folder != null && up <= MAX_DEPTH; up++, folder = folder.getParentFile()) {
+            List<WorkspaceGlob> globs = declared(folder);
+            if (!globs.isEmpty()) {
+                File root = folder;
+                return new File(own, "package.json").isFile() && inside(root, own)
+                        && globs.stream().anyMatch(glob -> names(root, glob, own))
+                        && excluded(root).stream().noneMatch(no -> no.names(pathFrom(root, own))) ? root : null;
+            }
+        }
+        return null;
+    }
+
+    /** What {@link WorkspaceGlob#folders} would find, asked about one folder and without looking at the others. */
+    private static boolean names(File root, WorkspaceGlob glob, File dir) {
+        List<String> path = pathFrom(root, dir);
+        if (!glob.names(path)) {
+            return false;
+        }
+        int deep = glob.anyDepthFrom();
+        File at = dir;
+        for (int i = path.size(); deep >= 0 && i >= Math.max(1, deep); i--, at = at.getParentFile()) {
+            if (Trees.isLink(at.toPath()) || org.nmox.studio.core.util.HeavyDirs.isHeavy(at.getName())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The names on the way from the repository's folder to one in it. */
+    static List<String> pathFrom(File root, File dir) {
+        List<String> names = new java.util.ArrayList<>();
+        root.toPath().toAbsolutePath().normalize().relativize(dir.toPath().toAbsolutePath().normalize())
+                .forEach(name -> names.add(name.toString()));
+        names.removeIf(String::isEmpty); // its own folder is no step
+        return names;
     }
 
     /** A glob that cannot climb out of the root: relative, and no {@code ..} segment. */
@@ -95,6 +142,16 @@ public final class Workspaces {
         } catch (IllegalArgumentException ex) {
             return false;   // another drive: not inside
         }
+    }
+
+    /** The patterns that name packages, in file order; one that leads out of the repository is dropped (3.3 review). */
+    private static List<WorkspaceGlob> declared(File root) {
+        return declaredGlobs(root).stream().filter(g -> !g.startsWith("!")).flatMap(g -> WorkspaceGlob.of(g).stream()).toList();
+    }
+
+    /** The patterns that say what is no package of it. */
+    private static List<WorkspaceGlob> excluded(File root) {
+        return declaredGlobs(root).stream().filter(g -> g.startsWith("!")).flatMap(g -> WorkspaceGlob.of(g.substring(1)).stream()).toList();
     }
 
     /** The raw globs both manifest dialects declare, in file order. */
@@ -147,62 +204,10 @@ public final class Workspaces {
                 // unreadable = undeclared
             }
         }
-        globs.removeIf(g -> g.isBlank() || g.startsWith("!"));
+        globs.removeIf(g -> g.isBlank());
+        globs.replaceAll(g -> g.replaceAll("^(?:\\./+)+|/+$", "")); // "./apps/*" and "apps/web/" are the same folders
+        globs.removeIf(String::isBlank);
         return globs;
-    }
-
-    /** The directories a single glob names, within the bounded subset. */
-    private static List<File> resolve(File root, String glob) {
-        java.util.List<File> dirs = new java.util.ArrayList<>();
-        if (glob.contains("**")) {
-            String prefix = glob.substring(0, glob.indexOf("**"));
-            File base = prefix.isEmpty() ? root
-                    : new File(root, prefix.replaceAll("/+$", ""));
-            if (base == root || !Trees.isLink(base.toPath())) { // the project itself may be opened through one
-                walk(base, MAX_DEPTH, dirs);
-            }
-        } else if (glob.endsWith("/*")) {
-            File base = new File(root, glob.substring(0, glob.length() - 2));
-            File[] children = base.listFiles(File::isDirectory);
-            if (children != null) {
-                java.util.Arrays.sort(children,
-                        java.util.Comparator.comparing(File::getName));
-                dirs.addAll(java.util.Arrays.asList(children));
-            }
-        } else {
-            dirs.add(new File(root, glob));
-        }
-        return dirs;
-    }
-
-    /**
-     * The {@code **} arm of a declared workspace glob. The skip set is the
-     * one home (ledger 110): this was the shortest of the thirteen answers
-     * — a single inline name, which is also the shape no set-literal gate
-     * would ever have caught — and the eleven it was missing matter here.
-     * An Angular library build writes {@code dist/my-lib/package.json}, so
-     * a project declaring {@code "workspaces": ["**"]} was offering its own
-     * build output to WAYPOINT as a package to dial, with every Node lane
-     * then rooted in a directory the next build deletes.
-     */
-    private static void walk(File dir, int depth, List<File> out) {
-        if (depth < 0 || dir == null || !dir.isDirectory()
-                || org.nmox.studio.core.util.HeavyDirs.isHeavy(dir.getName())) {
-            return;
-        }
-        if (new File(dir, "package.json").isFile()) {
-            out.add(dir);
-        }
-        File[] children = dir.listFiles(File::isDirectory);
-        if (children != null) {
-            java.util.Arrays.sort(children,
-                    java.util.Comparator.comparing(File::getName));
-            for (File child : children) {
-                if (!Trees.isLink(child.toPath())) { // (3.3 review) a ** walk never follows a link: its target may be anywhere
-                    walk(child, depth - 1, out);
-                }
-            }
-        }
     }
 
     /** The package's declared name, or the dir name; null = not a package. */

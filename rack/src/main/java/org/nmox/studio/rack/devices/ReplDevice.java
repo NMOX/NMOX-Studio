@@ -1,6 +1,7 @@
 package org.nmox.studio.rack.devices;
 
 import org.nmox.studio.core.process.InstallHints;
+import org.nmox.studio.core.process.ProjectPython;
 import org.nmox.studio.core.util.PlainText;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -200,7 +201,7 @@ public class ReplDevice extends RackDevice {
         }
         append("$ " + String.join(" ", command), INPUT_ECHO);
         try {
-            session = InteractiveProcess.start(command, dir,
+            session = InteractiveProcess.start(ProjectPython.inPlaceOf(command, dir), dir, // trusted, a few lines above
                     line -> onEdt(() -> emitLine(line, false)),
                     line -> onEdt(() -> emitLine(line, true)),
                     code -> onEdt(() -> {

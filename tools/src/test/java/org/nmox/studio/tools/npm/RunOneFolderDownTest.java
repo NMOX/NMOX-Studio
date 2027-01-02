@@ -51,11 +51,13 @@ class RunOneFolderDownTest {
         file("package.json");
         Files.writeString(dir.resolve("package.json"), "{\"scripts\":{\"test\":\"vitest run\"}}");
         file("contracts/Clarinet.toml");
-        ProjectKind kind = ProjectInspector.detectKind(dir.toFile());
-        assertThat(kind).as("the contract decides").isEqualTo(ProjectKind.CLARITY);
-        assertThat(start(kind, ActionProvider.COMMAND_TEST))
-                .isEqualTo(new WebProjectActionProvider.Start(dir.toFile(), java.util.List.of("npm", "test")));
-        assertThat(start(kind, ActionProvider.COMMAND_CLEAN)).as("and nothing where neither has it").isNull();
+        assertThat(ProjectInspector.detectKind(dir.toFile())).as("what was opened decides (3.24.30)").isEqualTo(ProjectKind.NODE);
+        // and a kind one folder down that has no word for it, as the contract was until then, hands it on
+        for (ProjectKind kind : java.util.List.of(ProjectKind.NODE, ProjectKind.CLARITY)) {
+            assertThat(start(kind, ActionProvider.COMMAND_TEST)).as(kind.name())
+                    .isEqualTo(new WebProjectActionProvider.Start(dir.toFile(), java.util.List.of("npm", "test")));
+            assertThat(start(kind, ActionProvider.COMMAND_CLEAN)).as("and nothing where neither has it: " + kind).isNull();
+        }
     }
 
     /** Presses Run in a project that is trusted. Without node_modules the press ends at the offer to install. */

@@ -498,6 +498,61 @@ final class Fixtures {
         throw new Failed("there is no " + program + " on the PATH of this computer");
     }
 
+    /**
+     * A site as Django's own start command lays it out: {@code manage.py}, a
+     * virtual environment, and a frontend with a manifest of its own, which
+     * Run started until 3.24.30. The page says which Python serves it. No
+     * Django: the command, the file and the line it prints are what Run reads.
+     */
+    static Path site(Path work, String page) throws IOException, InterruptedException {
+        Path dir = Files.createDirectories(work.resolve("site"));
+        Files.writeString(dir.resolve("requirements.txt"), "django\n");
+        Files.writeString(dir.resolve("page.txt"), page);
+        Files.writeString(dir.resolve("manage.py"), """
+                # stands for django.core.management: the name is how Run knows whose file this is
+                import http.server, json, os, socketserver, sys
+                assert sys.argv[1:] == ['runserver'], sys.argv
+                page = (open('page.txt').read() + ' by ' + os.path.basename(sys.prefix)).encode()
+                class Answer(http.server.BaseHTTPRequestHandler):
+                    def do_GET(self):
+                        self.send_response(200)
+                        self.send_header('Content-Length', str(len(page)))
+                        self.end_headers()
+                        self.wfile.write(page)
+                # HTTPServer asks for this computer's own name, which takes half a minute where nobody knows it
+                http.server.HTTPServer.server_bind = socketserver.TCPServer.server_bind
+                server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Answer)
+                with open('serving.tmp', 'w') as f:
+                    json.dump({'pid': os.getpid(), 'port': server.server_address[1]}, f, separators=(',', ':'))
+                os.replace('serving.tmp', 'serving.json')
+                print('Starting development server at http://127.0.0.1:%d/' % server.server_address[1])
+                server.serve_forever()
+                """);
+        Path frontend = Files.createDirectories(dir.resolve("frontend"));
+        Files.writeString(frontend.resolve("package.json"), "{ \"name\": \"frontend\", \"scripts\": { \"dev\": \"node wrong.js\" } }\n");
+        Files.writeString(frontend.resolve("wrong.js"), "require('fs').writeFileSync('wrong.txt', 'started');\n");
+        Outside.run(work, dir, App.windows() ? "python" : "python3", "-m", "venv", "--without-pip", ".venv");
+        return dir;
+    }
+
+    /** A repository of two applications and no script of its own; one needs a package that is not installed. */
+    static Path many(Path work, String page) throws IOException {
+        Path dir = Files.createDirectories(work.resolve("many"));
+        Files.writeString(dir.resolve("package.json"), "{ \"name\": \"many\", \"private\": true, \"workspaces\": [\"apps/*\"] }\n");
+        Path apps = Files.createDirectories(dir.resolve("apps"));
+        for (String name : List.of("docs", "web")) {
+            Path made = start(Files.createDirectories(work.resolve("making")), page + " in " + name);
+            for (String file : List.of("package.json", "server.js")) {
+                Files.writeString(made.resolve(file), Files.readString(made.resolve(file))
+                        .replace("journey-start", "many-" + name)
+                        .replace("\"private\": true,", "\"private\": true, \"dependencies\": { \"journey-part\": \"1.0.0\" },")
+                        .replace("fs.readFileSync('page.txt', 'utf8')", "require('journey-part') + fs.readFileSync('page.txt', 'utf8')"));
+            }
+            Files.move(made, apps.resolve(name));
+        }
+        return dir;
+    }
+
     /** A template of the person's own in New Project: the project of {@link #start}, and one package it cannot run without. */
     static void template(Path work, String page) throws IOException {
         Path project = start(Files.createDirectories(work.resolve("template")), page);

@@ -213,9 +213,9 @@ public class RunDevice extends CommandDevice {
         }
         List<String> base = switch (target) {
             case "python" -> RunEntry.python(commandDir());
-            case "bun" -> List.of("bun", "run", "start");
+            case "go" -> RunEntry.go(commandDir());
+            case "bun" -> RunEntry.bun(commandDir());
             case "deno" -> List.of("deno", "task", "start");
-            case "go" -> List.of("go", "run", ".");
             case "rust" -> List.of("cargo", "run");
             case "elixir" -> List.of("mix", "run", "--no-halt");
             case "erlang" -> List.of("rebar3", "compile"); // BEAM apps run under mix/releases; compile is the honest floor

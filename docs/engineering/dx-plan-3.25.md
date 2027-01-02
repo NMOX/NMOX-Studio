@@ -95,7 +95,7 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | F1 | A missing tool is said before Create, and again after it is installed | M | | done, 3.24.29 |
 | F2 | A first project that runs with nothing installed | M | F1 | done, 3.24.29 |
 | F3 | From "created" to "my change is on the page" | M | F1 | done, 3.24.29 |
-| F4 | Ordinary repositories are read right, or told why not | L | F1 | todo |
+| F4 | Ordinary repositories are read right, or told why not | L | F1 | done, 3.24.30 |
 | F5 | Empty windows and first errors name the next step | S | | done, 3.24.29 |
 | M2 | An agent that still works tomorrow and can act on what it is told | M | M1 | todo |
 | M3 | The port speaks the client's version, and every client has a page | M | M2 | todo |
@@ -619,8 +619,15 @@ Python (`manage.py`, `.venv`); then which kind wins, with the project
 file corpus run before and after. Ledger 82 (an Angular template not
 named `*.component.html`) stays in the ledger: it is larger than a row.
 
+**What recon corrected.** The notice that asks for trust existed since
+3.17.0, and only for a rack with switches left off. A kind has no order of
+its own to change: what decides now is whether the manifest lies in the
+folder itself, and the frontend runs where the folder's own kind has nothing
+to run. The install offered for a package was made in the package, which
+leaves the next one without its packages; it is made in the workspace.
+
 **Proof.** A table test over small fixtures of these shapes asserting
-Run's command and its words. Journey `real-repository`: File ▸ Open
+Run's command and its words (`RealRepositoriesTest`). Journey `real-repository`: File ▸ Open
 Folder… on a Django-with-frontend fixture and a workspace fixture: the
 trust question, the install balloon, Run, and the right server answers.
 

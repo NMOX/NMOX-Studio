@@ -61,6 +61,7 @@ final class Journeys {
         ALL.put("nothing-installed", Journeys::nothingInstalled);
         ALL.put("saved-and-seen", Journeys::savedAndSeen);
         ALL.put("no-tools", Journeys::noTools);
+        ALL.put("real-repository", Journeys::realRepository);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -1264,6 +1265,85 @@ final class Journeys {
             app.ask("act", "main", "push button", "Stop Running Command");
             journal.await("nothing answers at its address", 30, () -> refuses(address));
         }
+    }
+
+    /**
+     * Two repositories as people have them, opened as people open them. In the
+     * first a Python site has a frontend one folder down: Run starts the site,
+     * on the project's own Python. In the second the applications are two
+     * folders down and nothing is installed: Run asks which, says what is
+     * missing, and the notification installs it, once for both (3.24.30).
+     */
+    private static void realRepository(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        String page = "served to journey " + UUID.randomUUID();
+        Path site = Fixtures.site(stage.work(), page);
+        Path many = Fixtures.many(stage.work(), page);
+        try (App app = stage.start(); Fixtures.Registry registry = new Fixtures.Registry("journey-part")) {
+            Files.writeString(stage.work().resolve("home/.npmrc"), "registry=" + registry.address() + "\n");
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            Hands hands = new Hands(app, journal, site);
+
+            openFolder(app, journal, hands, site);
+            hands.action("Project", RUN);
+            trusted(app, journal);
+            Path serving = site.resolve("serving.json");
+            journal.await("the site is listening", 90, () -> Files.exists(serving));
+            app.picture("site");
+            URI address = URI.create("http://127.0.0.1:" + number(serving, "port") + "/");
+            String answer = page(address);
+            Journal.check(answer.equals(page + " by .venv"), "the page is not the site's, or another Python serves it: " + answer);
+            Journal.check(!Files.exists(site.resolve("frontend/wrong.txt")), "the frontend was started too");
+            app.ask("act", "main", "push button", "Stop Running Command");
+            journal.await("nothing answers at its address", 30, () -> refuses(address));
+
+            openFolder(app, journal, hands, many);
+            whichPackage(app, journal, hands, "apps/web");
+            trusted(app, journal);
+            String missing = "many needs its dependencies installed";
+            journal.await("the person is told what is missing", 30, () -> app.ask("told").stream().anyMatch(t -> Wire.fields(t).get(0).equals(missing)));
+            app.picture("not-installed");
+            app.ask("take", missing);
+            journal.await("the package is installed for the whole repository", 90,
+                    () -> Files.isRegularFile(many.resolve("node_modules/journey-part/index.js")));
+            journal.await("the install is over", 60, () -> !app.ask("status").get(0).contains("still installing")
+                    && app.children().stream().noneMatch(p -> p.info().commandLine().orElse("").contains("npm")));
+            for (String name : List.of("web", "docs")) {
+                whichPackage(app, journal, hands, "apps/" + name);
+                Path own = many.resolve("apps/" + name + "/serving.json");
+                journal.await("apps/" + name + " is listening", 90, () -> Files.exists(own));
+                URI at = URI.create("http://127.0.0.1:" + number(own, "port") + "/");
+                answer = page(at);
+                Journal.check(answer.equals("installed " + page + " in " + name), "the page is not that package's: " + answer);
+                app.ask("act", "main", "push button", "Stop Running Command");
+                journal.await("nothing answers at its address", 30, () -> refuses(at));
+            }
+            app.picture("packages");
+        }
+    }
+
+    private static final String RUN = "org.netbeans.modules.project.ui.RunMainProject";
+
+    /** File \u25b8 Open Folder\u2026, and the folder in its chooser. */
+    private static void openFolder(App app, Journal journal, Hands hands, Path folder) throws Exception {
+        hands.action("File", "org.nmox.studio.ui.actions.OpenFolderAction");
+        hands.dialog("Open Folder");
+        app.ask("folder", folder.toString());
+        opened(app, journal, folder);
+    }
+
+    /** Run in a repository of many packages: the question, and its answer. */
+    private static void whichPackage(App app, Journal journal, Hands hands, String folder) throws Exception {
+        hands.action("Project", RUN);
+        hands.dialog("Run a package");
+        app.picture("which");
+        app.ask("choose", "dialog:Run a package", "Which package should run?", folder);
+        hands.button("dialog:Run a package", "OK");
+    }
+
+    private static String page(URI address) throws IOException, InterruptedException {
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(20)).build(),
+                HttpResponse.BodyHandlers.ofString()).body();
     }
 
     /** Waits for a dialog to hold that sentence; the same one may hold another from before. */

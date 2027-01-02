@@ -19,6 +19,7 @@ import org.nmox.studio.editor.debug.dap.DapProxy;
 import org.nmox.studio.editor.debug.dap.JsDebugServer;
 import org.nmox.studio.editor.debug.dap.PlatformPaths;
 import org.nmox.studio.core.process.BatchCommand;
+import org.nmox.studio.core.process.ProjectPython;
 import org.nmox.studio.core.process.ToolLocator;
 import org.openide.awt.StatusDisplayer;
 import org.openide.util.BaseUtilities;
@@ -314,9 +315,10 @@ public class DapDebugAction extends BaseAction {
     /**
      * debugpy's adapter speaks DAP on stdio: the clean case. {@code python}
      * is the interpreter the PROGRAM runs under (a launch configuration's
-     * {@code python}), which debugpy takes in its launch request; the
-     * adapter itself stays the {@code python3} on the PATH, the one that has
-     * debugpy installed.
+     * {@code python}), which debugpy takes in its launch request, and the
+     * project's own where none is named, as Run has it ({@link
+     * ProjectPython}); the adapter itself stays the {@code python3} on the
+     * PATH, the one that has debugpy installed.
      */
     private static void debugPython(File file, File workingDir, List<String> args, Map<String, String> env,
             String python) throws IOException {
@@ -339,13 +341,24 @@ public class DapDebugAction extends BaseAction {
         // not leave the spawned adapter running for the IDE's lifetime
         try {
             DAPConfiguration.create(adapter.getInputStream(), PlatformPaths.toAdapter(adapter.getOutputStream(), BaseUtilities.isWindows()))
-                    .addConfiguration(pythonLaunchRequest(file, cwd, args, env, python))
+                    .addConfiguration(pythonLaunchRequest(file, cwd, args, env, python != null ? python : ownPython(cwd, projectRoot(file))))
                     .setSessionName("Python: " + file.getName())
                     .launch();
         } catch (RuntimeException ex) {
             adapter.destroyForcibly();
             throw ex;
         }
+    }
+
+    /** The Python of the project's virtual environment, or null: where the program starts first, then the project's folder. */
+    static String ownPython(File... folders) {
+        for (File folder : folders) {
+            File own = folder == null ? null : ProjectPython.find("python3", folder);
+            if (own != null) {
+                return own.getPath();
+            }
+        }
+        return null;
     }
 
     /**

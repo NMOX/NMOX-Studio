@@ -35,19 +35,26 @@ class SpawnTrustGateTest {
         String src = read("src/main/java/org/nmox/studio/tools/npm/WebProjectActionProvider.java");
         int m = src.indexOf("public void invokeAction(");
         assertThat(m).as("invokeAction exists").isPositive();
-        String body = src.substring(m, src.indexOf("\n    }", m));
+        // 3.24.30: a package may be chosen first, so the gate and the launch are in go(),
+        // and go() is the only way from a press to a launch
+        assertThat(src.substring(m, src.indexOf("\n    }\n", m))).contains("go(command, context, dir, start);")
+                .doesNotContain("launch(").doesNotContain("CommandExecutor");
+        assertThat(src.split("-> launch\\(", -1)).as("one place posts the launch").hasSize(2);
+        int g = src.indexOf("private void go(");
+        assertThat(g).as("go exists").isPositive();
+        String body = src.substring(g, src.indexOf("\n    }\n", g));
         int gate = body.indexOf("WorkspaceTrust.requestTrust(dir)");
         // v2.70.0: the spawn moved to launch(), posted from invokeAction
         // AFTER the gate (SpawnThreadGateTest owns the thread half)
         int post = body.indexOf("RUN_RP.post(() -> launch(");
         assertThat(gate).as("the trust gate is present").isGreaterThan(0);
-        assertThat(post).as("the launch is posted from invokeAction").isGreaterThan(0);
+        assertThat(post).as("the launch is posted after it").isGreaterThan(0);
         assertThat(body.indexOf("WorkspaceTrust.requestTrust(start.at())")).as("about the folder it starts in, too").isBetween(gate, post);
         assertThat(gate).as("trust is checked BEFORE the launch is posted").isLessThan(post);
         int l = src.indexOf("private void launch(");
         String launch = src.substring(l, src.indexOf("\n    }\n", l));
         assertThat(launch.indexOf("CommandExecutor.run(")).as("the spawn lives in launch()").isPositive();
-        assertThat(launch).as("launch() never re-asks — the gate is invokeAction's").doesNotContain("requestTrust(");
+        assertThat(launch).as("launch() never re-asks — the gate is go()'s").doesNotContain("requestTrust(");
     }
 
     @Test

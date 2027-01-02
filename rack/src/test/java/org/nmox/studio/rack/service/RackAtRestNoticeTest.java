@@ -127,7 +127,6 @@ class RackAtRestNoticeTest {
     void quietWhereNothingWaits() throws Exception {
         File folder = Files.createDirectory(tmp.resolve("download")).toFile();
 
-        assertThat(announce(folder, 0)).as("no switch was left off").isFalse();
         assertThat(RackTrustNotice.announce(folder, 1, f -> true, recorder, asked::add))
                 .as("granted between the mount and the lane").isFalse();
         assertThat(RackTrustNotice.announce(null, 1, f -> false, recorder, asked::add)).isFalse();
@@ -222,6 +221,9 @@ class RackAtRestNoticeTest {
         assertThat(both[1]).contains("shared-drive").contains("(1)").contains("TypeScript / JavaScript, Rust")
                 .contains("hover");
 
+        assertThat(RackTrustNotice.noticeText(folder, 0, List.of())[1]).contains("shared-drive").contains("cables").doesNotContain("(0)");
+        assertThat(RackTrustNotice.noticeText(folder, 0, List.of("Rust"))[1]).contains("cables").contains("hover").contains("for Rust,");
+
         File loud = new File(tmp.toFile(), "<html><img src=x>\nsecond line");
         assertThat(RackTrustNotice.noticeText(loud, 1, List.of())[1])
                 .as("a folder's name reaches the notice as one line").doesNotContain("\n");
@@ -241,6 +243,8 @@ class RackAtRestNoticeTest {
         for (String language : languages) {
             Locale.setDefault(language.isEmpty() ? Locale.ENGLISH : Locale.forLanguageTag(language));
             for (List<String> waiting : List.of(List.<String>of(), List.of("<html>Rust"))) {
+                assertThat(RackTrustNotice.noticeText(loud, 0, waiting)[1]).as("the cables' sentence (" + language + ")")
+                        .contains("<html><img src=x onerror=y>").doesNotStartWith("<").doesNotContain("{");
                 for (String text : RackTrustNotice.noticeText(loud, 1, waiting)) {
                     assertThat(javax.swing.plaf.basic.BasicHTML.isHTMLString(text))
                             .as("Swing would render this as markup (" + language + "): " + text).isFalse();
@@ -280,6 +284,29 @@ class RackAtRestNoticeTest {
             assertThat(counted).containsExactly(1);
             assertThat(lookedOnEdt).as("deciding the notice reads the disk: never on the event thread")
                     .containsExactly(false);
+        } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
+    @DisplayName("a rack whose cables alone wait has the notice too, once for an aim (ledger 147)")
+    void theCablesAnnounce() throws Exception {
+        Path proj = Files.createDirectory(tmp.resolve("download"));
+        Files.writeString(proj.resolve(RackIO.DEFAULT_FILENAME), "{\"version\":1,\"devices\":[{\"type\":\"tempo\",\"state\":{}},"
+                + "{\"type\":\"http\",\"state\":{}}],"
+                + "\"cables\":[{\"fromDevice\":0,\"fromPort\":\"tick\",\"toDevice\":1,\"toPort\":\"send\"}]}", StandardCharsets.UTF_8);
+        WorkspaceTrust.clearForTest();
+        RackService.trusted = dir -> false;
+        RackService.atRestNotice = recorder;
+        RackService service = new RackService();
+        Rack rack = service.getRack();
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(() -> rack.setProjectDir(proj.toFile()));
+            service.awaitPatchIdle();
+
+            assertThat(shown).containsExactly(proj.toFile().getAbsoluteFile());
+            assertThat(counted).as("no switch was left off").containsExactly(0);
         } finally {
             rack.shutdown();
         }

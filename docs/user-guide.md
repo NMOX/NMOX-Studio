@@ -250,7 +250,7 @@ looked for instead of guessing. A URL or a `host:port` is never a link.
 
 ## 3. Projects
 
-**Opening:** any folder carrying one of 63 recognized manifests opens as a
+**Opening:** any folder carrying one of 64 recognized manifests opens as a
 real project — `package.json`, `Cargo.toml`, `go.mod`, `pom.xml`,
 `composer.json`, `foundry.toml`, `bower.json`, `Gruntfile.js`,
 `gulpfile.js`, `webpack.config.js`, and friends — including the contract
@@ -323,13 +323,13 @@ empty shelf offers the 93-space catalog instead of a dead end.
 **Run, Build, Test — and Stop:** the toolbar's ▶ (F6) runs the aimed
 project the way its toolchain runs: the `dev`, `start` or `serve`
 script from package.json (the first it has), `cargo run`, `go run`,
-`dotnet run`, a Python project's `main.py`, `app.py` or `src/main.py` (the
-first it has), PHP's own server for a PHP project's `public` folder, or for
+`dotnet run`, a Python project's `manage.py` (with `runserver`), `main.py`,
+`app.py` or `src/main.py` (the first it has), PHP's own server for a PHP project's `public` folder, or for
 the project itself when `index.php` is there, and for a plain folder of
 HTML a small web server of the IDE's own, which needs no other tool. Both servers take the first free port from
 8000. A Node project with none of those three
 scripts says so when you press ▶ and shows its scripts in the NPM
-Explorer, where a double-click runs one; a Python or PHP project with
+Explorer, where a double-click runs one; a Python, PHP or Go project with
 nothing to run says what ▶ looks for. Build,
 Test and Clean sit beside it and in the Run menu. A dev server that
 announces its address lights the ⇄ chip on the status line and opens
@@ -374,6 +374,15 @@ Project Configuration's add/remove, a language-server install) and an
 `ng generate` — hover it and the tooltip names exactly what a press
 would stop, and since when each has run. Each NPM Explorer run gets its own Output tab named like
 the ■'s entry.
+
+**In a repository as it is:** ▶ reads what is there. The language whose
+project file lies in the folder itself runs, and not a frontend one folder
+down; where only the frontend has something to run, that is what runs.
+Python, pip and pytest come from the project's own `.venv` or `venv` once you
+trust the folder, for ▶, the rack and the debugger. A Go program may lie
+under `cmd/`. In a repository with many packages and no script of its own ▶
+starts the only package that can run, or asks which, and the install it
+offers is for all of them. Yarn's Plug'n'Play needs no `node_modules`.
 
 **.env everywhere:** if your project has a `.env`, devices launched from
 the rack get those variables. Edit it and the status line notes that
