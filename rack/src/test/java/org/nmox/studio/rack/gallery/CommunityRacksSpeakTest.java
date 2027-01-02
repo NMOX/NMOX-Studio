@@ -23,8 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Both populations are derived: the racks from the directory, the languages
  * from {@link UiLocale#SUPPORTED}. A rack added tomorrow, or a sixteenth
- * language, fails here by name until it is described — and a contributor's
- * English-only pull request fails with a message that says what to add.
+ * language, fails here by name until it is described. A contributor owes no
+ * translation: a line {@code gallery/<name>} in {@code docs/i18n/behind.txt}
+ * says that the rack waits for some, and the gallery shows English until then.
  */
 class CommunityRacksSpeakTest {
 
@@ -52,7 +53,12 @@ class CommunityRacksSpeakTest {
         }
         assertThat(files).as("the gallery should ship racks").hasSizeGreaterThanOrEqualTo(8);
         List<String> missing = new ArrayList<>();
+        List<String> waiting = new ArrayList<>(Files.readAllLines(Path.of("..", "docs", "i18n", "behind.txt")).stream()
+                .filter(line -> line.startsWith("gallery/")).map(line -> line.strip().split(" ")[0]).toList());
         for (Path file : files) {
+            String row = "gallery/" + file.getFileName().toString().replace(".nmoxrack.json", "");
+            boolean excused = waiting.remove(row);
+            int before = missing.size();
             JSONObject doc = new JSONObject(Files.readString(file, StandardCharsets.UTF_8));
             JSONObject header = doc.getJSONObject(RackShare.SHARED);
             String english = header.getString("description");
@@ -60,6 +66,10 @@ class CommunityRacksSpeakTest {
                 String where = file.getFileName() + " [" + lang + "]";
                 String name = header.optString("name." + lang, "");
                 String description = header.optString("description." + lang, "");
+                if (name.isBlank() && description.isBlank() && excused) {
+                    before = -1;
+                    continue;
+                }
                 if (name.isBlank()) {
                     missing.add(where + ": add \"name." + lang + "\"");
                 } else if (name.codePointCount(0, name.length()) > RackCard.MAX_NAME) {
@@ -81,7 +91,12 @@ class CommunityRacksSpeakTest {
                     missing.add(where + ": the gallery does not show description." + lang + " as written");
                 }
             }
+            if (excused && before == missing.size()) {
+                missing.add("docs/i18n/behind.txt: " + row + " has all its languages, take the line out");
+            }
         }
-        assertThat(missing).as("a rack that ships with the product speaks every shipped language").isEmpty();
+        waiting.forEach(row -> missing.add("docs/i18n/behind.txt: there is no rack for " + row));
+        assertThat(missing).as("a rack that ships with the product speaks every shipped language; yours may wait for its translations"
+                + " with a line gallery/<its file name without .nmoxrack.json> in docs/i18n/behind.txt").isEmpty();
     }
 }

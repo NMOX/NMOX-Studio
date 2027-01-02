@@ -1,0 +1,11 @@
+# English sentences that changed, and whose translations have not all followed.
+# Counted from 3.24.34: what went out of step before is not here.
+#
+#   <package>/<name> <sum of the English today> [the languages that are done]
+#
+#   gallery/<rack>                               a rack that waits for its translations
+#
+# A line comes from the message of EnglishMovedLedgerTest. When you have brought
+# a language up to date, or read it and found it still right, write its code at
+# the end of the line: de, es, fr and so on. When all fourteen are there the
+# maintainer takes the line away.

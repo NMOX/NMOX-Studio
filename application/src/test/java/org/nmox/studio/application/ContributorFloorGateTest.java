@@ -57,6 +57,26 @@ class ContributorFloorGateTest {
     }
 
     /**
+     * The inner loop builds without {@code clean}. The resources plugin took
+     * the sentences of {@code @Messages} out of a bundle on the second build,
+     * and javac had nothing to compile that would put them back: most of
+     * the Infra Designer's were gone from the app that came of it.
+     */
+    @Test
+    @DisplayName("a second build without clean keeps what the first one wrote into a bundle")
+    void aSecondBuildKeepsTheSentences() throws IOException {
+        String pom = read(REPO.resolve("pom.xml"));
+        int managed = pom.indexOf("<artifactId>maven-resources-plugin</artifactId>");
+        assertThat(pom.substring(managed, pom.indexOf("</plugin>", managed))).as("the first mention, in pluginManagement, which every module follows")
+                .contains("<changeDetection>timestamp</changeDetection>");
+        try (Stream<Path> modules = Files.list(REPO)) {
+            for (Path own : modules.map(m -> m.resolve("pom.xml")).filter(Files::isRegularFile).toList()) {
+                assertThat(read(own)).as(own.toString()).doesNotContain("<changeDetection>content").doesNotContain("<changeDetection>always").doesNotContain("<overwrite>true");
+            }
+        }
+    }
+
+    /**
      * Each plugin's own descriptor says which Maven it needs. We said 3.6.3
      * while surefire needed 3.9.0, so a contributor on Ubuntu 24.04, whose
      * package is 3.8.7, passed our check and failed later in its words.

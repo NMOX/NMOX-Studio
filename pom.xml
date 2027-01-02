@@ -141,6 +141,15 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>
                 <version>3.5.0</version>
+                <configuration>
+                    <!-- Since its 3.4.0 the plugin writes a file again whenever it
+                         differs from its source. A Bundle.properties differs as
+                         soon as javac has put the sentences of @Messages into it,
+                         so a second build without clean took them out again, and
+                         javac had nothing to compile. By time the merged file
+                         stays. Held by ContributorFloorGateTest. -->
+                    <changeDetection>timestamp</changeDetection>
+                </configuration>
             </plugin>
             <!-- The nbm packaging's lifecycle binds install and deploy with
                  no version, so Maven resolved the newest it could load and

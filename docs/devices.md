@@ -5,7 +5,7 @@ generated from `DeviceCatalog` by `DeviceDocsTest` and CI fails if it
 drifts. Do not edit by hand; regenerate with:
 
 ```
-mvn -pl rack test -Dtest=DeviceDocsTest -Dnmox.docs.write=true
+mvn -pl rack -am test -Dtest=DeviceDocsTest -Dsurefire.failIfNoSpecifiedTests=false -Dnmox.docs.write=true
 ```
 
 ## AUTOMATE

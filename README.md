@@ -316,11 +316,10 @@ and JaCoCo gates) before it becomes a pull request.
 
 ## Contributing
 
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for details on:
-- Code of conduct
-- Development workflow
-- Pull request process
-- Coding standards
+A typo, a translation or a rack for the gallery needs one sentence in a pull
+request and no build. [CONTRIBUTING.md](CONTRIBUTING.md#a-small-change) says
+what to run for each kind of change, and what is welcome now. Everyone here
+follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

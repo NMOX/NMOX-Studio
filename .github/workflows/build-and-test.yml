@@ -55,11 +55,11 @@ jobs:
         shell: bash
         run: |
           # v2.38.9 (David: "these waits slow us down"): a release that
-          # touches only docs does not need three OS lanes re-verifying
-          # eleven modules — the docs gates live in the application
-          # module and run alone in ~2 minutes. Anything outside
-          # docs/ *.md keeps the full verify; an unknowable diff (force
-          # push, shallow miss) fails SAFE into the full verify.
+          # touches only docs needs no SpotBugs, no coverage and no walk of
+          # the app. It does need every test: pages are read by tests of
+          # eight modules (the racks' list by rack's, the guide's links by
+          # ui's). Anything outside docs/ *.md keeps the full verify; an
+          # unknowable diff (force push, shallow miss) fails SAFE into it.
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             RANGE="origin/${{ github.base_ref }}...HEAD"
             git fetch -q --depth=1 origin "${{ github.base_ref }}" || true
@@ -107,10 +107,11 @@ jobs:
         run: mvn -B verify
       - name: Docs gates only
         if: steps.paths.outputs.docs_only == 'true'
-        # the application module holds every docs-truth gate (counts,
-        # markdown shape, image refs, changelog literals); -am builds
-        # its deps without their tests
-        run: mvn -B -pl application -am -DskipTests=false -Dspotbugs.skip=true -Djacoco.skip=true test
+        # To `verify` and not to `test` (3.24.34): DocsMenuDoorsTest and
+        # NewcomerChordsGateTest read the assembled app, so they run after
+        # package. A page that named a menu entry wrongly went in green
+        # here and turned the next person's pull request red.
+        run: mvn -B -pl application -am -Dspotbugs.skip=true -Djacoco.skip=true verify
         # Git Bash serves the audit script on Windows; the boot smoke and
         # rendering probe stay POSIX-only below — the Windows launcher is a
         # .exe and the runner's display story differs (ledger 37). The test

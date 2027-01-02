@@ -107,8 +107,8 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | E2 | The door shows the product: pictures, a cable, something that moves | L | F3, M2 | done, 3.24.33 |
 | E3 | The install line and the release page | M | E1 | done, 3.24.33 |
 | E4 | A project to clone for a demo | M | F3 | done, 3.24.33 |
-| J1 | A small change gets in without a fight | M | | todo |
-| J2 | The lanes and lists behind the small change | M | J1 | todo |
+| J1 | A small change gets in without a fight | M | | done, 3.24.34 |
+| J2 | The lanes and lists behind the small change | M | J1 | done, 3.24.34 |
 | R1 | A report that holds the crash | M | | todo |
 | R2 | "It does not start" has an answer | S | | todo |
 | P3 | The journeys' promotion (carried) | S | ten green nights | todo, 3 of 10 |
