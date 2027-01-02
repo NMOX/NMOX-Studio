@@ -30,6 +30,26 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.27 (2027-01-01)
+
+### 175. What the tests do when the event thread is slow is not known
+Status: closed v3.24.27
+
+From package P1. A random wait on every worker's lane, up to 400 ms, left
+the windows of DB Studio, Contract Studio, `ui`, `infra` and `tools` green
+(API Studio up to 60 ms). The run that delayed the event thread is void: the
+agent that made the delay switched headless mode off. The rack's patch lane
+is too slow under a delay to finish; `project` and `editor` were not tried.
+It is closed by a run that keeps headless mode and says so in its log.
+
+`OwnFolderStartsLedgerTest.onlyListedDevicesStartInTheDefaultWorkspace`
+leaves `docker` in its folder for about 0.1 s. It is waited for, not mended.
+
+Run on 2027-01-01 with `scripts/probes/slow-window`, headless by its own log:
+every module but `application`, 0.3 of the events late by up to 200 ms (the rack, with its 217,216
+events, 0.02 by up to 300 ms). No test failed. A test made to lean on a fast
+thread failed 5 times of 20.
+
 ## Closed by 3.24.26 (2027-01-01)
 
 ### 170. What the split of the three windows left

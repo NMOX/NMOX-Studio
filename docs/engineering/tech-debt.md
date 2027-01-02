@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-34 items.
+33 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -65,8 +65,7 @@ code again is a decision; one you only remember making is a guess.
 | 151 | missing feature | The portable zip and copies updated from before 3.18.0 carry no compiler, and a clone opened before its `npm install` is judged by TypeScript 7. |
 | 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence. |
-| 175 | proof | The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part. |
-| 167 | proof | The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice. |
+| 167 | proof | On a Mac, somebody who answers the keychain with Deny may be asked a second time; that was not measured. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
 | 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
 | 147 | proof | Parts of the newcomer's path were never seen on screen or tried: the import report, a real Postman export, the portable zip on Intel Macs and Linux ARM. |
@@ -236,25 +235,12 @@ behind it, as `GeneralOptionsPanelControllerTest` does.
 
 ## Added by 3.24.10 (2026-12-30)
 
-### 175. What the tests do when the event thread is slow is not known
-Status: open [proof] The window tests were run with every worker made late, but not with a late event thread, and the rack module only in its first part.
-
-From package P1. A random wait on every worker's lane, up to 400 ms, left
-the windows of DB Studio, Contract Studio, `ui`, `infra` and `tools` green
-(API Studio up to 60 ms). The run that delayed the event thread is void: the
-agent that made the delay switched headless mode off. The rack's patch lane
-is too slow under a delay to finish; `project` and `editor` were not tried.
-It is closed by a run that keeps headless mode and says so in its log.
-
-`OwnFolderStartsLedgerTest.onlyListedDevicesStartInTheDefaultWorkspace`
-leaves `docker` in its folder for about 0.1 s. It is waited for, not mended.
-
 ## Added by 3.24.7 (2026-12-30)
 
 ## Added by 3.24.6 (2026-12-30)
 
 ### 167. The keychain never says that it kept nothing
-Status: open [proof] The master password window of a Linux without a keyring service was never looked at, and a refused keychain may ask twice.
+Status: open [proof] On a Mac, somebody who answers the keychain with Deny may be asked a second time; that was not measured.
 
 From package D2, read in the platform's bytecode (RELEASE310).
 `Keyring.save` puts the value on a private lane and returns. A keychain that
@@ -269,10 +255,15 @@ lane, and the platform writes a line to the log.
   end. The journey `no-keychain` holds that.
 - **What is left.** Somebody who answers the keychain's question with Deny
   may be asked a second time, by the read. Not measured on a Mac.
-- **On a Linux without a keyring service** the platform's own fallback
-  (`keyring-fallback`) keeps the secrets in its settings, encrypted with a
-  master password it asks for. "In the system's keychain only" is not exact
-  there. Nobody has looked at that window in the assembled app.
+- **Closed in 3.24.27: a Linux without a keyring service.** The platform's own
+  fallback keeps the secrets in its settings, encrypted with a master password
+  it asks for when one is used. The journey `master-password` drives it on
+  every system. It found that a secret removed while that password was refused
+  was back at the next start, and that a refused password was said nowhere.
+  Both are mended, and the two windows are translated.
+- **What the platform decides there.** The first password is typed once and not
+  repeated, and Enter says yes to "Delete All Saved Secrets". Our words say what
+  that does; the button is the platform's.
 - **On Windows** the platform always keeps every secret encrypted in its
   settings, for the Windows account; it uses no keychain there.
 

@@ -2,7 +2,10 @@ package org.nmox.studio.core.secrets;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 import org.netbeans.spi.keyring.KeyringProvider;
+import org.openide.util.NbPreferences;
 import org.openide.util.lookup.ServiceProvider;
 
 /**
@@ -34,7 +37,28 @@ public final class NoKeychain implements KeyringProvider {
 
     private static void reached() {
         chosen = true;
+        if (leftClosed()) {
+            SecretStore.sayNotOpened();
+        }
     }
+
+    /**
+     * Whether secrets of an earlier start lie behind a master password that
+     * was not given in this one. The names are the platform's: its fallback
+     * keeps a sample there as soon as a password is chosen, which is no
+     * secret.
+     */
+    private static boolean leftClosed() {
+        try {
+            Preferences root = NbPreferences.root();
+            return root.nodeExists(BEHIND_THE_PASSWORD) && java.util.Arrays.stream(root.node(BEHIND_THE_PASSWORD).keys())
+                    .anyMatch(k -> !k.startsWith("__sample__"));
+        } catch (BackingStoreException | IllegalStateException unreadable) {
+            return false;
+        }
+    }
+
+    static final String BEHIND_THE_PASSWORD = "org/netbeans/modules/keyring/general";
 
     @Override
     public char[] read(String key) {

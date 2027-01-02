@@ -38,7 +38,9 @@ import org.openide.util.NbBundle.Messages;
  *
  * <p><b>Where the system has no keychain</b> the platform holds secrets in
  * memory and gives them back as if they were kept. {@link NoKeychain} is how
- * this class knows.
+ * this class knows. It is the same for a person who did not give the master
+ * password; their secrets are still there then, and the next start may have
+ * them again.
  *
  * <p><b>What is left behind.</b> Deleting an item deletes its secret, by the
  * class that owns the name. Nothing sweeps the keychain on its own: an entry
@@ -57,6 +59,8 @@ import org.openide.util.NbBundle.Messages;
  * from a worker, never from the event thread. Nothing here logs a value.
  */
 @Messages({
+    "SecretStore_notOpenedTitle=Your saved secrets were not opened",
+    "SecretStore_notOpenedDetail=NMOX Studio did not get the master password, so it works without them until you start it again. They are still stored.",
     "SecretStore_stillThereTitle=A secret you removed is still in the keychain",
     "SecretStore_stillThereDetail=The system did not delete it. NMOX Studio does not use it any more. In the system's keychain its name begins with nmox, if you want to delete it there yourself."
 })
@@ -151,9 +155,10 @@ public final class SecretStore {
                 forgetMemory(name);
                 return true;
             }
+            replacedUnopened(name);
             holdInMemory(name, value);
         }
-        if (usable.getAsBoolean()) {
+        if (usable.getAsBoolean() && !NoKeychain.chosen) { // where there is none it was said already
             sayRefused();
         }
         return false;
@@ -180,10 +185,24 @@ public final class SecretStore {
                 }
                 return true;
             }
+            replacedUnopened(name);
             holdInMemory(name, chars);
             return false;
         } finally {
             wipe(chars);
+        }
+    }
+
+    /**
+     * A new value, in a start that did not get at the keychain: the one
+     * before it may lie there, and is not used again either. It would be
+     * the next start's, for a place that was agreed to for the new one.
+     * Only where there is none for certain: a keychain that is locked may
+     * have taken the new value and only not shown it.
+     */
+    private static void replacedUnopened(String name) {
+        if (NoKeychain.chosen) {
+            StillThere.note(name);
         }
     }
 
@@ -222,8 +241,7 @@ public final class SecretStore {
         wipe(kept);
         synchronized (QUEUEING) {
             if (NoKeychain.chosen) {
-                StillThere.clear(name);
-                return true;
+                return true; // the note stays: behind a master password that was not given it may be kept all the same
             }
             if (writes.getOrDefault(name, 0L) != mine) {
                 return !there; // written again or removed since: that call looks after the name
@@ -239,7 +257,12 @@ public final class SecretStore {
 
     /** What the keychain holds under a name, or null when it holds nothing, cannot be used, or has what was removed. */
     public char[] readKeychain(String name) {
-        return StillThere.contains(name) ? null : ask(name);
+        char[] kept = StillThere.contains(name) ? null : ask(name);
+        if (kept != null && NoKeychain.chosen) { // it gives back what it was given, and keeps nothing
+            wipe(kept);
+            return null;
+        }
+        return kept;
     }
 
     private char[] ask(String name) {
@@ -313,6 +336,7 @@ public final class SecretStore {
     private boolean keychainThere() {
         if (NoKeychain.chosen) {
             failed(new IllegalStateException("this system has no keychain the platform can use"));
+            return false; // also for an owner that gives up nothing, as Options does
         }
         return usable.getAsBoolean();
     }
@@ -423,6 +447,11 @@ public final class SecretStore {
             stillThereAt = now;
         }
         balloon(Bundle.SecretStore_stillThereTitle(), Bundle.SecretStore_stillThereDetail());
+    }
+
+    /** Said by {@link NoKeychain}: what was saved in earlier starts is there, and this one has none of it. */
+    static void sayNotOpened() {
+        balloon(Bundle.SecretStore_notOpenedTitle(), Bundle.SecretStore_notOpenedDetail());
     }
 
     private void say() {

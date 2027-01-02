@@ -56,6 +56,7 @@ final class Journeys {
         ALL.put("slow-server", Journeys::slowServer);
         ALL.put("not-ours", Journeys::notOurs);
         ALL.put("no-keychain", Journeys::noKeychain);
+        ALL.put("master-password", Journeys::masterPassword);
         ALL.put("language", Journeys::language);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
@@ -895,6 +896,135 @@ final class Journeys {
                 stage.journal().note("the key is in none of the " + files.size() + " files");
             }
         }
+    }
+
+    private static final String KVASIR = "tab:RackTopComponent/KVASIR";
+    private static final String KEY_DIALOG = "KVASIR \u2014 provider and API key";
+    private static final String MASTER = "Enter Master Password";
+    private static final String FORGET_ALL = "Delete All Saved Secrets";
+
+    /**
+     * A Linux without a keyring service: the platform keeps the secrets in
+     * its settings behind a master password, and asks for it when one is
+     * used. No key is readable on the disk, nobody is asked before one is
+     * used, a wrong password is asked for again, and a cancelled one costs
+     * nothing. A key that is forgotten while the password is refused stays
+     * forgotten: until 3.24.27 it was back at the next start. The last start
+     * reads the key of the one before it: what was saved is kept.
+     */
+    private static void masterPassword(Runner.Stage stage) throws Exception {
+        String key = "journey-key-" + UUID.randomUUID();
+        String password = "correct horse";
+        Path project = Fixtures.hostile(stage.work(), DEVICES);
+        Fixtures.standIns(stage.work());
+        behindThePassword(stage, project, List.of(app -> {
+            keyDialog(app, stage.journal(), () -> app.ask("fill", "dialog:" + KEY_DIALOG, "API key", key));
+            master(app, stage.journal(), password);
+            hasKey(app, stage.journal(), true);
+        }, app -> {
+            try (Stream<Path> kept = Files.walk(stage.work())) {
+                List<Path> files = kept.filter(p -> Files.isRegularFile(p, java.nio.file.LinkOption.NOFOLLOW_LINKS)).toList();
+                List<Path> holds = files.stream().filter(p -> holds(p, key) || holds(p, password)
+                        || holds(p, asThePlatformWritesIt(key)) || holds(p, asThePlatformWritesIt(password))).toList();
+                Journal.check(holds.isEmpty(), "the key or the password is on the disk: " + holds);
+                Journal.check(files.stream().anyMatch(p -> p.endsWith("keyring/general.properties") && holds(p, "__sample__")),
+                        "what the platform keeps was not among the files read");
+            }
+            Journal.check(titles(app).isEmpty(), "it asks before a key is used: " + titles(app));
+            keyDialog(app, stage.journal(), () -> { });
+            master(app, stage.journal(), "a wrong one");
+            app.picture("wrong");
+            master(app, stage.journal(), password);
+            hasKey(app, stage.journal(), true);
+        }, app -> {
+            keyDialog(app, stage.journal(), () -> { });
+            cancelled(app, stage.journal());
+            hasKey(app, stage.journal(), false);
+        }, app -> {
+            keyDialog(app, stage.journal(), () -> { });
+            master(app, stage.journal(), password);
+            hasKey(app, stage.journal(), true);
+        }, app -> {
+            keyDialog(app, stage.journal(), () -> app.ask("act", "dialog:" + KEY_DIALOG, "check box", "Forget the stored key for this provider"));
+            cancelled(app, stage.journal());
+            hasKey(app, stage.journal(), false);
+        }, app -> {
+            keyDialog(app, stage.journal(), () -> { });
+            hasKey(app, stage.journal(), false);
+            keyDialog(app, stage.journal(), () -> app.ask("fill", "dialog:" + KEY_DIALOG, "API key", "another-" + key));
+            master(app, stage.journal(), password);
+            hasKey(app, stage.journal(), true);
+        }, app -> {
+            keyDialog(app, stage.journal(), () -> { });
+            master(app, stage.journal(), password);
+            hasKey(app, stage.journal(), true);
+            Journal.check(!toldNotOpened(app), "it says that the secrets were not opened, and they were");
+        }));
+    }
+
+    /** Two bytes for each character, in Base64, without the end that depends on what follows: a value it did not encrypt. */
+    private static String asThePlatformWritesIt(String value) {
+        String all = java.util.Base64.getEncoder().encodeToString(value.getBytes(java.nio.charset.StandardCharsets.UTF_16BE));
+        return all.substring(0, all.length() - 4);
+    }
+
+    private interface With {
+        void app(App app) throws Exception;
+    }
+
+    private interface Does {
+        void it() throws Exception;
+    }
+
+    /** One start of the app for each, one after the other in one user directory; the first one closed takes that with it. */
+    private static void behindThePassword(Runner.Stage stage, Path project, List<With> starts) throws Exception {
+        // the last of two such settings counts, and every journey's app has the first
+        try (App app = stage.start("--aim", project.toString(), "-J-Dnetbeans.keyring.no.master=false")) {
+            opened(app, stage.journal(), project);
+            app.ask("window", "RackTopComponent");
+            starts.get(0).app(app);
+            Journal.check(app.exits(), "the app did not end when it was asked to");
+            if (starts.size() > 1) {
+                behindThePassword(stage, project, starts.subList(1, starts.size()));
+            }
+        }
+    }
+
+    private static void keyDialog(App app, Journal journal, Does first) throws Exception {
+        app.ask("act", KVASIR, "push button", "KEY\u2026");
+        journal.await("it asks for the key", 20, () -> titles(app).contains(KEY_DIALOG));
+        first.it();
+        app.ask("act", "dialog:" + KEY_DIALOG, "push button", "OK");
+    }
+
+    private static void master(App app, Journal journal, String password) throws Exception {
+        journal.await("the master password is asked for", 30, () -> titles(app).contains(MASTER)
+                && shown(app, "dialog:" + MASTER).contains("Enter password"));
+        app.picture("master");
+        app.ask("fill", "dialog:" + MASTER, "Master Password:", password);
+        app.ask("act", "dialog:" + MASTER, "push button", "OK");
+    }
+
+    /** Cancels the password, and then the platform's offer to delete everything that is kept. */
+    private static void cancelled(App app, Journal journal) throws Exception {
+        for (String time : List.of("", ", and once more")) {
+            journal.await("the master password is asked for" + time, 30, () -> titles(app).contains(MASTER));
+            app.ask("act", "dialog:" + MASTER, "push button", "Cancel");
+        }
+        journal.await("it offers to delete what is kept", 30, () -> titles(app).contains(FORGET_ALL));
+        app.picture("forget-all");
+        Journal.check(!toldNotOpened(app), "it is said before it is decided");
+        app.ask("act", "dialog:" + FORGET_ALL, "push button", "Cancel");
+        journal.await("it says that the saved secrets were not opened", 30, () -> toldNotOpened(app));
+    }
+
+    private static boolean toldNotOpened(App app) throws IOException {
+        return app.ask("told").stream().anyMatch(t -> t.contains("Your saved secrets were not opened"));
+    }
+
+    private static void hasKey(App app, Journal journal, boolean has) throws Exception {
+        journal.await(has ? "it has the key" : "it has no key", 30, () -> said(app, KVASIR).contains(has ? "KEY SET" : "NO API KEY"));
+        app.picture("key");
     }
 
     // ---- a language chosen, and the start after it --------------------

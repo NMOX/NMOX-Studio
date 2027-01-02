@@ -97,6 +97,9 @@ class PlatformDialogLedgerTest {
             Row.overlaid("Help", "org.netbeans.core.actions.AboutAction",
                     "About (v2.141.0)",
                     "org-netbeans-core.jar/org/netbeans/core/ui"),
+            Row.overlaid(null, null,
+                    "the master password and \"Delete All Saved Secrets\" on a system without a keyring service (3.24.27)",
+                    "org-netbeans-modules-keyring-fallback.jar/org/netbeans/modules/keyring/fallback"),
             Row.recorded("Window", null, "the Advanced Proxy dialog behind Options ▸ General ▸ More…",
                     "opened by a BUTTON, not by an action, and the forge's walk-only dialog shot "
                     + "drives actions — photographing it needs an instrument that can press a named "

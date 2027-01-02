@@ -4,6 +4,46 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.27] - 2027-01-01
+
+**On a Linux without a keyring service, a key you removed stays removed, and the
+app says when it could not open your saved secrets.**
+
+There NMOX Studio keeps passwords, keys and tokens encrypted behind a master
+password. Except where a line says otherwise, macOS, Windows and a Linux with
+GNOME Keyring or KDE Wallet are not affected.
+
+### Security
+
+- **A secret you removed while the master password was not given is not used
+  again.** If you cancelled that window and then removed a key, the key was back
+  at the next start.
+- **The same holds for a secret you replaced there.** The older one came back at
+  the next start. In API Studio it could then be sent, without a question, to a
+  server you had allowed only for the newer one.
+
+### Fixed
+
+- **A cancelled master password is no longer silent.** Your saved secrets looked
+  as if they were gone. A notification now says that they were not opened and
+  are still stored.
+- **The question about deleting everything says what it deletes.** Cancel the
+  master password twice and the window offers to delete all saved secrets, and
+  Enter says yes. It asked only whether to "start with a fresh keyring". It now
+  says that Cancel keeps them.
+- **Both windows speak your language**, in all fifteen.
+- **Editing an IRC network leaves its saved password alone** unless you change
+  it. Where the keychain had not shown the password, because it was locked or
+  had not answered yet, pressing OK deleted it. This one was on every system.
+- **Options no longer removes the plain copy of a cloud token** that a release
+  before 1.36 left, where the new token was not saved.
+
+### For contributors
+
+- The journey `master-password` drives this through seven starts of the app.
+- `scripts/probes/slow-window` runs the tests with a late event thread. All
+  ten modules with code pass; `application` was not run with it.
+
 ## [3.24.26] - 2027-01-01
 
 **On Windows, Discard no longer empties a folder that an experiment only links
@@ -29248,6 +29288,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.27]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.26...v3.24.27
 [3.24.26]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.25...v3.24.26
 [3.24.25]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.24...v3.24.25
 [3.24.24]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.23...v3.24.24

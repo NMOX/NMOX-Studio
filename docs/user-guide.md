@@ -3326,7 +3326,14 @@ on your system:
 - **Windows:** encrypted in the app's own settings folder, with a key that
   belongs to your Windows account.
 - **Linux without a keyring service:** encrypted in the app's own settings
-  folder, behind a master password the IDE asks you for.
+  folder, behind a master password. The IDE asks for it when a secret is first
+  needed, and again in every later start that needs one. Nobody can recover it.
+  If you cancel, the IDE may ask once more, and then offers to delete all saved
+  secrets: choose **Cancel** there to keep them. It works without them until the
+  next start. A secret you type in the meantime is not saved, and the one it
+  replaces is not used again, so type it once more after the next start. One you
+  remove in the meantime is not used again either, but it stays in the settings
+  folder, encrypted.
 
 Where this guide or a window says *the keychain*, it means this place.
 

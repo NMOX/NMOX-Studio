@@ -12,7 +12,8 @@ import org.openide.util.NbPreferences;
  * The names whose secret a person removed. The keychain may have kept it:
  * it is locked, or the person said no to it, and it reports neither. What is
  * there is not used again, in this start or a later one, until something new
- * is saved under the name.
+ * is saved under the name. The same holds for a secret that was replaced in a
+ * start that could not open the keychain.
  *
  * <p>Only a name's fingerprint is written down: a preference's key is at most
  * 80 characters, and a name can be longer.
