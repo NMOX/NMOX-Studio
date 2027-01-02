@@ -125,7 +125,7 @@ class ServingAnnounceOrderGateTest {
 
     private static List<Server> servers() {
         return List.of(
-                new Server("SURGE", DevServerDevice::new, d -> d.onLine("VITE v5  ready in 300 ms")),
+                new Server("SURGE", DevServerDevice::new, d -> d.onLine("  ➜  Local:   http://localhost:5173/")),
                 new Server("VELOCITY", ViteDevice::new, d -> d.onLine("  ➜  Local:   http://localhost:5173/")),
                 new Server("HALO", AngularDevice::new, d -> d.onLine("  ➜  Local:   http://localhost:4200/")),
                 new Server("ARTISAN", ArtisanDevice::new, d -> d.onLine("   INFO  Server running on [http://127.0.0.1:8000].")),

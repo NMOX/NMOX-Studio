@@ -3,20 +3,28 @@ package org.nmox.studio.rack.devices;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.nmox.studio.core.http.LoopbackUrls;
 import org.nmox.studio.rack.model.Port;
 import org.nmox.studio.rack.model.Signal;
 import org.nmox.studio.rack.model.SignalType;
+import org.nmox.studio.rack.service.ServingRegistry;
 import org.nmox.studio.rack.ui.controls.Knob;
 import org.nmox.studio.rack.ui.controls.Led;
 import org.nmox.studio.rack.ui.controls.RackButton;
 import org.nmox.studio.rack.ui.controls.RackStyle;
+import org.openide.util.RequestProcessor;
 
 /**
  * SURGE Dev Server: starts and stops the local development server.
  * While the server lives, the RUNNING gate is high; the READY trigger
- * fires once on first output, and URL emits the local address - patch
- * it into SCOPE Browser Link to auto-open a tab.
+ * fires once the server has printed its address, and URL emits that address
+ * just before - patch both into SCOPE Browser Link to open it. A server that
+ * prints none is asked at the chosen port.
  */
 public class DevServerDevice extends CommandDevice {
 
@@ -26,6 +34,20 @@ public class DevServerDevice extends CommandDevice {
     private final Knob serverKnob;
     private final Knob portKnob;
     private final Led liveLed;
+
+    /** Asks whether the chosen port answers, for a server that prints no address. */
+    private static final RequestProcessor PORT_ASKED = new RequestProcessor("SURGE port", 2, true);
+    /** How long a server has to print its address before its port is asked, and how often it is asked then. */
+    static int printsWithin = 4000;
+    static int askedEvery = 1000;
+    /** When nobody is asked any more: what opens the port so late is not this run's. */
+    static int askedFor = 180_000;
+    /** The port this run named in its output, 0 while it has named none. It is asked instead of the chosen one. */
+    private volatile int named;
+    /** The chosen port that did not answer before this run: what answers there since may be the run's own. */
+    private volatile int ours;
+    /** The run the port is asked for; the next start, and the end of this one, make it another. */
+    private final AtomicInteger asking = new AtomicInteger();
 
     public DevServerDevice() {
         super("dev-server", "SURGE", "DEV SERVER", new Color(64, 156, 255), 2);
@@ -61,15 +83,69 @@ public class DevServerDevice extends CommandDevice {
         return PORTS[portKnob.getSelectedIndex()];
     }
 
-    private String localUrl() {
-        return "http://localhost:" + port();
-    }
-
     @Override
     protected void primaryAction() {
+        askLater(Integer.parseInt(port()));
         if (launch(buildCommand())) {
             emit("running", Signal.gate(true));
             onEdt(() -> liveLed.setBlinking(true));
+        } else {
+            asking.incrementAndGet();
+        }
+    }
+
+    /** Before the start: a port that answers already is somebody else's server and will not be asked, if it is not this device's last run. */
+    void askLater(int port) {
+        int run = asking.incrementAndGet();
+        named = 0;
+        boolean again = isLive() && ours == port;
+        PORT_ASKED.execute(() -> {
+            boolean free = again || !LoopbackUrls.answers(port);
+            ours = free ? port : 0;
+            if (free) {
+                ask(run, port);
+            }
+        });
+    }
+
+    /** A server that prints no address is at that port, if it answers; it is given time to print one first. */
+    private void ask(int run, int port) {
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(askedFor);
+        PORT_ASKED.schedule(() -> askAgain(run, port, end), printsWithin, TimeUnit.MILLISECONDS);
+    }
+
+    private void askAgain(int run, int port, long end) {
+        if (run != asking.get() || announcedUrl() != null || isDisposed() || named != 0 && named != port || System.nanoTime() - end > 0) {
+            return;
+        }
+        if (LoopbackUrls.answers(port)) {
+            live("http://localhost:" + port);
+        } else {
+            PORT_ASKED.schedule(() -> askAgain(run, port, end), askedEvery, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private static final Pattern NAMES_ITS_PORT = Pattern.compile(
+            "(?i)\\b(?:listening|running|started|serving|ready|available)\\b[^\\d]{0,60}?(?:\\bon |\\bport[ =:]{1,2}|:)(\\d{4,5})(?![\\w.:-])");
+
+    /** The port a server says it is at without an address one can open, as in "listening on 4567"; 0 for any other line. */
+    static int namedPort(String line) {
+        if (line.contains("ws://") || line.toLowerCase(Locale.ROOT).contains("debugger")) {
+            return 0; // Node's inspector says it in the same words
+        }
+        Matcher m = NAMES_ITS_PORT.matcher(line.replaceAll("\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b", "host"));
+        int port = m.find() ? Integer.parseInt(m.group(1)) : 0;
+        return port <= 65535 ? port : 0;
+    }
+
+    /** Once for each address: URL and READY, one home (CommandDevice), and only now is it open to a cable. */
+    private void live(String url) {
+        if (announceServing(url, ServingRegistry.Kind.WEB)) {
+            onEdt(() -> {
+                liveLed.setBlinking(false);
+                liveLed.setOn(true);
+                statusLcd.setText("UP  " + url);
+            });
         }
     }
 
@@ -106,7 +182,8 @@ public class DevServerDevice extends CommandDevice {
             case "vite" -> cmd.addAll(List.of("npx", "vite", "--port", port()));
             case "http-server" -> cmd.addAll(List.of("npx", "http-server", "-p", port()));
             case "serve" -> cmd.addAll(List.of("npx", "serve", "-l", port()));
-            default -> cmd.addAll(List.of("npm", "run",
+            // npm, pnpm and yarn all know "run"; the project says which of them is its own
+            default -> cmd.addAll(List.of(ProjectInspector.nodePackageManager(projectDir()), "run",
                     ProjectInspector.hasScript(projectDir(), "dev") ? "dev" : "start"));
         }
         return cmd;
@@ -115,34 +192,31 @@ public class DevServerDevice extends CommandDevice {
     @Override
     protected void onLine(String line) {
         // the most common real-world serve failure deserves a real answer
-        if (line.contains("EADDRINUSE") || line.toLowerCase(java.util.Locale.ROOT).contains("address already in use")) {
+        if (line.contains("EADDRINUSE") || line.toLowerCase(Locale.ROOT).contains("address already in use")) {
             onEdt(() -> {
                 statusLcd.setTextColor(new Color(255, 90, 80));
                 statusLcd.setText("PORT " + port() + " IN USE — DIAL ANOTHER OR STOP THE OTHER SERVER");
             });
             return;
         }
-        if (announcedUrl() == null) {
-            // the first line of output: the knob's URL is the best guess until
-            // the server prints its own; URL then READY, one home (CommandDevice)
-            onEdt(() -> {
-                liveLed.setBlinking(false);
-                liveLed.setOn(true);
-            });
-            announceServing(localUrl(), org.nmox.studio.rack.service.ServingRegistry.Kind.WEB);
-        }
-        // trust the server's own printed address over the knob: in AUTO
-        // mode the npm script picks the port, not us. Re-emit on change
-        // so a patched SCOPE follows the real URL.
-        String plain = line.replaceAll("\\[[;\\d]*m", ""); // strip ANSI color
+        // The address the server itself prints, and no guess (3.24.29). The first
+        // line was taken for the sign until then, and with npm that is npm's echo
+        // of the script, before anything listens: READY fires once a run, so the
+        // browser opened a guessed address too early and never the real one.
+        String plain = line.replaceAll("\u001B?\\[[;\\d]*m", ""); // without its colours
         String real = ServeUrls.firstLocalUrl(plain);
-        if (real != null && announceServing(real, org.nmox.studio.rack.service.ServingRegistry.Kind.WEB)) {
-            onEdt(() -> statusLcd.setText("UP  " + real));
+        int port = real == null && named == 0 && announcedUrl() == null ? namedPort(plain) : 0;
+        if (real != null) {
+            live(real);
+        } else if (port != 0) {
+            named = port;
+            ask(asking.get(), port);
         }
     }
 
     @Override
     protected void onFinished(int exitCode) {
+        asking.incrementAndGet();
         deregisterServing();
         emit("running", Signal.gate(false));
         onEdt(() -> {

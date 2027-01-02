@@ -66,17 +66,12 @@ class SpawnSiteTrustLedgerTest {
                 "GATED: requestTrust before npm add/remove — installs run project lifecycle scripts (v1.224.0)"),
             Map.entry("org.nmox.studio.editor.lsp.LanguageServerInstaller",
                 "GATED: requestTrust on the project-local branch; global installs are our own fixed argv in $HOME (v1.224.0)"),
-            Map.entry("org.nmox.studio.rack.projectstudio.NewProjectDialog",
-                "GATED: requestTrust before the dependency install, for the product's own templates and "
-            + "for dropped-in ones (3.17.0). The wizard makes the folder (targetState refuses one that is "
-            + "there, generate one that is not empty) and stores the yes for its own templates, so for them "
-            + "the folder itself is not asked about; what lies ABOVE it is not the wizard's, and a "
-            + "project made inside an untrusted clone is asked about. This row read 'in a directory the "
-            + "wizard itself just created, trust pre-granted', and nothing looked at the folder around it"),
-            Map.entry("org.nmox.studio.ui.actions.NewExperimentAction",
-                "GATED: requestTrust before the experiment's install (3.17.0). The experiments home was "
-            + "trusted when Experiments.create made it, so nothing is asked there; until 3.17.0 this row "
-            + "said 'in the pre-trusted experiments home' and the code took the home's word for it"),
+            Map.entry("org.nmox.studio.rack.projectstudio.DependencyInstall",
+                "GATED: requestTrust before the first install of a project that New Project or New Experiment "
+            + "has just made (3.17.0; one class for both since 3.24.29). The wizard makes the folder and stores "
+            + "the yes for its own templates, and the experiments home was trusted when it was made, so the "
+            + "folder itself is not asked about; what lies ABOVE it is not theirs, and a project made inside an "
+            + "untrusted clone is asked about. Try Again comes the same way"),
             Map.entry("org.nmox.studio.rack.model.RackDevice",
                 "GATED: every door from a device to a process asks Workspace Trust about the folder "
             + "the process will start in, whose .env is read into its environment (refusal and "
@@ -118,8 +113,8 @@ class SpawnSiteTrustLedgerTest {
     private static final Map<String, Integer> RUN_SITES = Map.ofEntries(
             Map.entry("org.nmox.studio.tools.npm.WebProjectActionProvider", 1), Map.entry("org.nmox.studio.tools.npm.NpmService", 1),
             Map.entry("org.nmox.studio.editor.testing.RunFocusedTestAction", 1), Map.entry("org.nmox.studio.rack.projectstudio.ProjectConfigDialog", 1),
-            Map.entry("org.nmox.studio.editor.lsp.LanguageServerInstaller", 1), Map.entry("org.nmox.studio.rack.projectstudio.NewProjectDialog", 1),
-            Map.entry("org.nmox.studio.ui.actions.NewExperimentAction", 1), Map.entry("org.nmox.studio.rack.model.RackDevice", 1),
+            Map.entry("org.nmox.studio.editor.lsp.LanguageServerInstaller", 1), Map.entry("org.nmox.studio.rack.projectstudio.DependencyInstall", 1),
+            Map.entry("org.nmox.studio.rack.model.RackDevice", 1),
             Map.entry("org.nmox.studio.rack.docker.DockerPanelTopComponent", 1), Map.entry("org.nmox.studio.ui.actions.NgSchematicAction", 1),
             Map.entry("org.nmox.studio.tools.vscode.VsCodeTaskSearchProvider", 1));
 
@@ -200,8 +195,7 @@ class SpawnSiteTrustLedgerTest {
                 "org.nmox.studio.editor.lsp.LanguageServerInstaller", "../editor/src/main/java/org/nmox/studio/editor/lsp/LanguageServerInstaller.java",
                 "org.nmox.studio.tools.vscode.VsCodeTaskSearchProvider", "../tools/src/main/java/org/nmox/studio/tools/vscode/VsCodeTaskSearchProvider.java",
                 "org.nmox.studio.ui.actions.NgSchematicAction", "../ui/src/main/java/org/nmox/studio/ui/actions/NgSchematicAction.java",
-                "org.nmox.studio.rack.projectstudio.NewProjectDialog", "../rack/src/main/java/org/nmox/studio/rack/projectstudio/NewProjectDialog.java",
-                "org.nmox.studio.ui.actions.NewExperimentAction", "../ui/src/main/java/org/nmox/studio/ui/actions/NewExperimentAction.java",
+                "org.nmox.studio.rack.projectstudio.DependencyInstall", "../rack/src/main/java/org/nmox/studio/rack/projectstudio/DependencyInstall.java",
                 "org.nmox.studio.ui.actions.CheckMyWorkAction", "../ui/src/main/java/org/nmox/studio/ui/actions/CheckMyWorkAction.java");
         for (Map.Entry<String, String> e : paths.entrySet()) {
             assertThat(codeOf(e.getValue()))
@@ -211,9 +205,9 @@ class SpawnSiteTrustLedgerTest {
                             ? "if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrustForFile(file, focused.dir())) {"
                             : "WorkspaceTrust.requestTrust(");
         }
-        // these three once rested on where the folder is or who made it; the question comes before the spawn
-        for (String asker : java.util.List.of("org.nmox.studio.rack.projectstudio.NewProjectDialog",
-                "org.nmox.studio.ui.actions.NewExperimentAction", "org.nmox.studio.ui.actions.CheckMyWorkAction")) {
+        // these once rested on where the folder is or who made it; the question comes before the spawn
+        for (String asker : java.util.List.of("org.nmox.studio.rack.projectstudio.DependencyInstall",
+                "org.nmox.studio.ui.actions.CheckMyWorkAction")) {
             String src = codeOf(paths.get(asker));
             int asks = src.indexOf("WorkspaceTrust.requestTrust(dir)) {");
             int runs = asker.endsWith("CheckMyWorkAction") ? src.indexOf("Checkpoints.run(dir, c, runner)")

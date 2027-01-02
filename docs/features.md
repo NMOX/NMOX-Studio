@@ -147,10 +147,10 @@ Rack faceplates keep their panel vocabulary on purpose.
   you (the ▶'s runs, NPM Explorer scripts, a Focused Test, an install, an
   `ng generate`), naming them in its tooltip; a Run pressed while the
   project's own dependency install is still going is refused out loud.
-- **The Welcome page's First Steps** column ticks its first gestures —
-  open a project, run something, see a server live, ask KVASIR, try a
-  learning space, point an agent at the IDE — from records the product
-  already keeps; no survey, no telemetry, and it disappears when done.
+- **The Welcome page's First Steps** column ticks the three steps of a
+  first session — make a project, run it, save a change while its server
+  is live — from records the product already keeps; no survey, no
+  telemetry, and it disappears when done.
 - **Switch Project (⌥⌘P)** re-aims the whole IDE through a guard that
   names running work before stopping it — no more silently killed dev
   servers. **Quick Search (⌘I, or ⇧⌘P — the command palette)** finds actions, files, recent projects

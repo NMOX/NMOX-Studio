@@ -118,8 +118,8 @@ import org.openide.windows.TopComponent;
     "CTL_Web3StudioTopComponent=Contract Studio",
     "HINT_Web3StudioTopComponent=Smart contracts: compile, deploy, interact, watch, oversee (EVM)",
     "Web3StudioTopComponent_notConnected=not connected \u2014 start a local chain (ANVIL in the rack)",
-    "Web3StudioTopComponent_forgeHint=forge not found \u2014 install Foundry: curl -L https://foundry.paradigm.xyz | bash",
-    "Web3StudioTopComponent_noProjectHint=No project aimed \u2014 aim the rack at a Foundry or Hardhat project first",
+    "Web3StudioTopComponent_forgeHint=forge not found \u2014 install Foundry: {0}",
+    "Web3StudioTopComponent_noProjectHint=No project is open — open a Foundry or Hardhat project first",
     "Web3StudioTopComponent_compile=Compile",
     "Web3StudioTopComponent_rescan=Rescan",
     "Web3StudioTopComponent_treeA11y=Contract artifacts and networks",
@@ -230,7 +230,7 @@ public final class Web3StudioTopComponent extends TopComponent {
     static volatile java.util.function.Function<String, JsonRpcClient> dial = JsonRpcClient::new;
 
     static final String NOT_CONNECTED = Bundle.Web3StudioTopComponent_notConnected();
-    static final String FORGE_HINT = Bundle.Web3StudioTopComponent_forgeHint();
+    static final String FORGE_HINT = Bundle.Web3StudioTopComponent_forgeHint(org.nmox.studio.core.process.InstallHints.of("forge"));
     static final String NO_PROJECT_HINT = Bundle.Web3StudioTopComponent_noProjectHint();
 
     static final Color OK_GREEN = new Color(0x4E, 0xC9, 0x8B);
@@ -306,6 +306,7 @@ public final class Web3StudioTopComponent extends TopComponent {
     }
     private final JButton rescanButton = new JButton(Bundle.Web3StudioTopComponent_rescan());
     private final JLabel statusLabel = new JLabel(" ");
+    private final javax.swing.JButton openFolder = org.nmox.studio.core.util.OpenFolderButton.hidden();
 
     private final JTree tree = new JTree();
     {
@@ -439,6 +440,7 @@ public final class Web3StudioTopComponent extends TopComponent {
         statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD));
         statusLabel.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
         bar.add(statusLabel);
+        bar.add(openFolder);
         return bar;
     }
 
@@ -468,6 +470,7 @@ public final class Web3StudioTopComponent extends TopComponent {
 
     void rebuildContractsBranch() {
         contractsNode.removeAllChildren();
+        org.nmox.studio.core.util.OpenFolderButton.show(openFolder, projectDirOrNull() == null);
         if (projectDirOrNull() == null) {
             contractsNode.add(new DefaultMutableTreeNode(NO_PROJECT_HINT));
         } else if (allArtifacts().isEmpty()) {

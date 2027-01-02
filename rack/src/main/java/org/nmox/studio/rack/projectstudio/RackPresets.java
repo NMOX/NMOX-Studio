@@ -362,8 +362,8 @@ public enum RackPresets {
             RackDevice master = add(rack, DeviceType.MASTER, null);
             RackDevice deps = add(rack, DeviceType.PACKAGE_MANAGER, null);
             RackDevice tasks = add(rack, DeviceType.TASK_RUNNER, null);
-            // IGNITION pinned to the static lane: python3 -m http.server
-            // from the site root (TARGETS index 23 = static)
+            // IGNITION pinned to the static lane: the IDE's own plain server
+            // over the site root (TARGETS index 23 = static)
             RackDevice serve = add(rack, DeviceType.RUN, Map.of("target", "23"));
             RackDevice vitals = add(rack, DeviceType.VITALS, null);
             RackDevice console = add(rack, DeviceType.CONSOLE, null);

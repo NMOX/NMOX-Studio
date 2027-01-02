@@ -157,7 +157,6 @@ class SlitherLaneTest {
                 .filter(row -> "slither".equals(row[0]))
                 .map(row -> row[2])
                 .findFirst().orElseThrow();
-        assertThat(SlitherReport.INSTALL_HINT).as("one install hint, the Doctor's").isEqualTo(doctorHint);
         assertThat(lint.statusTextForTest()).contains("NO SLITHER ON PATH").contains(doctorHint);
         assertThat(trustAsked).as("a missing tool must stop before the spawn path").isFalse();
         assertThat(lint.isLive()).isFalse();

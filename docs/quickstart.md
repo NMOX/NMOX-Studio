@@ -35,7 +35,8 @@ for your OS from
 Every one of these files includes its own Java runtime, so you have
 nothing else to install for the app itself. Only the portable zip needs
 Java 21 or newer already on the machine. Your projects still need their
-own tools: a JavaScript project needs Node and npm.
+own tools: a JavaScript project needs Node and npm. A plain page of HTML,
+CSS and JavaScript needs none of them.
 
 The macOS file is built for Apple silicon, the Windows file for x64 and
 the Linux files for x86-64. On any other processor, take the portable zip

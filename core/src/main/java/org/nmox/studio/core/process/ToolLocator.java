@@ -1,6 +1,8 @@
 package org.nmox.studio.core.process;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -11,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 import org.openide.util.BaseUtilities;
 
 /**
@@ -28,8 +31,24 @@ import org.openide.util.BaseUtilities;
  */
 public final class ToolLocator {
 
-    private static final Map<String, String> CACHE = new ConcurrentHashMap<>();
-    private static volatile String augmentedPath;
+    private static final Map<String, String> FOUND = new ConcurrentHashMap<>();
+    /**
+     * Names that were not found, and when (3.24.29). A miss is right to
+     * remember while somebody types and wrong a moment later: a person was
+     * told to install Node, did, pressed Run and got the same error until
+     * the IDE was started again. So it counts for {@link #MISS_COUNTS} only.
+     */
+    private static final Map<String, Long> MISSED = new ConcurrentHashMap<>();
+    private static volatile Path path;
+
+    /** How long an answer counts that the next install can make wrong. */
+    static final long MISS_COUNTS = 3_000_000_000L;
+    /** What time it is, in {@link System#nanoTime} 's terms; a test sets its own. */
+    static LongSupplier clock = System::nanoTime;
+
+    /** The search path as it was made, and when: an installer may make a folder that was not there. */
+    private record Path(String value, long made) {
+    }
 
     /** What a tool is looked for as beside its bare name, off Windows. */
     private static final List<String> SUFFIXES = List.of(".exe", ".cmd");
@@ -58,21 +77,43 @@ public final class ToolLocator {
             // tool was looked for beneath every folder of the PATH before it
             return command;
         }
-        return CACHE.computeIfAbsent(command, name -> {
-            if (name.equals("python3") && BaseUtilities.isWindows()) {
-                File python = windowsPython(searchDirs(), pythonHomes(System.getenv()));
-                if (python != null) {
-                    return python.getAbsolutePath();
-                }
+        String known = FOUND.get(command);
+        if (known != null && new File(known).isFile()) {
+            return known; // and not one that was removed since, as an old Node is by its version manager
+        }
+        Long missed = MISSED.get(command);
+        if (missed != null && clock.getAsLong() - missed < MISS_COUNTS) {
+            return command;
+        }
+        File found = lookFor(command);
+        if (found == null) {
+            MISSED.put(command, clock.getAsLong());
+            return command;
+        }
+        MISSED.remove(command);
+        FOUND.put(command, found.getAbsolutePath());
+        return found.getAbsolutePath();
+    }
+
+    /** Whether there is such a program now, or was within the last seconds. */
+    public static boolean isThere(String command) {
+        return new File(resolve(command)).isAbsolute();
+    }
+
+    private static File lookFor(String name) {
+        if (name.equals("python3") && BaseUtilities.isWindows()) {
+            File python = windowsPython(searchDirs(), pythonHomes(System.getenv()));
+            if (python != null) {
+                return python;
             }
-            for (String dir : searchDirs()) {
-                File found = foundIn(new File(dir), name);
-                if (found != null) {
-                    return found.getAbsolutePath();
-                }
+        }
+        for (String dir : searchDirs()) {
+            File found = foundIn(new File(dir), name);
+            if (found != null) {
+                return found;
             }
-            return name;
-        });
+        }
+        return null;
     }
 
     /**
@@ -216,15 +257,38 @@ public final class ToolLocator {
 
     /** PATH including every toolchain dir that exists on this machine. */
     public static String augmentedPath() {
-        String cached = augmentedPath;
-        if (cached == null) {
-            cached = String.join(File.pathSeparator, searchDirs());
-            augmentedPath = cached;
+        Path made = path;
+        if (made == null || clock.getAsLong() - made.made() >= MISS_COUNTS) {
+            made = new Path(String.join(File.pathSeparator, searchDirs()), clock.getAsLong());
+            path = made;
         }
-        return cached;
+        return made.value();
+    }
+
+    /**
+     * The folders a tool is looked for in, and only those, where
+     * {@code -J-Dnmox.tools.list} names a file with one in each line. It is
+     * read each time, so a journey can take Node from this computer and give
+     * it back while the app runs; the PATH alone would not do, because the
+     * usual places are searched too. A name that is not in them is still left
+     * to the system, and it may be on the PATH: what must not be started
+     * asks {@link #isThere} first.
+     */
+    private static List<String> onlyThese() {
+        String list = System.getProperty("nmox.tools.list");
+        try {
+            return list == null ? null : org.nmox.studio.core.util.BoundedReads.readLines(java.nio.file.Path.of(list)).stream()
+                    .filter(dir -> !dir.isBlank() && new File(dir).isDirectory()).toList();
+        } catch (IOException unreadable) {
+            return List.of();
+        }
     }
 
     private static List<String> searchDirs() {
+        List<String> only = onlyThese();
+        if (only != null) {
+            return only;
+        }
         Set<String> dirs = new LinkedHashSet<>();
         String envPath = System.getenv("PATH");
         if (envPath != null) {
@@ -270,6 +334,10 @@ public final class ToolLocator {
         dirs.add(home + "/.sdkman/candidates/maven/current/bin");
         dirs.add(home + "/.sdkman/candidates/gradle/current/bin");
 
+        if (BaseUtilities.isWindows()) {
+            dirs.addAll(windowsDirs(System.getenv()));
+        }
+
         List<String> existing = new ArrayList<>();
         for (String d : dirs) {
             if (d != null && !d.isBlank() && new File(d).isDirectory()) {
@@ -277,6 +345,29 @@ public final class ToolLocator {
             }
         }
         return existing;
+    }
+
+    /**
+     * Where the installers of Windows put a program. They write the PATH of
+     * the next program that starts; this one keeps the PATH it was started
+     * with, so a tool installed beside it is looked for where it went.
+     */
+    static List<String> windowsDirs(Map<String, String> environment) {
+        Map<String, String> env = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        env.putAll(environment);
+        List<String> dirs = new ArrayList<>();
+        for (String[] of : new String[][]{
+            {"ProgramFiles", "nodejs", "Git\\cmd", "Go\\bin", "GitHub CLI", "CMake\\bin", "LLVM\\bin", "dotnet", "Docker\\Docker\\resources\\bin"},
+            {"APPDATA", "npm"},
+            {"LOCALAPPDATA", "Microsoft\\WinGet\\Links", "Programs\\nodejs"},
+            {"USERPROFILE", "scoop\\shims", ".cargo\\bin", "go\\bin", ".bun\\bin", ".deno\\bin"},
+            {"ProgramData", "chocolatey\\bin"}}) {
+            String home = env.get(of[0]);
+            for (int i = 1; home != null && i < of.length; i++) {
+                dirs.add(home + "\\" + of[i]);
+            }
+        }
+        return dirs;
     }
 
     /** Adds versionsRoot/&lt;newest&gt;/suffix if such a directory exists. */
@@ -296,24 +387,19 @@ public final class ToolLocator {
     }
 
     /**
-     * Forgets every name that was looked for and not found, so the next
-     * {@link #resolve} of one looks again. For the one caller that knows
-     * the answer changed: an install this product ran has just succeeded.
-     *
-     * <p>{@link #resolve} remembers a miss for the life of the session,
-     * which is right for a name asked for on every keystroke and wrong
-     * for the moment after an install: the language server a click had
-     * just installed was still "not found" from memory, so the file it
-     * was installed for stayed without it until the IDE was restarted.
-     * What was found stays remembered.
+     * Forgets every name that was looked for and not found, and the search
+     * path, so the next question looks again at once: for a caller that
+     * knows the answer may have changed, as after an install this product
+     * ran. What was found stays remembered while it is there.
      */
     public static void forgetMisses() {
-        CACHE.entrySet().removeIf(entry -> entry.getKey().equals(entry.getValue()));
+        MISSED.clear();
+        path = null;
     }
 
     /** Test hook: forget cached lookups (the filesystem changed). */
     static void reset() {
-        CACHE.clear();
-        augmentedPath = null;
+        FOUND.clear();
+        forgetMisses();
     }
 }

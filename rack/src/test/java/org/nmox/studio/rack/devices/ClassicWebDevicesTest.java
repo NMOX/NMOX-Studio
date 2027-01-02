@@ -283,27 +283,33 @@ class ClassicWebDevicesTest {
     // ---------------- IGNITION: the static lane ----------------
 
     @Test
-    @DisplayName("IGNITION AUTO serves a bare index.html dir with python3 http.server on 8000")
+    @DisplayName("IGNITION AUTO serves a bare index.html dir with the plain server, from port 8000 on")
     void ignitionStaticAuto() throws IOException {
         Files.writeString(dir.resolve("index.html"), "<html></html>");
         Rack rack = aimedRack();
         try {
             RunDevice run = new RunDevice();
             rack.addDevice(run);
-            // -u, not cosmetic: without it python block-buffers the
-            // "Serving HTTP on" banner and the lane never announces
-            // itself (no READY, no URL, no serving chip). See
-            // ServingDevicesTest#ignitionStaticLaneIsUnbuffered.
             assertThat(run.buildCommand())
-                    .satisfies(cmd -> {
-                        // probed port since v1.320.0: shape + range, not a literal
-                        java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                        org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                                .containsExactly("python3", "-u", "-m", "http.server");
-                        org.assertj.core.api.Assertions.assertThat(
-                                Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                    });
+                    .contains("org.nmox.studio.core.process.PlainServer")
+                    .last().asString().matches("80[01]\\d");
             assertThat(run.commandDir()).isEqualTo(dir.toFile());
+        } finally {
+            rack.shutdown();
+        }
+    }
+
+    @Test
+    @DisplayName("neither its hint nor the exported workflow names this computer's own Java")
+    void theServerInWords() throws IOException {
+        Files.writeString(dir.resolve("index.html"), "<html></html>");
+        Rack rack = aimedRack();
+        try {
+            RunDevice run = new RunDevice();
+            rack.addDevice(run);
+            assertThat(run.commandPreview()).contains("<code>NMOX Studio&#39;s own web server, port 80").doesNotContain("-cp", "$ ");
+            assertThat(org.nmox.studio.rack.projectstudio.CiExporter.toWorkflowYaml(rack))
+                    .contains("run: python3 -m http.server 8000\n").doesNotContain("PlainServer");
         } finally {
             rack.shutdown();
         }
@@ -317,19 +323,9 @@ class ClassicWebDevicesTest {
         try {
             RunDevice run = new RunDevice();
             rack.addDevice(run);
-            // -u, not cosmetic: without it python block-buffers the
-            // "Serving HTTP on" banner and the lane never announces
-            // itself (no READY, no URL, no serving chip). See
-            // ServingDevicesTest#ignitionStaticLaneIsUnbuffered.
             assertThat(run.buildCommand())
-                    .satisfies(cmd -> {
-                        // probed port since v1.320.0: shape + range, not a literal
-                        java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                        org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                                .containsExactly("python3", "-u", "-m", "http.server");
-                        org.assertj.core.api.Assertions.assertThat(
-                                Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                    });
+                    .contains("org.nmox.studio.core.process.PlainServer")
+                    .last().asString().matches("80[01]\\d");
         } finally {
             rack.shutdown();
         }
@@ -344,19 +340,9 @@ class ClassicWebDevicesTest {
             RunDevice run = new RunDevice();
             rack.addDevice(run);
             run.applyState(Map.of("target", "23")); // static, appended index
-            // -u, not cosmetic: without it python block-buffers the
-            // "Serving HTTP on" banner and the lane never announces
-            // itself (no READY, no URL, no serving chip). See
-            // ServingDevicesTest#ignitionStaticLaneIsUnbuffered.
             assertThat(run.buildCommand())
-                    .satisfies(cmd -> {
-                        // probed port since v1.320.0: shape + range, not a literal
-                        java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                        org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                                .containsExactly("python3", "-u", "-m", "http.server");
-                        org.assertj.core.api.Assertions.assertThat(
-                                Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                    });
+                    .contains("org.nmox.studio.core.process.PlainServer")
+                    .last().asString().matches("80[01]\\d");
         } finally {
             rack.shutdown();
         }

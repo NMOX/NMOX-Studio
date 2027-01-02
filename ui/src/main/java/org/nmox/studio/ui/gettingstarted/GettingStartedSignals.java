@@ -5,11 +5,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.prefs.Preferences;
 import java.util.stream.Stream;
 import org.nmox.studio.core.spi.LiveServings;
 import org.nmox.studio.core.spi.ProjectAim;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 import org.openide.util.NbPreferences;
 
 /**
@@ -17,7 +21,7 @@ import org.openide.util.NbPreferences;
  * keeps, read OFF the EDT, each behind its own guard so a missing seam
  * (no rack in this session) leaves that step unticked rather than
  * breaking the column. A tick is persisted the moment it is observed —
- * a server that was live once counts forever — so the checklist never
+ * a page that was changed once counts forever — so the checklist never
  * un-ticks.
  */
 public final class GettingStartedSignals {
@@ -45,10 +49,15 @@ public final class GettingStartedSignals {
     /** The persisted ticks. */
     public static Set<String> stored() {
         Set<String> done = new LinkedHashSet<>();
-        for (GettingStarted.Step s : GettingStarted.STEPS) {
-            if (prefs().getBoolean(DONE_PREFIX + s.key(), false)) {
-                done.add(s.key());
+        for (List<GettingStarted.Step> steps : List.of(GettingStarted.STEPS, GettingStarted.MORE)) {
+            for (GettingStarted.Step s : steps) {
+                if (prefs().getBoolean(DONE_PREFIX + s.key(), false)) {
+                    done.add(s.key());
+                }
             }
+        }
+        if (prefs().getBoolean(DONE_PREFIX + "serve", false)) {
+            done.add("change"); // the third step was "see a server go live" until 3.24.29: nobody begins again
         }
         return done;
     }
@@ -65,9 +74,6 @@ public final class GettingStartedSignals {
         if (!done.contains("run") && rackRan()) {
             tick(done, "run");
         }
-        if (!done.contains("serve") && serverLive()) {
-            tick(done, "serve");
-        }
         if (!done.contains("kvasir") && kvasirAsked()) {
             tick(done, "kvasir");
         }
@@ -80,17 +86,44 @@ public final class GettingStartedSignals {
         return done;
     }
 
+    /** What a page is made of: a picture's or a lock file's save is no change that somebody looks for. */
+    private static final Set<String> PAGES = Set.of("html", "htm", "css", "scss", "sass", "less", "js", "mjs", "jsx", "ts", "tsx",
+            "vue", "svelte", "astro", "php", "py", "rb", "go", "rs", "ex", "exs", "java", "kt", "json");
+
     /**
-     * A serving-registry change: if a server is live now and the serve
-     * step is not yet done, tick it (persisted). Returns true when the
-     * tick just happened so the caller repaints. Listener-driven, so a
-     * server that lives three seconds still counts (v2.69.11).
+     * A file was written: if it is the project's and a server of it is live,
+     * the third step is done. True when the tick just happened, so that the
+     * caller repaints. Called for every write in the IDE, so the cheap
+     * questions come first.
      */
-    public static boolean serverAppeared() {
-        if (prefs().getBoolean(DONE_PREFIX + "serve", false) || !serverLive()) {
+    public static boolean saved(FileObject file) {
+        if (!PAGES.contains(file.getExt().toLowerCase(Locale.ROOT)) || prefs().getBoolean(DONE_PREFIX + "change", false)
+                || !serverLive() || !isTheProjects(file)) {
             return false;
         }
-        prefs().putBoolean(DONE_PREFIX + "serve", true);
+        prefs().putBoolean(DONE_PREFIX + "change", true);
+        return true;
+    }
+
+    private static final Set<String> WRITTEN_BY_TOOLS = org.nmox.studio.core.util.HeavyDirs.plus("vendor");
+
+    /** In the open project, and not in a folder that a tool writes. */
+    private static boolean isTheProjects(FileObject file) {
+        ProjectAim aim = ProjectAim.find();
+        File written = FileUtil.toFile(file);
+        if (aim == null || aim.projectDir() == null || written == null) {
+            return false;
+        }
+        // as the platform writes a file's name: Windows has a short and a long one for a folder
+        Path project = FileUtil.normalizeFile(aim.projectDir()).toPath();
+        if (!written.toPath().startsWith(project)) {
+            return false;
+        }
+        for (Path part : project.relativize(written.toPath())) {
+            if (part.toString().startsWith(".") || WRITTEN_BY_TOOLS.contains(part.toString())) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -122,10 +155,13 @@ public final class GettingStartedSignals {
         }
     }
 
+    /** A server of the open project: the one of another shows no change made here. */
     private static boolean serverLive() {
         try {
             LiveServings live = LiveServings.find();
-            return live != null && !live.snapshot().isEmpty();
+            ProjectAim aim = ProjectAim.find();
+            return live != null && aim != null && aim.projectDir() != null && live.snapshot().stream().anyMatch(
+                    server -> server.projectDir() != null && server.projectDir().toPath().startsWith(aim.projectDir().toPath()));
         } catch (RuntimeException | LinkageError e) {
             return false;
         }

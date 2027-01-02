@@ -27,7 +27,7 @@ Homebrew מבקש להריץ `brew trust` פעם אחת לכל tap של צד ש�
 | Debian, ‏Ubuntu | `nmox-studio_<version>_amd64.deb` | `sudo apt install ./nmox-studio_<version>_amd64.deb` |
 | Linux אחר | `NMOX-Studio-<version>-linux.tar.gz` | פרסו את הארכיון והריצו את `bin/nmoxstudio`. |
 
-כל אחד מהקבצים האלה כולל סביבת ריצה של Java משלו, כך שאין שום דבר נוסף להתקין. רק ה‑zip הנייד צריך Java 21 ומעלה שכבר מותקנת במחשב. הפרויקטים שלכם עדיין צריכים את הכלים שלהם: פרויקט JavaScript צריך Node ו‑npm.
+כל אחד מהקבצים האלה כולל סביבת ריצה של Java משלו, כך שאין שום דבר נוסף להתקין. רק ה‑zip הנייד צריך Java 21 ומעלה שכבר מותקנת במחשב. הפרויקטים שלכם עדיין צריכים את הכלים שלהם: פרויקט JavaScript צריך Node ו‑npm. עמוד פשוט של HTML,‏ CSS ו‑JavaScript לא צריך אף אחד מהם.
 
 הקובץ ל‑macOS בנוי ל‑Apple silicon, הקובץ ל‑Windows ל‑x64, והקבצים ל‑Linux ל‑x86-64. בכל מעבד אחר קחו את ה‑zip הנייד עם Java 21 ומעלה משלכם. הגודל, הזיכרון ומה שהאפליקציה שולחת ברשת מופיעים ב[שאלות ששואלים קודם](faq.md), באנגלית.
 

@@ -34,7 +34,7 @@ import org.openide.util.NbBundle.Messages;
 @ActionReference(path = "Menu/File/AddToProject", position = 40)
 @Messages({
     "CTL_I18nKitAction=I18n Kit (Web)…",
-    "I18nKitAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "I18nKitAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "I18nKitAction_localesBox=locales/en.json + es.json — one catalog per language, same keys",
     "I18nKitAction_helperBox=i18n.js — data-i18n applier, lang kept truthful, no dependencies",
     "I18nKitAction_notesBox=I18N-NOTES.md — the rules tooling can't enforce",

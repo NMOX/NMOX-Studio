@@ -1,6 +1,7 @@
 package org.nmox.studio.rack.engine;
 
 import org.nmox.studio.core.util.Threads;
+import org.nmox.studio.core.process.PlainServer;
 import org.nmox.studio.core.process.ProcessSupport;
 
 import java.io.BufferedReader;
@@ -146,7 +147,7 @@ public final class CommandExecutor {
      */
     public static Handle run(String tabName, File dir, Map<String, String> env,
             List<String> command, Consumer<String> onLine, IntConsumer onExit) {
-        return run(tabName, dir, env, command, null, onLine, onExit);
+        return run(tabName, dir, env, command, PlainServer.shown(command), onLine, onExit);
     }
 
     /**
@@ -195,7 +196,7 @@ public final class CommandExecutor {
             // IllegalArgumentException, which once escaped this method —
             // the caller's progress bar spun on and nothing was said. It is
             // a launch that did not happen, and ends the way one does.
-            String msg = friendlyLaunchFailure(command, ex);
+            String msg = friendlyLaunchFailure(command, dir, ex);
             if (out != null) {
                 out.println(msg);
             }
@@ -347,7 +348,7 @@ public final class CommandExecutor {
      * on: the usual cause is simply that the tool is not installed or
      * not on the PATH the IDE sees.
      */
-    static String friendlyLaunchFailure(List<String> command, Exception ex) {
+    static String friendlyLaunchFailure(List<String> command, File dir, Exception ex) {
         if (ex instanceof RuntimeException) {
             // never its message: the JDK's quotes the offending environment
             // VALUE, and this line goes to the Output window and onto the bus
@@ -359,9 +360,17 @@ public final class CommandExecutor {
         if (ex instanceof org.nmox.studio.core.process.StartedIn.TakenBack) {
             return raw; // a sentence already
         }
+        if (dir != null && !dir.isDirectory()) {
+            return "launch failed: the folder " + dir + " is not there any more"; // the system says it in the words for a missing tool
+        }
         if (raw.contains("error=2") || raw.contains("No such file")) {
-            return tool.toUpperCase(java.util.Locale.ROOT) + " NOT FOUND — install it, or launch the IDE "
-                    + "from a terminal so your PATH carries it";
+            String name = new File(tool).getName();
+            String by = org.nmox.studio.core.process.InstallHints.broughtBy(name);
+            String hint = org.nmox.studio.core.process.InstallHints.of(name);
+            return tool.toUpperCase(java.util.Locale.ROOT) + " NOT FOUND — "
+                    + (by.equals(name) ? "" : "it comes with " + by + ". ")
+                    + (hint.isEmpty() ? "Install it and press Run again. If it is installed, launch the IDE from a terminal so your PATH carries it"
+                    : "To get it: " + hint + ". Then press Run again; the IDE need not be restarted");
         }
         if (raw.contains("error=13") || raw.contains("Permission denied")) {
             return tool.toUpperCase(java.util.Locale.ROOT) + " IS NOT EXECUTABLE — check its permissions";
@@ -417,6 +426,7 @@ public final class CommandExecutor {
                 // per pump so a stack trace can't repeat the explanation.
                 if (!portExplained && looksLikePortInUse(clean)) {
                     portExplained = true;
+                    PortBusy.say(PortBusy.portIn(clean));
                     String human = friendlyPortInUse(clean);
                     if (writer != null) {
                         writer.println(human);
@@ -493,10 +503,8 @@ public final class CommandExecutor {
      * carries one ("...0.0.0.0:8080", "port: 8080").
      */
     static String friendlyPortInUse(String line) {
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("(?::|port:? )(\\d{2,5})\\b").matcher(line);
-        String port = m.find() ? m.group(1) : null;
-        return "\u21b3 " + (port != null ? "Port " + port : "This port")
+        int port = PortBusy.portIn(line);
+        return "\u21b3 " + (port != 0 ? "Port " + port : "This port")
                 + " is already being used by another program \u2014 maybe an"
                 + " earlier run that is still going. Stop that program and Run"
                 + " again, or change the port. (Task Rack \u25b8 SONAR shows"
@@ -527,7 +535,7 @@ public final class CommandExecutor {
     static String friendlyNodeTooOld() {
         return "↳ Your Node.js is older than this tool's minimum (the"
                 + " line above names it). Install a newer Node —"
-                + " nvm install --lts, or brew install node — then Run"
+                + " nvm install --lts, or " + org.nmox.studio.core.process.InstallHints.of("node") + " — then Run"
                 + " again. (Tools ▸ Environment Doctor shows which node"
                 + " the IDE found.)";
     }

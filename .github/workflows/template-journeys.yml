@@ -25,6 +25,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A package that was renamed or taken down makes a hint of ours a command that fails.
+  install-hints:
+    name: every install hint names a package that is there
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 scripts/install-hints.py
+
   templates:
     name: templates (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

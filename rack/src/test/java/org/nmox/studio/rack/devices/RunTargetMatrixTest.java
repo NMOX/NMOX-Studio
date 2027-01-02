@@ -115,14 +115,8 @@ class RunTargetMatrixTest {
         assertThat(commandFor("bun")).containsExactly("bun", "run", "start");
         assertThat(commandFor("deno")).containsExactly("deno", "task", "start");
         assertThat(commandFor("static"))
-                .satisfies(cmd -> {
-                    // probed port since v1.320.0: shape + range, not a literal
-                    java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                    org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                            .containsExactly("python3", "-u", "-m", "http.server");
-                    org.assertj.core.api.Assertions.assertThat(
-                            Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                });
+                .contains("org.nmox.studio.core.process.PlainServer")
+                .last().asString().matches("80[01]\\d");
         assertThat(commandFor("gleam")).containsExactly("gleam", "run");
         assertThat(commandFor("julia")).containsExactly("julia", "--project=.", "main.jl");
         assertThat(commandFor("nim")).containsExactly("nimble", "run");
@@ -220,41 +214,17 @@ class RunTargetMatrixTest {
         assertThat(autoCommand("CMakeLists.txt")).containsExactly("make", "run");
         // classic web kinds run by serving the folder itself
         assertThat(autoCommand("Gruntfile.js"))
-                .satisfies(cmd -> {
-                    // probed port since v1.320.0: shape + range, not a literal
-                    java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                    org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                            .containsExactly("python3", "-u", "-m", "http.server");
-                    org.assertj.core.api.Assertions.assertThat(
-                            Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                });
+                .contains("org.nmox.studio.core.process.PlainServer")
+                .last().asString().matches("80[01]\\d");
         assertThat(autoCommand("gulpfile.js"))
-                .satisfies(cmd -> {
-                    // probed port since v1.320.0: shape + range, not a literal
-                    java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                    org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                            .containsExactly("python3", "-u", "-m", "http.server");
-                    org.assertj.core.api.Assertions.assertThat(
-                            Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                });
+                .contains("org.nmox.studio.core.process.PlainServer")
+                .last().asString().matches("80[01]\\d");
         assertThat(autoCommand("bower.json"))
-                .satisfies(cmd -> {
-                    // probed port since v1.320.0: shape + range, not a literal
-                    java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                    org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                            .containsExactly("python3", "-u", "-m", "http.server");
-                    org.assertj.core.api.Assertions.assertThat(
-                            Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                });
+                .contains("org.nmox.studio.core.process.PlainServer")
+                .last().asString().matches("80[01]\\d");
         assertThat(autoCommand("index.html"))
-                .satisfies(cmd -> {
-                    // probed port since v1.320.0: shape + range, not a literal
-                    java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                    org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                            .containsExactly("python3", "-u", "-m", "http.server");
-                    org.assertj.core.api.Assertions.assertThat(
-                            Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                });
+                .contains("org.nmox.studio.core.process.PlainServer")
+                .last().asString().matches("80[01]\\d");
         assertThat(autoCommand("webpack.config.js"))
                 .containsExactly("npx", "webpack", "serve", "--mode", "development");
         assertThat(autoCommand("bunfig.toml")).containsExactly("bun", "run", "start");

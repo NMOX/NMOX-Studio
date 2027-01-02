@@ -34,7 +34,7 @@ import org.openide.util.NbBundle.Messages;
 @ActionReference(path = "Menu/File/AddToProject", position = 30)
 @Messages({
     "CTL_A11yKitAction=A11y Kit (Web)…",
-    "A11yKitAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "A11yKitAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "A11yKitAction_stylesheetBox=a11y.css — focus ring, visually-hidden, skip link, reduced motion",
     "A11yKitAction_notesBox=A11Y-NOTES.md — the keyboard walk and the questions automation can't answer",
     "A11yKitAction_wireBox=Wire index.html — lang, skip link, the stylesheet (idempotent)",

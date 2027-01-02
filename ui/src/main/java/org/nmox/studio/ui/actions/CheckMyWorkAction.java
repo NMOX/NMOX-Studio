@@ -44,7 +44,7 @@ import org.openide.util.NbBundle.Messages;
 @ActionReference(path = "Menu/File", position = 115)
 @Messages({
     "CTL_CheckMyWorkAction=Check My Work",
-    "CheckMyWorkAction_notASpace=Check My Work verifies a learning space's exercises — aim the studio at one first (File ▸ New Learning Space…).",
+    "CheckMyWorkAction_notASpace=Check My Work verifies a learning space's exercises — open one first (File ▸ New Learning Space…).",
     "CheckMyWorkAction_noCheckpoints=This space has no checkpoints yet — the flagship spaces (Your First Web Page, Go, Rust, Playwright) check work today, and any catalog entry can declare its own.",
     "CheckMyWorkAction_linePassed=  ✓ {0}",
     "CheckMyWorkAction_lineFailed=  ✗ {0}",

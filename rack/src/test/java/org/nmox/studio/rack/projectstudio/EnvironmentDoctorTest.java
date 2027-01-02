@@ -1,8 +1,12 @@
 package org.nmox.studio.rack.projectstudio;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.process.InstallHints;
 import org.nmox.studio.rack.JavaChild;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +38,7 @@ class EnvironmentDoctorTest {
         // the classics install from npm, and the hints say exactly how
         for (String[] check : checks) {
             switch (check[0]) {
-                case "webpack" -> assertThat(check[2]).isEqualTo("npm install -g webpack-cli");
+                case "webpack" -> assertThat(check[2]).isEqualTo("npm install -g webpack webpack-cli");
                 case "grunt" -> assertThat(check[2]).isEqualTo("npm install -g grunt-cli");
                 case "gulp" -> assertThat(check[2]).isEqualTo("npm install -g gulp-cli");
                 case "bower" -> assertThat(check[2]).isEqualTo("npm install -g bower");
@@ -42,7 +46,7 @@ class EnvironmentDoctorTest {
                 case "svelteserver" -> assertThat(check[2]).isEqualTo("npm install -g svelte-language-server");
                 // Vyper installs from PyPI; the probe speaks the default --version dialect
                 case "vyper" -> {
-                    assertThat(check[2]).contains("pip3 install vyper").contains("pipx install vyper");
+                    assertThat(check[2]).isEqualTo("pipx install vyper");
                     assertThat(EnvironmentDoctor.versionCommand("vyper")).containsExactly("vyper", "--version");
                 }
                 default -> { }
@@ -52,6 +56,41 @@ class EnvironmentDoctorTest {
         assertThat(checks).allSatisfy(c -> {
             assertThat(c[1]).as("%s has a purpose", c[0]).isNotBlank();
         });
+    }
+
+    @Test
+    @DisplayName("every tool it looks for has a way to get it on this system, and npm's is Node.js' own")
+    void everyToolHasAHint() {
+        assertThat(EnvironmentDoctor.checklist()).allSatisfy(check -> assertThat(check[2]).as(check[0]).isNotBlank());
+        assertThat(EnvironmentDoctor.checklist()).filteredOn(check -> check[0].equals("npm")).singleElement()
+                .satisfies(check -> assertThat(check[2]).isEqualTo("comes with node: " + InstallHints.of("node")));
+    }
+
+    @Test
+    @DisplayName("what the open project is built with comes first, its own package manager among it")
+    void theProjectFirst(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("package.json"), "{}");
+        Files.writeString(dir.resolve("pnpm-lock.yaml"), "");
+        Files.createDirectories(dir.resolve("api"));
+        Files.writeString(dir.resolve("api/go.mod"), "module api");
+        assertThat(EnvironmentDoctor.neededBy(dir.toFile())).containsExactly("node", "pnpm", "go");
+        List<String> order = EnvironmentDoctor.checklist(dir.toFile()).stream().map(check -> check[0]).toList();
+        assertThat(order).startsWith("node", "pnpm", "go").hasSameSizeAs(EnvironmentDoctor.checklist());
+        Path page = Files.createDirectories(dir.resolve("api/page"));
+        Files.writeString(page.resolve("index.html"), "");
+        assertThat(EnvironmentDoctor.neededBy(page.toFile())).as("a plain page needs nothing").isEmpty();
+        assertThat(EnvironmentDoctor.checklist(null).getFirst()[0]).isEqualTo(EnvironmentDoctor.checklist().getFirst()[0]);
+    }
+
+    @Test
+    @DisplayName("whatever a project can need is a row of the checkup")
+    void neededIsListed() throws Exception {
+        List<String> rows = EnvironmentDoctor.checklist().stream().map(check -> check[0]).toList();
+        String source = Files.readString(Path.of("src/main/java/org/nmox/studio/rack/projectstudio/EnvironmentDoctor.java"));
+        String needed = source.substring(source.indexOf("List<String> neededBy("), source.indexOf("return tools.stream().distinct()"));
+        List<String> named = java.util.regex.Pattern.compile("\"([a-z0-9]+)\"").matcher(needed).results().map(one -> one.group(1)).toList();
+        assertThat(named).hasSizeGreaterThan(30);
+        assertThat(rows).containsAll(named);
     }
 
     @Test

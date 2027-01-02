@@ -197,6 +197,12 @@ KVASIR, the AI helper, sends what its consent dialog lists to one of four recipi
 The fourth may be this machine, in which case the request does not leave it.
   = KvasirLocalDirectTest
 
+Pressing ▶ in a folder with a plain index.html starts a small web server of the IDE's own.
+  = WebProjectCommandsTest, PlainServerTest
+
+It listens on 127.0.0.1, so only this computer can ask it, and it gives out files of that folder only, none whose name begins with a dot. ■ ends it.
+  = PlainServerTest
+
 A saved rack can hold a clock wired to an HTTP request.
   = SelfStartingLedgerTest
 

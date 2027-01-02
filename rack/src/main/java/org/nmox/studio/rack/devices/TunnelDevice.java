@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.devices;
 
+import org.nmox.studio.core.process.PlainServer;
 import org.nmox.studio.core.util.PlainText;
 import java.awt.Color;
 import java.util.List;
@@ -26,7 +27,7 @@ public class TunnelDevice extends CommandDevice {
     private static final String[] PROVIDERS = {"cloudflared", "ngrok", "localtunnel"};
     private static final String[] PORTS = {"3000", "4200", "5173", "8000", "8080", "9000"};
     private static final Pattern PUBLIC_URL = Pattern.compile(
-            "(https://[\\w.-]+\\.(?:trycloudflare\\.com|ngrok-free\\.app|ngrok\\.io|ngrok\\.app|loca\\.lt)\\S*)");
+            "(https://[\\w.-]+\\.(?:" + String.join("|", PlainServer.TUNNELS).replace(".", "\\.") + ")\\S*)");
 
     private final Knob providerKnob;
     private final Knob portKnob;

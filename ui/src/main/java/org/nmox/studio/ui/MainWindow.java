@@ -53,6 +53,10 @@ import org.openide.windows.WindowManager;
     "MainWindow_columnTooling=TOOLING",
     "MainWindow_columnFirstSteps=FIRST STEPS",
     "MainWindow_columnFirstStepsProgress=FIRST STEPS · {0}",
+    "MainWindow_newExperimentLine=try something in a folder you throw away",
+    "MainWindow_newProjectLine=a folder of your own, from a template",
+    "MainWindow_newLearningSpaceLine=a lesson with code that runs",
+    "MainWindow_moreToTry=Also worth trying",
     "MainWindow_newExperiment=New Experiment…  ⌥⌘K",
     "MainWindow_newProject=New Project…  ⇧⌘N",
     "MainWindow_newLearningSpace=New Learning Space…  ⇧⌘L",
@@ -140,12 +144,12 @@ public final class MainWindow extends TopComponent {
             JPanel start = column(Bundle.MainWindow_columnStart());
             // the experiment leads (v2.36.0, David's framing: the FIRST
             // tool for trying a stack — zero ceremony, born teaching)
-            start.add(actionLink(org.nmox.studio.core.util.Chords.forThisOs(Bundle.MainWindow_newExperiment()), "File",
-                    "org.nmox.studio.ui.actions.NewExperimentAction"));
-            start.add(actionLink(org.nmox.studio.core.util.Chords.forThisOs(Bundle.MainWindow_newProject()), "File",
-                    "org.nmox.studio.ui.actions.NewProjectAction"));
-            start.add(actionLink(org.nmox.studio.core.util.Chords.forThisOs(Bundle.MainWindow_newLearningSpace()), "File",
-                    "org.nmox.studio.ui.actions.NewLearningSpaceAction"));
+            explained(start, actionLink(org.nmox.studio.core.util.Chords.forThisOs(Bundle.MainWindow_newExperiment()), "File",
+                    "org.nmox.studio.ui.actions.NewExperimentAction"), Bundle.MainWindow_newExperimentLine());
+            explained(start, actionLink(org.nmox.studio.core.util.Chords.forThisOs(Bundle.MainWindow_newProject()), "File",
+                    "org.nmox.studio.ui.actions.NewProjectAction"), Bundle.MainWindow_newProjectLine());
+            explained(start, actionLink(org.nmox.studio.core.util.Chords.forThisOs(Bundle.MainWindow_newLearningSpace()), "File",
+                    "org.nmox.studio.ui.actions.NewLearningSpaceAction"), Bundle.MainWindow_newLearningSpaceLine());
             start.add(actionLink(org.nmox.studio.core.util.Chords.forThisOs(Bundle.MainWindow_openFolder()), "File",
                     "org.nmox.studio.ui.actions.OpenFolderAction"));
             // 3.1.0: a first hour that starts from a repository URL had no
@@ -291,6 +295,11 @@ public final class MainWindow extends TopComponent {
                         : org.nmox.studio.ui.gettingstarted.GettingStarted.STEPS) {
                     gettingStarted.add(stepLink(step, done.contains(step.key())));
                 }
+                gettingStarted.add(lineBelow(Bundle.MainWindow_moreToTry()));
+                for (org.nmox.studio.ui.gettingstarted.GettingStarted.Step step
+                        : org.nmox.studio.ui.gettingstarted.GettingStarted.MORE) {
+                    gettingStarted.add(stepLink(step, done.contains(step.key())));
+                }
                 JButton hide = textButton(Bundle.MainWindow_hideList(), DIM);
                 hide.setToolTipText(Bundle.MainWindow_hideListTip());
                 hide.addActionListener(e -> {
@@ -395,6 +404,22 @@ public final class MainWindow extends TopComponent {
             return link;
         }
 
+        /** A link and, under it, what it is for: three that begin with "New" were not told apart (3.24.29). */
+        private static void explained(JPanel column, JButton link, String line) {
+            link.getAccessibleContext().setAccessibleDescription(line);
+            column.add(link);
+            column.add(lineBelow(line));
+        }
+
+        private static JLabel lineBelow(String text) {
+            JLabel line = new JLabel(PlainText.plain(text));
+            line.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
+            line.setForeground(HEADING);
+            line.setBorder(new org.nmox.studio.core.util.LeadingBorder(0, 2, 5, 0));
+            line.setAlignmentX(Component.LEFT_ALIGNMENT);
+            return line;
+        }
+
         /**
          * A Getting Started row is a door (v2.69.9): the click opens the
          * gesture's own surface — an action, a window, or the user guide with
@@ -480,17 +505,10 @@ public final class MainWindow extends TopComponent {
 
     @Override
     public void componentOpened() {
-        // a server goes live while the user looks at the EDITOR, not the
-        // Welcome (measured: the Welcome hidden behind TUTORIAL.md, the ⇄
-        // chip up, no tick) — so the serve listener lives for the whole
-        // open life of the tab, not only while it shows (v2.69.11)
-        org.nmox.studio.core.spi.LiveServings live = org.nmox.studio.core.spi.LiveServings.find();
-        if (live != null) {
-            live.addListener(servingsListener);
-        }
+        org.openide.filesystems.FileUtil.addFileChangeListener(savesListener);
         // an aim while the Welcome is ON SCREEN (nmoxstudio --aim, ⌘I, a
         // Workbench row) left RECENT reading "projects you open gather
-        // here" and First Steps' "Open a project" unticked until the tab
+        // here" and First Steps' first row unticked until the tab
         // was hidden and shown again (walked in 3.1.0) - the column is
         // live, so it follows the aim for the tab's whole open life
         org.nmox.studio.core.spi.ProjectAim aim = org.nmox.studio.core.spi.ProjectAim.find();
@@ -537,15 +555,17 @@ public final class MainWindow extends TopComponent {
     }
 
     /**
-     * "See a server go live" ticks when a server APPEARS (v2.69.11), not
-     * only when one happens to be live at a repaint — David's ▶ then ■
-     * lived three seconds and was never observed — and it happens while
-     * the user looks at the editor, so the listener lives for the tab's
-     * whole OPEN life (componentOpened → componentClosed), not its showing.
+     * "Change it and save" ticks when a file of the served project is written,
+     * which is while the person looks at the editor: so this listens for the
+     * tab's whole OPEN life (componentOpened → componentClosed), not its
+     * showing.
      */
-    private final org.nmox.studio.core.spi.LiveServings.Listener servingsListener = () -> {
-        if (org.nmox.studio.ui.gettingstarted.GettingStartedSignals.serverAppeared()) {
-            javax.swing.SwingUtilities.invokeLater(welcomePanel::refreshGettingStarted);
+    private final org.openide.filesystems.FileChangeListener savesListener = new org.openide.filesystems.FileChangeAdapter() {
+        @Override
+        public void fileChanged(org.openide.filesystems.FileEvent written) {
+            if (org.nmox.studio.ui.gettingstarted.GettingStartedSignals.saved(written.getFile())) {
+                javax.swing.SwingUtilities.invokeLater(welcomePanel::refreshGettingStarted);
+            }
         }
     };
 
@@ -586,10 +606,7 @@ public final class MainWindow extends TopComponent {
 
     @Override
     public void componentClosed() {
-        org.nmox.studio.core.spi.LiveServings liveClosed = org.nmox.studio.core.spi.LiveServings.find();
-        if (liveClosed != null) {
-            liveClosed.removeListener(servingsListener);
-        }
+        org.openide.filesystems.FileUtil.removeFileChangeListener(savesListener);
         org.nmox.studio.core.spi.ProjectAim aimClosed = org.nmox.studio.core.spi.ProjectAim.find();
         if (aimClosed != null) {
             aimClosed.removeListener(aimListener);

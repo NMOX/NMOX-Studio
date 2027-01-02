@@ -159,7 +159,7 @@ public class AnchorDevice extends CommandDevice {
 
     private void startValidator() {
         if (!cliPresent.test("solana-test-validator")) {
-            refuseLaunch("solana-test-validator not found — brew install solana");
+            refuseLaunch("solana-test-validator not found — " + org.nmox.studio.core.process.InstallHints.of("solana"));
             return;
         }
         if (launch(buildCommand())) {
@@ -197,7 +197,7 @@ public class AnchorDevice extends CommandDevice {
             return;
         }
         if (!cliPresent.test("anchor")) {
-            refuseLaunch("anchor not found — cargo install avm && avm install latest");
+            refuseLaunch("anchor not found — " + org.nmox.studio.core.process.InstallHints.of("anchor"));
             return;
         }
         launch(actionCommand());

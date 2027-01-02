@@ -46,6 +46,7 @@ class ReplDeviceTest {
         assertThat(ReplDevice.installEnabled("brew install clisp", false, false)).isTrue();
         assertThat(ReplDevice.installEnabled("", false, false))
                 .as("nothing seeded").isFalse();
+        assertThat(ReplDevice.installEnabled("see julialang.org/install", false, false)).as("a page is no program").isFalse();
         assertThat(ReplDevice.installEnabled("   ", false, false))
                 .as("blank seeded").isFalse();
         assertThat(ReplDevice.installEnabled(null, false, false)).isFalse();
@@ -444,6 +445,10 @@ class ReplDeviceTest {
         assertThat(ReplDevice.installArgv("winget install make ; choco install mingw", true))
                 .as("the catalog's windows chains wrap with cmd /c")
                 .containsExactly("cmd", "/c", "winget install make ; choco install mingw");
+        assertThat(ReplDevice.installArgv("winget install A && scoop install b    # b is in Scoop", true))
+                .as("cmd knows no such remark: its words would go to the last program")
+                .containsExactly("cmd", "/c", "winget install A && scoop install b");
+        assertThat(ReplDevice.installArgv("pip install torch    # a large download", true)).containsExactly("pip", "install", "torch");
     }
 
     @Test
@@ -461,14 +466,14 @@ class ReplDeviceTest {
             // installCommand() wraps a compound seed in the CURRENT OS's
             // shell (that's the feature), so the expected wrapper is decided
             // here by an independent os.name probe, not the product's own
-            // Utilities.isWindows() — the raw seeded string must ride
-            // through either shell untouched.
+            // Utilities.isWindows(). cmd.exe knows no "#", so there the
+            // remark for the reader is left out (3.24.29).
             boolean windows = System.getProperty("os.name", "")
                     .toLowerCase(java.util.Locale.ROOT).contains("win");
             assertThat(repl.installCommand())
-                    .as("the shell gets the raw seeded string")
+                    .as("the shell gets the seeded string")
                     .containsExactly(windows ? "cmd" : "/bin/sh",
-                            windows ? "/c" : "-lc", seeded);
+                            windows ? "/c" : "-lc", windows ? seeded.replaceFirst("\\s+#.*", "") : seeded);
         } finally {
             repl.dispose();
         }

@@ -23,7 +23,7 @@ import org.nmox.studio.apiclient.model.ApiModel.Request;
  * the send itself is a blocking call meant for a worker thread.
  */
 @org.openide.util.NbBundle.Messages({
-    "ApiClient_nothingThere=Nothing answers at this address.",
+    "ApiClient_nothingThere=Nothing answers at this address. If the server is your own, start it first.",
     "ApiClient_noSuchHost=There is no server by this name."
 })
 public final class ApiClient {

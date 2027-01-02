@@ -26,7 +26,8 @@ brew install nmox/nmox-studio/nmox-studio
 Not using Homebrew? [Download the latest release](https://github.com/NMOX/NMOX-Studio/releases/latest)
 for macOS (Apple silicon), Windows (x64) or Linux (x86-64). Every installer
 includes its own Java runtime, so the app needs nothing else installed
-([details](#download)). A JavaScript project also needs Node and npm.
+([details](#download)). A plain HTML page runs as it is; a JavaScript project
+also needs Node and npm.
 
 | The facts | |
 |---|---|

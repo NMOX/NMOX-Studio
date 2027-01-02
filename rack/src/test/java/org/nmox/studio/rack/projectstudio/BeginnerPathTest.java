@@ -1,10 +1,14 @@
 package org.nmox.studio.rack.projectstudio;
 
 import java.nio.charset.StandardCharsets;
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.rack.devices.ProjectInspector;
+import org.nmox.studio.rack.model.RackIO;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,16 +24,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class BeginnerPathTest {
 
+    @TempDir
+    Path dir;
+
     @Test
-    @DisplayName("the Vanilla Web template never pins a port — first Run survives a busy 8080")
-    void vanillaWebDoesNotPinAPort() throws Exception {
-        String src = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/rack/projectstudio/ProjectTemplates.java"),
-                StandardCharsets.UTF_8);
-        assertThat(src)
-                .as("http-server scans from 8080 when no -p is given; pinning "
-                        + "one turns a busy port into a beginner-facing crash")
-                .doesNotContain("http-server -p");
+    @DisplayName("the template the wizard opens with runs on a computer without any tool: the IDE serves it")
+    void theFirstTemplateNeedsNothing() throws Exception {
+        ProjectTemplates first = ProjectTemplates.values()[0];
+        assertThat(first.tool()).isEmpty();
+        File made = dir.resolve("first").toFile();
+        first.generate(made, "first");
+        assertThat(ProjectInspector.detectKind(made)).isEqualTo(ProjectInspector.ProjectKind.STATIC);
+        assertThat(new File(made, "package.json")).doesNotExist();
+        assertThat(Files.readString(made.toPath().resolve(RackIO.DEFAULT_FILENAME)))
+                .as("its rack starts nothing that has to be installed").doesNotContain("\"dev-server\"", "npm");
     }
 
     @Test

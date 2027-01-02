@@ -34,10 +34,11 @@ operasi Anda dari
 | Debian, Ubuntu | `nmox-studio_<version>_amd64.deb` | `sudo apt install ./nmox-studio_<version>_amd64.deb` |
 | Linux lainnya | `NMOX-Studio-<version>-linux.tar.gz` | Buka arsipnya dan jalankan `bin/nmoxstudio`. |
 
-Setiap berkas ini membawa lingkungan Java-nya sendiri, jadi tidak ada lagi
-yang perlu Anda pasang. Hanya zip portabel yang memerlukan Java 21 atau lebih
-baru yang sudah ada di mesin. Proyek Anda tetap memerlukan alatnya sendiri:
-proyek JavaScript memerlukan Node dan npm.
+Setiap berkas ini membawa lingkungan Java-nya sendiri, jadi tidak ada
+lagi yang perlu Anda pasang. Hanya zip portabel yang memerlukan Java 21
+atau lebih baru yang sudah ada di mesin. Proyek Anda tetap memerlukan
+alatnya sendiri: proyek JavaScript memerlukan Node dan npm. Halaman
+HTML, CSS, dan JavaScript biasa tidak memerlukan satu pun.
 
 Berkas macOS dibuat untuk Apple silicon, berkas Windows untuk x64, dan
 berkas Linux untuk x86-64. Di prosesor lain, pakai zip portabel dengan Java

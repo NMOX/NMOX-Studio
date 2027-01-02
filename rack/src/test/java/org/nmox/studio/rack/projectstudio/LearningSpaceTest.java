@@ -135,6 +135,31 @@ class LearningSpaceTest {
     }
 
     @Test
+    @DisplayName("SOLDER gets a line it can run: no remark, and a shell where the command needs one")
+    void solderLine() {
+        String two = "winget install PHP.PHP.8.3 && scoop install composer    # Composer is in Scoop";
+        assertThat(CommandLineDevice.splitArgs(LearningSpace.solderLine(two, true)))
+                .containsExactly("cmd", "/c", "winget install PHP.PHP.8.3 && scoop install composer");
+        assertThat(CommandLineDevice.splitArgs(LearningSpace.solderLine("brew install node && npm install", false)))
+                .containsExactly("/bin/sh", "-lc", "brew install node && npm install");
+        assertThat(LearningSpace.solderLine("brew install python3    # for the page", false)).isEqualTo("brew install python3");
+        assertThat(LearningSpace.solderLine("sh -c 'a && b'    # why", false)).isEqualTo("sh -c 'a && b'");
+    }
+
+    @Test
+    @DisplayName("every command of the catalog, on every system, comes to SOLDER without a loose sign of a shell")
+    void everyHint() {
+        for (LearningCatalog.Space space : LearningCatalog.all()) {
+            space.install().forEach((system, hint) -> {
+                if (!org.nmox.studio.core.process.InstallHints.isPage(hint)) {
+                    assertThat(CommandLineDevice.splitArgs(LearningSpace.solderLine(hint, system.equals("windows"))))
+                            .as(space.slug() + " on " + system).doesNotContain("&&", "|", "#", ";", ">");
+                }
+            });
+        }
+    }
+
+    @Test
     @DisplayName("installHint falls back to the mac entry and to blank when the map is empty")
     void installHintFallback() {
         // whatever OS runs this test: a mac-only map yields the mac hint

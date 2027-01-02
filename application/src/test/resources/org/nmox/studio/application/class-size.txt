@@ -11,7 +11,7 @@
 
 apiclient/src/main/java/org/nmox/studio/apiclient/api/SecretLedger.java 1005
 
-apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 1987 +37 a late answer goes to the history of the project it was sent from; every edit and every request shown asks whether the body stays here; "changed on disk" reloads only what it was raised for; edits the balloon called unsaved are not dropped at the next change
+apiclient/src/main/java/org/nmox/studio/apiclient/ui/ApiClientTopComponent.java 1987 +40 a late answer goes to the history of the project it was sent from; every edit and every request shown asks whether the body stays here; "changed on disk" reloads only what it was raised for; edits the balloon called unsaved are not dropped at the next change; the sample request says that it expects a server
 
 dbstudio/src/main/java/org/nmox/studio/dbstudio/engine/JdbcApply.java 1419
 
@@ -49,12 +49,12 @@ rack/src/main/java/org/nmox/studio/rack/model/RackDevice.java 1587 +4 which thre
 
 rack/src/main/java/org/nmox/studio/rack/projectstudio/ContractKit.java 1074
 
-rack/src/main/java/org/nmox/studio/rack/projectstudio/ProjectTemplates.java 2030
+rack/src/main/java/org/nmox/studio/rack/projectstudio/ProjectTemplates.java 2030 +21 each template says which tool it needs, and the plain page brings none
 
 rack/src/main/java/org/nmox/studio/rack/service/RackService.java 1750 +166 a pull read between the press of Save Patch and the write is not written over; a pulled rack file that cannot be read leaves the rack on screen and says so; Resume is for the project whose session it was; a save goes to the project its rack is of; a rack file of a newer version is named as one
 
 
-rack/src/main/java/org/nmox/studio/rack/ui/RackPanel.java 1163
+rack/src/main/java/org/nmox/studio/rack/ui/RackPanel.java 1163 +3 the colour of the empty rack's hint has a name, so that its contrast is tested
 
 tools/src/main/java/org/nmox/studio/tools/vscode/VsCodeProblemMatchers.java 1438
 
@@ -68,6 +68,6 @@ ui/src/main/java/org/nmox/studio/ui/irc/IrcTopComponent.java 2372
 
 ui/src/main/java/org/nmox/studio/ui/tasks/TaskBoard.java 1000 +9 a card without an id gets one from its place, so a file that is read again is the same board
 
-ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +173 what a dialog or a menu answers belongs to the board it was asked over, and a change made during a load is kept; the file is noted before it is read, so a pull during the load is not written over; a card the disk refused is tried again, not read away; what was typed in an answer that came too late is given back, and a board that is only read is not asked about
+ui/src/main/java/org/nmox/studio/ui/tasks/TasksTopComponent.java 1437 +179 what a dialog or a menu answers belongs to the board it was asked over, and a change made during a load is kept; the file is noted before it is read, so a pull during the load is not written over; a card the disk refused is tried again, not read away; what was typed in an answer that came too late is given back, and a board that is only read is not asked about; an empty board names the button that adds a card
 
 web3/src/main/java/org/nmox/studio/web3/ui/Web3StudioTopComponent.java 1716 +108 what a question, a scan, a gas report or a receipt answers belongs to the project that asked, and Deploy sends what was built last; a secret address is one project's

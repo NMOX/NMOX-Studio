@@ -23,7 +23,7 @@ class ProjectStudioAimSuffixTest {
                 .as("a glob-detected kind has no manifest name — the kind speaks").isEqualTo("  (dotnet)");
         assertThat(ProjectStudioTopComponent.aimSuffix(ProjectKind.LEARN)).isEqualTo("  (learning space)");
         assertThat(ProjectStudioTopComponent.aimSuffix(ProjectKind.STATIC)).isEqualTo("  (static site)");
-        assertThat(ProjectStudioTopComponent.aimSuffix(ProjectKind.NONE)).isEqualTo("  (no manifest yet)");
+        assertThat(ProjectStudioTopComponent.aimSuffix(ProjectKind.NONE)).isEqualTo("  (no project here yet: New… makes one)");
         for (ProjectKind k : ProjectKind.values()) {
             assertThat(ProjectStudioTopComponent.aimSuffix(k))
                     .as("%s never says package.json about a non-Node aim", k)

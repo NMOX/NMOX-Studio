@@ -32,11 +32,12 @@ class ProbedPortWiringGateTest {
     void runDeviceLanesAreProbedAndBannerTrue() throws Exception {
         String src = Files.readString(Path.of(
                 "src/main/java/org/nmox/studio/rack/devices/RunDevice.java"));
-        // the STATIC (python) lane and the PHP lane each probe
-        assertThat(src.split("FreePorts\\s*\\n?\\s*\\.firstFreeFrom\\(", -1).length - 1)
-                .as("both fixed-port lanes (static python, php -S) probe for a"
-                        + " free port instead of pinning one")
-                .isGreaterThanOrEqualTo(2);
+        // the PHP lane probes here; the static lane's command probes where it is made
+        assertThat(src).as("php -S asks for a free port instead of pinning one")
+                .containsPattern("FreePorts\\s*\\n?\\s*\\.firstFreeFrom\\(")
+                .contains("PlainServer.command()");
+        assertThat(Files.readString(Path.of("../core/src/main/java/org/nmox/studio/core/process/PlainServer.java")))
+                .as("and so does the plain server").contains("return command(FreePorts.firstFreeFrom(PORT));");
         // and each announce reads the port the server's own banner names
         assertThat(src.split("ServeUrls\\.bannerPort\\(", -1).length - 1)
                 .as("both announce sites read the banner's port — announcing"

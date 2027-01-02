@@ -11,38 +11,39 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GettingStartedTest {
 
     @Test
-    @DisplayName("Six steps with stable keys, counted and phrased as 'n of 6'")
+    @DisplayName("Three steps, in the order of a first session, counted and phrased as 'n of 3'; what is below them is not counted")
     void arithmetic() {
-        assertThat(GettingStarted.STEPS).extracting(GettingStarted.Step::key)
-                .containsExactly("project", "run", "serve", "kvasir", "learn", "agent");
-        assertThat(GettingStarted.progress(Set.of())).isEqualTo("0 of 6");
-        assertThat(GettingStarted.progress(Set.of("project", "learn"))).isEqualTo("2 of 6");
+        assertThat(GettingStarted.STEPS).extracting(GettingStarted.Step::key).containsExactly("project", "run", "change");
+        assertThat(GettingStarted.MORE).extracting(GettingStarted.Step::key).containsExactly("learn", "kvasir", "agent");
+        assertThat(GettingStarted.progress(Set.of())).isEqualTo("0 of 3");
+        assertThat(GettingStarted.progress(Set.of("project", "learn"))).isEqualTo("1 of 3");
         // an unknown key never counts
         assertThat(GettingStarted.done(Set.of("project", "bogus"))).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("next() is the first untouched step in order; all six done means no next")
+    @DisplayName("The first door is New Project, and the next step is the first untouched one")
     void next() {
+        assertThat(GettingStarted.STEPS.get(0).target().id()).endsWith("NewProjectAction");
         assertThat(GettingStarted.next(Set.of()).key()).isEqualTo("project");
-        assertThat(GettingStarted.next(Set.of("project", "serve")).key()).isEqualTo("run");
-        assertThat(GettingStarted.next(Set.of("project", "run", "serve", "kvasir", "learn", "agent"))).isNull();
-        assertThat(GettingStarted.allDone(Set.of("project", "run", "serve", "kvasir", "learn", "agent"))).isTrue();
+        assertThat(GettingStarted.next(Set.of("project", "change")).key()).isEqualTo("run");
+        assertThat(GettingStarted.next(Set.of("project", "run", "change"))).isNull();
     }
 
     @Test
-    @DisplayName("The column shows only while something is left AND the user has not hidden it")
+    @DisplayName("The column goes when the three are done: no AI has to be asked and no agent connected first")
     void visibility() {
         assertThat(GettingStarted.visible(Set.of(), false)).isTrue();
         assertThat(GettingStarted.visible(Set.of(), true)).isFalse();
-        assertThat(GettingStarted.visible(Set.of("project", "run", "serve", "kvasir", "learn", "agent"), false)).isFalse();
+        assertThat(GettingStarted.visible(Set.of("project", "run", "kvasir", "learn", "agent"), false)).isTrue();
+        assertThat(GettingStarted.visible(Set.of("project", "run", "change"), false)).isFalse();
     }
 
     @Test
     @DisplayName("Every step is a door: its target's action id exists in the generated layer, or it names a window or a guide anchor (v2.69.9 — the walk found the rows inert)")
     void everyStepOpensSomething() throws Exception {
         String layer = Files.readString(Path.of("target/classes/META-INF/generated-layer.xml"));
-        for (GettingStarted.Step s : GettingStarted.STEPS) {
+        for (GettingStarted.Step s : java.util.stream.Stream.concat(GettingStarted.STEPS.stream(), GettingStarted.MORE.stream()).toList()) {
             GettingStarted.Target t = s.target();
             assertThat(t).as("step %s has a target", s.key()).isNotNull();
             switch (t.kind()) {
@@ -107,8 +108,8 @@ class GettingStartedTest {
     }
 
     @Test
-    @DisplayName("The checklist is FIRST STEPS (START already names the launchpad verbs), and the serve tick is listener-driven while the Welcome shows (v2.69.11)")
-    void firstStepsAndTheServeListener() throws Exception {
+    @DisplayName("The checklist is FIRST STEPS (START already names the launchpad verbs), and the save tick is listener-driven while the Welcome is open")
+    void firstStepsAndTheSavesListener() throws Exception {
         String src = Files.readAllLines(Path.of("src/main/java/org/nmox/studio/ui/MainWindow.java"))
                 .stream().filter(l -> !l.strip().startsWith("//") && !l.strip().startsWith("*")).collect(java.util.stream.Collectors.joining("\n"));
         // v2.97.0 (the l10n arc): the heading is a bundle value; read it there
@@ -120,15 +121,14 @@ class GettingStartedTest {
         assertThat(english.getProperty("MainWindow_columnFirstSteps", ""))
                 .isEqualTo("FIRST STEPS");
         assertThat(english.values()).as("the old heading is gone").doesNotContain("GETTING STARTED");
-        assertThat(src).as("a server goes live while the user looks at the editor: the Welcome listens for its whole OPEN life")
-                .contains("live.addListener(servingsListener)").contains("liveClosed.removeListener(servingsListener)")
-                .contains("GettingStartedSignals.serverAppeared()");
+        assertThat(src).as("a file is saved while the person looks at the editor: the Welcome listens for its whole OPEN life")
+                .contains("FileUtil.removeFileChangeListener(savesListener)").contains("GettingStartedSignals.saved(written.getFile())");
         int opened = src.indexOf("public void componentOpened()");
-        int attach = src.indexOf("live.addListener(servingsListener)");
+        int attach = src.indexOf("FileUtil.addFileChangeListener(savesListener)");
         int earlyReturn = src.indexOf("return;", opened);
         assertThat(attach).as("attached in componentOpened").isGreaterThan(opened);
         assertThat(attach).as("… BEFORE the welcomeShown early return, or every later start never listens").isLessThan(earlyReturn);
         assertThat(src.indexOf("public void componentClosed()")).as("detached in componentClosed")
-                .isLessThan(src.indexOf("liveClosed.removeListener(servingsListener)"));
+                .isLessThan(src.indexOf("FileUtil.removeFileChangeListener(savesListener)"));
     }
 }

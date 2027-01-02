@@ -58,7 +58,7 @@ import org.openide.util.NbBundle.Messages;
     "ManageExperimentsAction_duplicateName=Duplicate the selected experiment",
     "ManageExperimentsAction_promote=Promote…",
     "ManageExperimentsAction_discard=Discard…",
-    "ManageExperimentsAction_openTip=Aim the studio at this experiment",
+    "ManageExperimentsAction_openTip=Open this experiment",
     "ManageExperimentsAction_promoteTip=Graduate it: move out of ~/.nmox/experiments, drop the marker, git init",
     "ManageExperimentsAction_discardTip=Stop anything running there and delete the tree",
     "ManageExperimentsAction_experimentSingular=experiment",

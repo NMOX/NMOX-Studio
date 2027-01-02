@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.nmox.studio.core.process.InstallHints;
 import org.nmox.studio.core.process.ToolLocator;
 
 /**
@@ -38,6 +39,15 @@ public final class LanguageServerCatalog {
 
     private static final Map<String, Server> BY_BINARY = new LinkedHashMap<>();
 
+    /**
+     * A server that Homebrew brings on a Mac, where a click runs it. On
+     * Windows and Linux the table says how to get it, and it is the person's
+     * to do (3.24.29): "brew install" was the answer there too.
+     */
+    private static void addBrewed(String language, String binary, String formula) {
+        add(language, binary, InstallHints.of(binary), "mac".equals(InstallHints.system()) ? List.of("brew", "install", formula) : List.of());
+    }
+
     private static void add(String language, String binary, String hint, List<String> command) {
         BY_BINARY.put(binary, new Server(language, binary, hint, command, false));
     }
@@ -69,7 +79,7 @@ public final class LanguageServerCatalog {
         // in Deno workspaces (deno.json/deno.jsonc) the runtime's own
         // server replaces tsserver — see LanguageServers.DenoServer
         add("TypeScript / JavaScript (Deno workspaces)", "deno",
-                "brew install deno",
+                InstallHints.of("deno"),
                 List.of());
         // eslint rides ALONGSIDE tsserver on the same mimes (v1.213.0) —
         // types from one, lint rules from the other. The binary lives in
@@ -125,44 +135,38 @@ public final class LanguageServerCatalog {
                 List.of("npm", "install", "-g", "intelephense"));
         add("Ruby", "ruby-lsp", "gem install ruby-lsp",
                 List.of("gem", "install", "ruby-lsp"));
-        add("C / C++", "clangd", "brew install llvm (or Xcode Command Line Tools)",
-                List.of("brew", "install", "llvm"));
-        add("Java", "jdtls", "brew install jdtls",
-                List.of("brew", "install", "jdtls"));
+        addBrewed("C / C++", "clangd", "llvm");
+        addBrewed("Java", "jdtls", "jdtls");
         add("C#", "csharp-ls", "dotnet tool install -g csharp-ls",
                 List.of("dotnet", "tool", "install", "-g", "csharp-ls"));
         add("F#", "fsautocomplete", "dotnet tool install -g fsautocomplete",
                 List.of("dotnet", "tool", "install", "-g", "fsautocomplete"));
-        add("Elixir", "elixir-ls", "brew install elixir-ls",
-                List.of("brew", "install", "elixir-ls"));
+        addBrewed("Elixir", "elixir-ls", "elixir-ls");
         add("Scala", "metals", "coursier install metals",
                 List.of("coursier", "install", "metals"));
-        add("Kotlin", "kotlin-language-server", "brew install kotlin-language-server",
-                List.of("brew", "install", "kotlin-language-server"));
+        addBrewed("Kotlin", "kotlin-language-server", "kotlin-language-server");
         add("Swift", "sourcekit-lsp", "ships with the Swift toolchain / Xcode", List.of());
         add("Haskell", "haskell-language-server-wrapper", "ghcup install hls",
                 List.of("ghcup", "install", "hls"));
         add("Zig", "zls", "install zls from github.com/zigtools/zls", List.of());
-        add("Gleam", "gleam", "brew install gleam", List.of("brew", "install", "gleam"));
+        addBrewed("Gleam", "gleam", "gleam");
         add("Nim", "nimlangserver", "nimble install nimlangserver", List.of("nimble", "install", "nimlangserver"));
-        add("D", "serve-d", "dub fetch serve-d (or brew install dub first)", List.of("dub", "fetch", "serve-d"));
+        add("D", "serve-d", "dub fetch serve-d", List.of("dub", "fetch", "serve-d"));
         add("Racket", "racket", "raco pkg install racket-langserver", List.of("raco", "pkg", "install", "racket-langserver"));
         add("Elm", "elm-language-server", "npm i -g @elm-tooling/elm-language-server", List.of("npm", "i", "-g", "@elm-tooling/elm-language-server"));
         add("ReScript", "rescript-language-server", "npm i -g @rescript/language-server", List.of("npm", "i", "-g", "@rescript/language-server"));
         add("PureScript", "purescript-language-server", "npm i -g purescript-language-server", List.of("npm", "i", "-g", "purescript-language-server"));
         add("V", "v-analyzer", "v install v-analyzer (or see github.com/vlang/v-analyzer)", List.of());
-        add("Cairo", "scarb", "brew install scarb (serves LSP via scarb cairo-language-server)", List.of());
+        add("Cairo", "scarb", InstallHints.of("scarb") + " (serves LSP via scarb cairo-language-server)", List.of());
         add("Move", "move-analyzer", "cargo install --git https://github.com/MystenLabs/sui.git move-analyzer", List.of());
-        add("Fortran", "fortls", "pip install fortls", List.of("pip", "install", "fortls"));
+        add("Fortran", "fortls", "pipx install fortls", List.of("pipx", "install", "fortls"));
         add("Ada", "ada_language_server", "ships with GNAT / alr install (Alire)", List.of());
         add("Odin", "ols", "build from github.com/DanielGavin/ols", List.of());
         add("Janet", "janet-lsp", "jpm install janet-lsp", List.of("jpm", "install", "janet-lsp"));
         add("Erlang", "erlang_ls", "install erlang_ls from github.com/erlang-ls/erlang_ls", List.of());
-        add("Clojure", "clojure-lsp", "brew install clojure-lsp/brew/clojure-lsp-native",
-                List.of("brew", "install", "clojure-lsp/brew/clojure-lsp-native"));
+        addBrewed("Clojure", "clojure-lsp", "clojure-lsp/brew/clojure-lsp-native");
         add("Dart", "dart", "install the Dart SDK", List.of());
-        add("Lua", "lua-language-server", "brew install lua-language-server",
-                List.of("brew", "install", "lua-language-server"));
+        addBrewed("Lua", "lua-language-server", "lua-language-server");
         add("OCaml", "ocamllsp", "opam install ocaml-lsp-server",
                 List.of("opam", "install", "ocaml-lsp-server"));
         add("Julia", "julia", "install Julia, then the LanguageServer.jl package", List.of());

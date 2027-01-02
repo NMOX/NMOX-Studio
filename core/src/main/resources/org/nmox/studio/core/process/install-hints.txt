@@ -1,0 +1,107 @@
+# How to get a tool, by system: the one table for everything that names a missing one (3.24.29).
+# Between two cells stands a tab: tool, macOS, Linux, Windows; or a tool and "= " with the tool that brings it.
+# A line is a command a person can paste, or "see" and where to read. Linux is Debian's and Ubuntu's.
+# scripts/install-hints.py asks Homebrew, winget, Ubuntu and npm whether each name is there.
+ada_language_server	alr toolchain --select	alr toolchain --select	alr toolchain --select
+aiken	brew install aiken	npm install -g @aiken-lang/aiken	npm install -g @aiken-lang/aiken
+alr	see alire.ada.dev	see alire.ada.dev	see alire.ada.dev
+anchor	see www.anchor-lang.com/docs/installation	see www.anchor-lang.com/docs/installation	see www.anchor-lang.com/docs/installation
+anvil	curl -L https://foundry.paradigm.xyz | bash && foundryup	curl -L https://foundry.paradigm.xyz | bash && foundryup	see getfoundry.sh/introduction/installation
+apachectl	ships with macOS	sudo apt install apache2	winget install -e --id ApacheLounge.httpd
+aptos	brew install aptos	see aptos.dev/build/cli	winget install -e --id AptosCore.aptos
+biome	brew install biome	npm install -g @biomejs/biome	npm install -g @biomejs/biome
+bower	npm install -g bower	npm install -g bower	npm install -g bower
+bun	brew install oven-sh/bun/bun	npm install -g bun	winget install -e --id Oven-sh.Bun
+bundle	= ruby
+cargo	brew install rust	see rustup.rs	winget install -e --id Rustlang.Rustup
+cast	curl -L https://foundry.paradigm.xyz | bash && foundryup	curl -L https://foundry.paradigm.xyz | bash && foundryup	see getfoundry.sh/introduction/installation
+chisel	curl -L https://foundry.paradigm.xyz | bash && foundryup	curl -L https://foundry.paradigm.xyz | bash && foundryup	see getfoundry.sh/introduction/installation
+clangd	brew install llvm	sudo apt install clangd	winget install -e --id LLVM.LLVM
+clarinet	brew install clarinet	see docs.stacks.co	winget install -e --id HiroSystems.Clarinet
+clojure-lsp	brew install clojure-lsp/brew/clojure-lsp-native	see clojure-lsp.io/installation	see clojure-lsp.io/installation
+cmake	brew install cmake	sudo apt install cmake	winget install -e --id Kitware.CMake
+cobc	brew install gnucobol	sudo apt install gnucobol	see gnucobol.sourceforge.io
+coffee	npm install -g coffeescript	npm install -g coffeescript	npm install -g coffeescript
+composer	brew install composer	sudo apt install composer	see getcomposer.org/download
+crystal	brew install crystal	sudo apt install crystal	winget install -e --id CrystalLang.Crystal
+cwebp	brew install webp	sudo apt install webp	winget install -e --id Google.Libwebp
+dart	brew install dart-sdk	see dart.dev/get-dart	winget install -e --id Google.DartSDK
+deno	brew install deno	see docs.deno.com/runtime/getting_started/installation	winget install -e --id DenoLand.Deno
+docker	brew install --cask docker-desktop	sudo apt install docker.io	winget install -e --id Docker.DockerDesktop
+dotnet	brew install --cask dotnet-sdk	sudo apt install dotnet-sdk-10.0	winget install -e --id Microsoft.DotNet.SDK.10
+dub	brew install dub	sudo apt install dub	winget install -e --id Dlang.DMD
+dune	brew install dune	sudo apt install ocaml-dune	see dune.build/install
+elixir	= mix
+elixir-ls	brew install elixir-ls	see github.com/elixir-lsp/elixir-ls	see github.com/elixir-lsp/elixir-ls
+elm	brew install elm	npm install -g elm	npm install -g elm
+forge	curl -L https://foundry.paradigm.xyz | bash && foundryup	curl -L https://foundry.paradigm.xyz | bash && foundryup	see getfoundry.sh/introduction/installation
+fortls	pipx install fortls	pipx install fortls	pipx install fortls
+fpm	brew install fpm	see fpm.fortran-lang.org/install	see fpm.fortran-lang.org/install
+gem	= ruby
+gh	brew install gh	sudo apt install gh	winget install -e --id GitHub.cli
+git	brew install git	sudo apt install git	winget install -e --id Git.Git
+gleam	brew install gleam	see gleam.run/getting-started/installing	winget install -e --id Gleam.Gleam
+go	brew install go	sudo apt install golang-go	winget install -e --id GoLang.Go
+golangci-lint	brew install golangci-lint	see golangci-lint.run/docs/welcome/install	winget install -e --id GolangCI.golangci-lint
+gradle	brew install gradle	see gradle.org/install	see gradle.org/install
+grunt	npm install -g grunt-cli	npm install -g grunt-cli	npm install -g grunt-cli
+gst	brew install gnu-smalltalk	see gnu.org/software/smalltalk	see gnu.org/software/smalltalk
+guile	brew install guile	sudo apt install guile-3.0	see gnu.org/software/guile
+gulp	npm install -g gulp-cli	npm install -g gulp-cli	npm install -g gulp-cli
+haxe	brew install haxe	sudo apt install haxe	winget install -e --id HaxeFoundation.Haxe
+iex	= mix
+instantfpc	brew install fpc	sudo apt install fpc	winget install -e --id FreePascal.FreePascalCompiler
+janet	brew install janet	see janet-lang.org	winget install -e --id JanetLang.Janet
+java	brew install openjdk	sudo apt install default-jdk	winget install -e --id EclipseAdoptium.Temurin.25.JDK
+javac	= java
+jdtls	brew install jdtls	see github.com/eclipse-jdtls/eclipse.jdt.ls	see github.com/eclipse-jdtls/eclipse.jdt.ls
+jshell	= java
+julia	brew install julia	see julialang.org/install	winget install -e --id Julialang.Juliaup
+kotlin-language-server	brew install kotlin-language-server	see github.com/fwcd/kotlin-language-server	see github.com/fwcd/kotlin-language-server
+lua-language-server	brew install lua-language-server	see luals.github.io	winget install -e --id LuaLS.lua-language-server
+mix	brew install elixir	sudo apt install elixir	winget install -e --id Elixir.Elixir
+mvn	brew install maven	sudo apt install maven	see maven.apache.org/install.html
+mysql	brew install mysql-client	sudo apt install mysql-client	winget install -e --id Oracle.MySQL
+ng	npm install -g @angular/cli	npm install -g @angular/cli	npm install -g @angular/cli
+nginx	brew install nginx	sudo apt install nginx	winget install -e --id nginxinc.nginx
+nim	brew install nim	sudo apt install nim	winget install -e --id nim.nim
+nimble	= nim
+node	brew install node	see nodejs.org/en/download	winget install -e --id OpenJS.NodeJS.LTS
+npm	= node
+npx	= node
+odin	brew install odin	see odin-lang.org/docs/install	winget install -e --id odin-lang.Odin
+php	brew install php	sudo apt install php-cli	winget install -e --id PHP.PHP.8.4
+pip	= python3
+pip3	= python3
+pnpm	brew install pnpm	npm install -g pnpm	npm install -g pnpm
+purs	npm install -g purescript	npm install -g purescript	npm install -g purescript
+python3	brew install python	sudo apt install python3 python3-venv	winget install -e --id Python.Python.3.13
+racket	brew install minimal-racket	sudo apt install racket	winget install -e --id Racket.Racket
+ruby	brew install ruby	sudo apt install ruby-full	winget install -e --id RubyInstallerTeam.RubyWithDevKit.3.4
+rust-analyzer	rustup component add rust-analyzer	rustup component add rust-analyzer	rustup component add rust-analyzer
+rustup	see rustup.rs	see rustup.rs	winget install -e --id Rustlang.Rustup
+sass	npm install -g sass	npm install -g sass	npm install -g sass
+sbt	brew install sbt	see scala-sbt.org/download	winget install -e --id sbt.sbt
+scarb	brew install scarb	see docs.swmansion.com/scarb/download	see docs.swmansion.com/scarb/download
+slither	pipx install slither-analyzer	pipx install slither-analyzer	pipx install slither-analyzer
+solana	brew install solana	see solana.com/docs/intro/installation	see solana.com/docs/intro/installation
+solc	brew install solidity	see docs.soliditylang.org/en/latest/installing-solidity.html	see docs.soliditylang.org/en/latest/installing-solidity.html
+solhint	npm install -g solhint	npm install -g solhint	npm install -g solhint
+spago	npm install -g spago	npm install -g spago	npm install -g spago
+stack	brew install haskell-stack	sudo apt install haskell-stack	winget install -e --id commercialhaskell.stack
+stellar	brew install stellar-cli	cargo install stellar-cli	winget install -e --id Stellar.StellarCLI
+stylelint-lsp	npm install -g stylelint-lsp stylelint	npm install -g stylelint-lsp stylelint	npm install -g stylelint-lsp stylelint
+sui	brew install sui	see docs.sui.io	see docs.sui.io
+svelteserver	npm install -g svelte-language-server	npm install -g svelte-language-server	npm install -g svelte-language-server
+swift	xcode-select --install	see swift.org/install	winget install -e --id Swift.Toolchain
+swipl	brew install swi-prolog	sudo apt install swi-prolog	winget install -e --id SWI-Prolog.SWI-Prolog
+tclsh	brew install tcl-tk	sudo apt install tcl	winget install -e --id Magicsplat.TclTk
+tsc	npm install -g typescript	npm install -g typescript	npm install -g typescript
+v	brew install vlang	see vlang.io	see vlang.io
+v-analyzer	v install v-analyzer	v install v-analyzer	v install v-analyzer
+vscode-eslint-language-server	npm install -g vscode-langservers-extracted	npm install -g vscode-langservers-extracted	npm install -g vscode-langservers-extracted
+vyper	pipx install vyper	pipx install vyper	pipx install vyper
+wasm-tools	brew install wasm-tools	cargo install wasm-tools	cargo install wasm-tools
+webpack	npm install -g webpack webpack-cli	npm install -g webpack webpack-cli	npm install -g webpack webpack-cli
+yarn	brew install yarn	npm install -g yarn	npm install -g yarn
+zig	brew install zig	see ziglang.org/download	winget install -e --id zig.zig

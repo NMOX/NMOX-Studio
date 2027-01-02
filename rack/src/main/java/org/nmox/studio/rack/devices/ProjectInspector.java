@@ -456,7 +456,12 @@ public final class ProjectInspector {
      * repo writes a second lockfile and a broken node_modules.
      */
     public static String nodePackageManager(File projectDir) {
-        JSONObject json = read(projectDir);
+        File dir = kindDir(projectDir, ProjectKind.NODE);
+        return nodePackageManager(read(projectDir), name -> new File(dir, name).isFile());
+    }
+
+    /** The same of a project that is not written yet; {@code json} is its package.json or null, {@code has} says which files it will have. */
+    public static String nodePackageManager(JSONObject json, java.util.function.Predicate<String> has) {
         if (json != null) {
             String pin = json.optString("packageManager", "");
             int at = pin.indexOf('@');
@@ -468,14 +473,7 @@ public final class ProjectInspector {
                     // unknown or absent pin: fall through to the lockfile
             }
         }
-        File dir = kindDir(projectDir, ProjectKind.NODE);
-        if (new File(dir, "pnpm-lock.yaml").isFile()) {
-            return "pnpm";
-        }
-        if (new File(dir, "yarn.lock").isFile()) {
-            return "yarn";
-        }
-        return "npm";
+        return has.test("pnpm-lock.yaml") ? "pnpm" : has.test("yarn.lock") ? "yarn" : "npm";
     }
 
     private static JSONObject read(File projectDir) {

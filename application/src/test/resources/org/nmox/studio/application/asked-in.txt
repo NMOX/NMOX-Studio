@@ -103,7 +103,7 @@ rack.devices.KvasirDevice.onExplain | captured 1 | the question sent is the text
 rack.devices.KvasirDevice.promptForKey | captured 1 | a provider's key belongs to no project
 rack.devices.KvasirDevice.showFullText | captured 2 | the window holds the text it was opened with; the question sent is that text
 
-rack.devices.SonarDevice.showField | captured 2 | the ports are this computer's; the process is the one the row names, and no project's
+rack.devices.PortField.open | captured 2 | the ports are this computer's; the process is the one the row names, and no project's
 rack.devices.TestDevice.showFailures | guarded 1 | the window stays up; "Re-run failed" compares the project it was opened in, and says why it starts nothing
 
 rack.docker.DockerPanelTopComponent.buildContainersTab | captured 1 | containers are this computer's and no project's; the chosen rows are taken before the question
@@ -115,6 +115,8 @@ rack.docker.DockerPanelTopComponent.textDialog | display 1 | only closed
 
 rack.docker.DockerizeTab.lookThenAsk | guarded 1 | the folder the preview was made for
 
+rack.projectstudio.NewProjectDialog.createProject | captured 1 | the install's questions are about the folder that was just made, and Try Again installs there
+rack.projectstudio.NewProjectDialog.sayNext | display 1 | a balloon without a click
 rack.projectstudio.NewProjectDialog.new | captured 1 | the chooser fills the dialog's own field
 rack.projectstudio.ProjectConfigDialog.buildDependenciesTab | captured 2 | the dialog keeps the folder it was opened for
 rack.projectstudio.ProjectStudioTopComponent.buildToolbar | captured 3 | New makes a project of its own, Open answers with the project to open, and the settings keep the folder they were opened for

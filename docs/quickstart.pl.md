@@ -34,9 +34,11 @@ swojego systemu ze
 | Inny Linux | `NMOX-Studio-<version>-linux.tar.gz` | Rozpakuj i uruchom `bin/nmoxstudio`. |
 
 Każdy z tych plików zawiera własne środowisko uruchomieniowe Javy, więc
-niczego więcej nie trzeba instalować. Tylko przenośne archiwum zip wymaga
-Javy 21 lub nowszej już zainstalowanej na komputerze. Twoje projekty nadal
-potrzebują własnych narzędzi: projekt w JavaScripcie potrzebuje Node i npm.
+niczego więcej nie trzeba instalować. Tylko przenośne archiwum zip
+wymaga Javy 21 lub nowszej już zainstalowanej na komputerze. Twoje
+projekty nadal potrzebują własnych narzędzi: projekt w JavaScripcie
+potrzebuje Node i npm. Zwykła strona z HTML, CSS i JavaScriptu nie
+potrzebuje żadnego z nich.
 
 Plik dla macOS jest zbudowany dla Apple silicon, plik dla Windows dla x64,
 a pliki dla Linuksa dla x86-64. Na każdym innym procesorze użyj przenośnego

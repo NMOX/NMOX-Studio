@@ -59,7 +59,7 @@ class CatalogueSeamsTest {
         Locale.setDefault(Locale.GERMAN);
         assertThat(ProjectTemplates.TS_LIBRARY.getDisplayName()).isEqualTo("TypeScript Library");
         assertThat(ProjectTemplates.VANILLA.getDescription())
-                .isEqualTo("HTML/CSS/JS, no build step, static dev server");
+                .isEqualTo("HTML/CSS/JS, no build step, nothing to install");
     }
 
     /** One checkpoint with whatever translation siblings the caller names. */

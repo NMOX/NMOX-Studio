@@ -36,7 +36,7 @@ import org.openide.util.NbBundle.Messages;
     "ContractKitAction_lineChanged=  ✓ {0}",
     "ContractKitAction_lineKept=  – {0}",
     "ContractKitAction_lineStatus=  ({0})",
-    "ContractKitAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "ContractKitAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "ContractKitAction_chainName=Chain",
     "ContractKitAction_contractNameName=Contract name",
     "ContractKitAction_chainLabel=Chain:",

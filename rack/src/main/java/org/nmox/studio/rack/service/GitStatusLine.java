@@ -45,7 +45,7 @@ import org.openide.windows.TopComponent;
 @ServiceProvider(service = StatusLineElementProvider.class, position = 590)
 @org.openide.util.NbBundle.Messages({
     "GitStatusLine_chipTooltip=<html>git — {0}<br>click for Switch Branch, Commit, Pull, Push and more</html>",
-    "GitStatusLine_aimFirst=Aim a project first.",
+    "GitStatusLine_aimFirst=Open a project first.",
     "GitStatusLine_close=Close",
     "GitStatusLine_diffReadFailed=Could not read the staged diff: {0}",
     "GitStatusLine_notARepo=Not a git repository, or git failed — nothing was sent.",

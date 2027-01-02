@@ -58,9 +58,8 @@ final class Templates {
     static {
         String exe = App.windows() ? ".exe" : "";
         template("VANILLA", "Vanilla Web", made -> {
-            made.installed();
             made.offers("Run");
-            made.served("npm run dev", "", TITLE, "main.js", "#counter");
+            made.served("NMOX Studio's own web server", "", TITLE, "main.js", "#counter");
         });
         vite("VITE_REACT", "Vite + React", "src/main.jsx", "createRoot");
         vite("VITE_VUE", "Vite + Vue", "src/App.vue", "clicks");
@@ -139,7 +138,7 @@ final class Templates {
     private static void classic(String constant, String listed, String library, String says) {
         template(constant, listed, made -> {
             made.offers("Run");
-            made.served("python3 -u -m http.server", "", TITLE, library, says);
+            made.served("NMOX Studio's own web server", "", TITLE, library, says);
         });
     }
 

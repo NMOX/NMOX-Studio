@@ -11,8 +11,10 @@ import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.json.JSONObject;
+import org.nmox.studio.core.process.InstallHints;
 import org.nmox.studio.core.util.Containment;
 import org.nmox.studio.rack.devices.DeviceType;
+import org.nmox.studio.rack.devices.ReplDevice;
 import org.nmox.studio.rack.model.Rack;
 import org.nmox.studio.rack.model.RackDevice;
 import org.nmox.studio.rack.model.RackIO;
@@ -295,7 +297,10 @@ public final class LearningSpace {
     static String tutorialWithInstall(LearningCatalog.Space space) {
         StringBuilder sb = new StringBuilder(space.tutorial());
         String hint = installHint(space);
-        if (!hint.isBlank()) {
+        if (InstallHints.isPage(hint)) {
+            sb.append("\n\n---\n\n## Install\n\nIf the tool isn't found when you start the space, **")
+                    .append(hint.substring("see ".length())).append("** says how to install it on this system.\n");
+        } else if (!hint.isBlank()) {
             boolean repl = space.driver().kind() == LearningCatalog.DriverKind.REPL;
             String how = repl
                     ? "press **INSTALL** on the REPL device and NMOX Studio runs it for "
@@ -304,9 +309,15 @@ public final class LearningSpace {
                             + "it for you and streams the output to MONITOR";
             sb.append("\n\n---\n\n## Install\n\nIf the tool isn't found when you start the "
                     + "space, ").append(how).append(". No terminal needed — this is the exact "
-                    + "command it runs:\n\n```sh\n").append(hint).append("\n```\n");
+                    + "command it runs:\n\n```sh\n").append(repl ? hint : solderLine(hint, org.openide.util.Utilities.isWindows())).append("\n```\n");
         }
         return sb.toString();
+    }
+
+    /** The command as SOLDER takes it, which splits it without a shell: without its remark, and with a shell of its own where it needs one. */
+    static String solderLine(String hint, boolean windows) {
+        String command = InstallHints.withoutRemark(hint);
+        return command.startsWith("sh -c ") || !ReplDevice.needsShell(command) ? command : commandLine(ReplDevice.installArgv(command, windows));
     }
 
     /**

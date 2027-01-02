@@ -79,6 +79,12 @@ class ArcReviewServingTest {
                 .isEqualTo("http://localhost:5173/");
         // ordinary output announces nothing
         assertThat(WebProjectActionProvider.servingUrlFor("compiled 12 modules")).isNull();
+        java.util.List<String> ours = org.nmox.studio.core.process.PlainServer.command();
+        String asked = "127.0.0.1 - - [01/Jan/2027:21:23:46 -0700] \"GET /?back=http://localhost:4000/ HTTP/1.1\" 200 -";
+        assertThat(WebProjectActionProvider.servingUrlFor(ours, asked)).as("what somebody asked our own server for").isNull();
+        assertThat(WebProjectActionProvider.servingUrlFor(ours, "Serving HTTP on 127.0.0.1 port 8002 (http://127.0.0.1:8002/)"))
+                .isEqualTo("http://localhost:8002/");
+        assertThat(WebProjectActionProvider.servingUrlFor(java.util.List.of("npm", "run", "dev"), "Local: http://localhost:4000/")).isNotNull();
         // a Network: LAN address is deliberately not local
         assertThat(WebProjectActionProvider.servingUrlFor(
                 "  Network: http://192.168.1.7:5173/")).isNull();
@@ -90,10 +96,13 @@ class ArcReviewServingTest {
         String src = Files.readString(
                 Path.of("src/main/java/org/nmox/studio/tools/npm/WebProjectActionProvider.java"),
                 StandardCharsets.UTF_8);
-        // python prints "Serving HTTP on 0.0.0.0 port 8000" — no
-        // localhost URL in it, so without this branch the STATIC lane
-        // (the classic-web persona's whole world) never registered
+        // python, which a project's own script may start, prints "Serving HTTP
+        // on 0.0.0.0 port 8000" — no localhost URL in it, so without this
+        // branch it never registered
         assertThat(src).contains("Serving HTTP");
-        assertThat(src).contains("WebProjectCommands.STATIC_PORT");
+        assertThat(src).contains("PlainServer.PORT");
+        // and what our own server prints is read the same way, at the port it says
+        assertThat(WebProjectActionProvider.servingUrlFor("Serving HTTP on 127.0.0.1 port 8003 (http://127.0.0.1:8003/) — this computer only"))
+                .isEqualTo("http://localhost:8003/");
     }
 }

@@ -92,11 +92,11 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | L0 | Land this plan, the two answers of 2027-01-01, and a red night lane | S | | done, 3.24.28 |
 | M1 | The Agent Port hands no secret on | S | | done, 3.24.28 |
 | E1 | Every front page says the same true thing | S | | done, 3.24.28 |
-| F1 | A missing tool is said before Create, and again after it is installed | M | | todo |
-| F2 | A first project that runs with nothing installed | M | F1 | todo |
-| F3 | From "created" to "my change is on the page" | M | F1 | todo |
+| F1 | A missing tool is said before Create, and again after it is installed | M | | done, 3.24.29 |
+| F2 | A first project that runs with nothing installed | M | F1 | done, 3.24.29 |
+| F3 | From "created" to "my change is on the page" | M | F1 | done, 3.24.29 |
 | F4 | Ordinary repositories are read right, or told why not | L | F1 | todo |
-| F5 | Empty windows and first errors name the next step | S | | todo |
+| F5 | Empty windows and first errors name the next step | S | | done, 3.24.29 |
 | M2 | An agent that still works tomorrow and can act on what it is told | M | M1 | todo |
 | M3 | The port speaks the client's version, and every client has a page | M | M2 | todo |
 | M4 | AI help without a key leads to the key, and the local model has a recipe | S | | todo |

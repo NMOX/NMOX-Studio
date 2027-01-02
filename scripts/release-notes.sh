@@ -66,7 +66,8 @@ cat <<EOF
 | Anything else that has Java 21 or newer | \`NMOX-Studio-$VERSION-portable.zip\` |
 
 The four installers carry their own Java runtime, so the app needs
-nothing else. A JavaScript project also needs Node and npm. On a Mac with Homebrew, \`brew install nmox/nmox-studio/nmox-studio\`
+nothing else. A plain HTML page runs as it is; a JavaScript project also needs
+Node and npm. On a Mac with Homebrew, \`brew install nmox/nmox-studio/nmox-studio\`
 installs the same \`.dmg\`. [Installing]($REPO/blob/v$VERSION/INSTALL.md)
 has the steps for each, and what the Windows SmartScreen notice means.
 

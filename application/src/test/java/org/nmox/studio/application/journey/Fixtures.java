@@ -486,4 +486,115 @@ final class Fixtures {
             return new TreeSet<>(files.map(f -> f.getFileName().toString()).toList());
         }
     }
+
+    /** The folder of the machine's own PATH that holds this program. */
+    static Path onThePath(String program) {
+        String path = System.getenv().entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("PATH")).findFirst().orElseThrow().getValue();
+        for (String folder : path.split(java.io.File.pathSeparator)) {
+            if (!folder.isBlank() && Files.isRegularFile(Path.of(folder, program))) {
+                return Path.of(folder);
+            }
+        }
+        throw new Failed("there is no " + program + " on the PATH of this computer");
+    }
+
+    /** A template of the person's own in New Project: the project of {@link #start}, and one package it cannot run without. */
+    static void template(Path work, String page) throws IOException {
+        Path project = start(Files.createDirectories(work.resolve("template")), page);
+        StringBuilder files = new StringBuilder();
+        for (String name : List.of("page.txt", "server.js", "package.json")) {
+            String text = Files.readString(project.resolve(name))
+                    .replace("\"private\": true,", "\"private\": true, \"dependencies\": { \"journey-part\": \"1.0.0\" },")
+                    .replace("fs.readFileSync('page.txt', 'utf8')", "require('journey-part') + fs.readFileSync('page.txt', 'utf8')");
+            files.append(files.isEmpty() ? "" : ", ").append(quoted(name)).append(": ").append(quoted(text));
+        }
+        Files.writeString(Files.createDirectories(work.resolve("home/.nmox/templates.d")).resolve("first-shop.json"),
+                "{ \"name\": \"First Shop\", \"description\": \"The journey's own\", \"files\": { " + files + " } }");
+    }
+
+    private static String quoted(String text) {
+        return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + '"';
+    }
+
+    /** A package registry with one package in it, which says "installed " when it is asked for. */
+    static final class Registry implements AutoCloseable {
+
+        private final com.sun.net.httpserver.HttpServer server;
+
+        Registry(String name) throws IOException {
+            byte[] archive = archive(java.util.Map.of(
+                    "package/package.json", "{ \"name\": \"" + name + "\", \"version\": \"1.0.0\", \"main\": \"index.js\" }\n",
+                    "package/index.js", "module.exports = 'installed ';\n"));
+            server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+            server.createContext("/", ask -> {
+                String path = ask.getRequestURI().getPath();
+                byte[] answer = path.equals("/part.tgz") ? archive : path.equals("/" + name) ? ("{ \"name\": \"" + name
+                        + "\", \"dist-tags\": { \"latest\": \"1.0.0\" }, \"versions\": { \"1.0.0\": { \"name\": \"" + name
+                        + "\", \"version\": \"1.0.0\", \"dist\": { \"tarball\": \"" + address() + "part.tgz\", \"integrity\": \"" + integrity(archive) + "\" } } } }")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8) : null;
+                ask.getRequestBody().readAllBytes(); // npm's audit sends one, and is told there is no such thing
+                ask.getResponseHeaders().set("Content-Type", path.endsWith(".tgz") ? "application/octet-stream" : "application/json");
+                ask.sendResponseHeaders(answer == null ? 404 : 200, answer == null ? -1 : answer.length);
+                if (answer != null) {
+                    ask.getResponseBody().write(answer);
+                }
+                ask.close();
+            });
+            server.start();
+        }
+
+        String address() {
+            return "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+        }
+
+        @Override
+        public void close() {
+            server.stop(0);
+        }
+
+        private static String integrity(byte[] archive) {
+            try {
+                return "sha512-" + java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-512").digest(archive));
+            } catch (java.security.NoSuchAlgorithmException ex) {
+                throw new IllegalStateException(ex);
+            }
+        }
+
+        /** What {@code npm pack} makes: a tar of plain files, in a gzip. */
+        private static byte[] archive(java.util.Map<String, String> files) throws IOException {
+            java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+            try (java.io.OutputStream tar = new java.util.zip.GZIPOutputStream(all)) {
+                for (java.util.Map.Entry<String, String> file : files.entrySet()) {
+                    byte[] text = file.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    byte[] head = new byte[512];
+                    field(head, 0, file.getKey());
+                    field(head, 100, "0000644");
+                    field(head, 108, "0000000");
+                    field(head, 116, "0000000");
+                    field(head, 124, String.format("%011o", text.length));
+                    field(head, 136, "00000000000");
+                    field(head, 148, "        "); // the sum is taken with blanks in its own place
+                    field(head, 156, "0");
+                    field(head, 257, "ustar");
+                    field(head, 263, "00");
+                    int sum = 0;
+                    for (byte one : head) {
+                        sum += one & 0xff;
+                    }
+                    field(head, 148, String.format("%06o", sum));
+                    head[154] = 0;
+                    tar.write(head);
+                    tar.write(text);
+                    tar.write(new byte[(512 - text.length % 512) % 512]);
+                }
+                tar.write(new byte[1024]);
+            }
+            return all.toByteArray();
+        }
+
+        private static void field(byte[] head, int at, String text) {
+            byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            System.arraycopy(bytes, 0, head, at, bytes.length);
+        }
+    }
 }

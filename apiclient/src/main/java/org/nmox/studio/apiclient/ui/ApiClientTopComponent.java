@@ -1315,6 +1315,9 @@ public final class ApiClientTopComponent extends TopComponent {
             // still be armed with the PREVIOUS project's response body while
             // the user works in a new one. Clear it with the workspace.
             clearResponse();
+            if (!workspaceReadOnly && outcome.workspace() == null) {
+                responseBody.setText(Bundle.ApiClientTopComponent_starterExpects("http://localhost:3000", "base_url"));
+            }
             // hydration state belongs to the workspace whose ids it names
             hydratedAuth.clear();
             keptTokens.clear();

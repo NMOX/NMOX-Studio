@@ -27,7 +27,7 @@ brew install nmox/nmox-studio/nmox-studio
 | Debian、Ubuntu | `nmox-studio_<version>_amd64.deb` | `sudo apt install ./nmox-studio_<version>_amd64.deb` |
 | 其他 Linux | `NMOX-Studio-<version>-linux.tar.gz` | 解压后运行 `bin/nmoxstudio`。 |
 
-这些文件都自带 Java 运行时，所以你不需要再装别的东西。只有便携版 zip 需要机器上已经装好 Java 21 或更新的版本。你的项目仍然需要自己的工具：JavaScript 项目需要 Node 和 npm。
+这些文件都自带 Java 运行时，所以你不需要再装别的东西。只有便携版 zip 需要机器上已经装好 Java 21 或更新的版本。你的项目仍然需要自己的工具：JavaScript 项目需要 Node 和 npm。只用 HTML、CSS 和 JavaScript 写的普通页面则一样都不需要。
 
 macOS 的文件为 Apple silicon 构建，Windows 的文件为 x64 构建，Linux 的文件为 x86-64 构建。在其他处理器上，请用便携版 zip，并自备 Java 21 或更新的版本。大小、内存占用，以及应用会通过网络发送什么，见[大家最先问的问题](faq.md)（英文）。
 

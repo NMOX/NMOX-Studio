@@ -631,7 +631,7 @@ public final class ContractKit {
 
                 VERITAS runs the policy tests (`cargo test`) — no node needed;
                 the compiler proves the script is consensus-sane. For a real
-                chain, `brew install bitcoin` and SOLDER two lines:
+                chain, get Bitcoin Core (bitcoincore.org) and SOLDER two lines:
 
                     bitcoind -regtest -fallbackfee=0.0001
                     bitcoin-cli -regtest createwallet dev

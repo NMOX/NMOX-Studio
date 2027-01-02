@@ -79,7 +79,7 @@ class ForgeWindowTest {
 
     @SuppressWarnings("unchecked")
     private static Map<String, String> tools() throws ReflectiveOperationException {
-        Field cache = ToolLocator.class.getDeclaredField("CACHE");
+        Field cache = ToolLocator.class.getDeclaredField("FOUND");
         cache.setAccessible(true);
         return (Map<String, String>) cache.get(null);
     }
@@ -235,7 +235,9 @@ class ForgeWindowTest {
     @DisplayName("a forge that is not there is named, with how to get it, and the buttons come back")
     void noForge() throws Exception {
         trust.yes = true;
-        tools().put("forge", new File(dir, "no-such-forge").getPath());
+        // a file that no system starts. A name that is not found is left to the system's own PATH, and there the
+        // forge of whoever runs the tests was started (2027-01-01)
+        tools().put("forge", Files.createFile(dir.toPath().resolve("no-program")).toString());
         for (JButton button : List.of(studio.window.compileButton, studio.window.oversight.gasButton)) {
             studio.edt(() -> studio.window.status("", java.awt.Color.GRAY));
             studio.edt(button::doClick);
@@ -244,5 +246,7 @@ class ForgeWindowTest {
             assertThat(button.isEnabled()).isTrue();
         }
         assertThat(log()).contains(Web3StudioTopComponent.FORGE_HINT);
+        assertThat(Web3StudioTopComponent.FORGE_HINT).as("the one table's answer for this system")
+                .contains(org.nmox.studio.core.process.InstallHints.of("forge"));
     }
 }

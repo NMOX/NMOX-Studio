@@ -47,8 +47,8 @@ public final class NewProjectAction implements ActionListener {
                 new org.nmox.studio.rack.projectstudio.NewProjectDialog(
                         WindowManager.getDefault().getMainWindow());
         dialog.setVisible(true);
-        if (dialog.getCreatedProject() != null) {
-            // the dialog aimed the rack; surface the studio for step two
+        if (dialog.getCreatedProject() != null && !dialog.isOpenInEditor()) {
+            // a template of the person's own: nobody knows its first file, so the studio is step two
             TopComponent studio = WindowManager.getDefault()
                     .findTopComponent("ProjectStudioTopComponent");
             if (studio != null) {

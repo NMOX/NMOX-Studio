@@ -91,7 +91,7 @@ import org.openide.windows.TopComponent;
     "OpsHub_optionsFailed=Could not read the provider''s options: {0}",
     "OpsHub_noProvider=No provider is configured: set a DigitalOcean or Hetzner token with the Token… button, or switch the simulation on.",
     "OpsHub_pickProvider=Create the server at",
-    "OpsHub_noProject=No project is aimed — open one first; the deploy sends its Dockerfile",
+    "OpsHub_noProject=No project is open — open one first; the deploy sends its Dockerfile",
     "# {0} - the terminal title",
     "OpsHub_opened=Opened {0} in the Terminal",
     "OpsHub_noMosh=mosh is not installed on this machine — opening ssh instead",

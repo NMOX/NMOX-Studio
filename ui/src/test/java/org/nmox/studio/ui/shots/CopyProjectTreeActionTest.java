@@ -16,7 +16,7 @@ class CopyProjectTreeActionTest {
         // the folder, not the number — see ImageTransferableTest
         assertThat(src).contains("path = \"Menu/Tools\"")
                 .contains("ProjectAim.find()")
-                .contains("no project is aimed")
+                .contains("no project is open")
                 .contains("RP.post(")
                 .contains("Markdown.fenceFor(tree.text())");
         assertThat(src.indexOf("TreeText.render(")).isGreaterThan(src.indexOf("RP.post("));

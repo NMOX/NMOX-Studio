@@ -140,6 +140,9 @@ public final class Agent {
             case "doubleclick" -> onEdt(() -> doubleClick(ask.get(1), ask.get(2)));
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));
+            case "replace" -> onEdt(() -> replace(ask.get(1), ask.get(2), ask.get(3)));
+            case "title" -> onEdt(() -> List.of(String.valueOf(platform("org.openide.windows.TopComponent")
+                    .getMethod("getDisplayName").invoke(topComponent(ask.get(1))))));
             case "caret" -> onEdt(() -> caret(ask.get(1), Integer.parseInt(ask.get(2))));
             case "key" -> onEdt(() -> key(ask.get(1), ask.get(2)));
             case "marks" -> onEdt(() -> marks(ask.get(1)));
@@ -581,6 +584,19 @@ public final class Agent {
         pane.requestFocusInWindow();
         pane.setCaretPosition(pane.getDocument().getLength());
         pane.getDocument().insertString(pane.getDocument().getLength(), text, null);
+        return List.of();
+    }
+
+    /** Types over the one place in the file that says {@code old}. */
+    private static List<String> replace(String fileName, String old, String text) throws Exception {
+        JTextComponent pane = editor(fileName);
+        int at = pane.getDocument().getText(0, pane.getDocument().getLength()).indexOf(old);
+        if (at < 0) {
+            throw new Refused(fileName + " does not say " + old);
+        }
+        pane.requestFocusInWindow();
+        pane.select(at, at + old.length());
+        pane.replaceSelection(text);
         return List.of();
     }
 

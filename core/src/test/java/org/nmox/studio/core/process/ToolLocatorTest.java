@@ -64,8 +64,13 @@ class ToolLocatorTest {
         assertThat(ToolLocator.resolveCommand(java.util.List.of())).isEmpty();
     }
 
+    /** The path as {@link java.io.File} writes its folders: on Windows some of them stand there with a slash. */
+    private static String pathOfFiles() {
+        return ToolLocator.augmentedPath().replace('/', java.io.File.separatorChar);
+    }
+
     @Test
-    @DisplayName("a tool installed after it was looked for is found once the misses are forgotten, and not before")
+    @DisplayName("a tool installed after it was looked for is found a moment later, or at once when the misses are forgotten")
     void anInstallIsSeenOnceTheMissesAreForgotten(@org.junit.jupiter.api.io.TempDir java.io.File home)
             throws Exception {
         java.io.File volta = new java.io.File(home, ".volta/bin");
@@ -76,24 +81,60 @@ class ToolLocatorTest {
         try {
             System.setProperty("user.home", home.getAbsolutePath());
             ToolLocator.reset();
+            long[] now = {0};
+            ToolLocator.clock = () -> now[0];
+            assertThat(ToolLocator.isThere("latertool")).isFalse();
             assertThat(ToolLocator.resolve("latertool")).as("not installed yet").isEqualTo("latertool");
             assertThat(ToolLocator.resolve("hadtool")).isEqualTo(had.getAbsolutePath());
 
             java.io.File later = new java.io.File(volta, "latertool.cmd");
             assertThat(later.createNewFile()).isTrue();
             assertThat(ToolLocator.resolve("latertool"))
-                    .as("the miss is remembered: this is what an install has to undo").isEqualTo("latertool");
+                    .as("the miss counts while somebody types").isEqualTo("latertool");
 
             ToolLocator.forgetMisses();
-            assertThat(ToolLocator.resolve("latertool")).isEqualTo(later.getAbsolutePath());
+            assertThat(ToolLocator.resolve("latertool")).as("an install of ours says so").isEqualTo(later.getAbsolutePath());
+
+            // the person installed it, and nobody told us: Run is pressed again in the same session
+            assertThat(ToolLocator.isThere("nexttool")).isFalse();
+            java.io.File next = new java.io.File(home, ".cargo/bin/nexttool.cmd");
+            assertThat(pathOfFiles()).doesNotContain(next.getParent());
+            assertThat(next.getParentFile().mkdirs() && next.createNewFile()).isTrue();
+            assertThat(pathOfFiles()).as("the path as it was made a moment ago").doesNotContain(next.getParent());
+            now[0] += ToolLocator.MISS_COUNTS;
+            assertThat(ToolLocator.resolve("nexttool")).isEqualTo(next.getAbsolutePath());
+            assertThat(pathOfFiles()).as("and what it starts finds its folder too").contains(next.getParent());
 
             assertThat(had.delete()).isTrue();
-            ToolLocator.forgetMisses();
-            assertThat(ToolLocator.resolve("hadtool"))
-                    .as("what was found stays remembered: only the misses are asked again")
-                    .isEqualTo(had.getAbsolutePath());
+            assertThat(ToolLocator.isThere("hadtool")).as("one that was removed is not there").isFalse();
         } finally {
+            ToolLocator.clock = System::nanoTime;
             System.setProperty("user.home", realHome);
+            ToolLocator.reset();
+        }
+    }
+
+    @Test
+    @DisplayName("a list of folders stands for the PATH and the usual places, and is read again each time")
+    void onlyTheListedFolders(@org.junit.jupiter.api.io.TempDir java.io.File work) throws Exception {
+        java.io.File had = new java.io.File(work, "had");
+        java.io.File given = new java.io.File(work, "given");
+        assertThat(had.mkdirs() && given.mkdirs() && new java.io.File(given, "listedtool.cmd").createNewFile()).isTrue();
+        java.nio.file.Path list = work.toPath().resolve("list.txt");
+        java.nio.file.Files.write(list, java.util.List.of(had.getPath(), "", new java.io.File(work, "gone").getPath()));
+        try {
+            System.setProperty("nmox.tools.list", list.toString());
+            ToolLocator.reset();
+            assertThat(ToolLocator.augmentedPath()).as("what a tool is started with").isEqualTo(had.getPath());
+            assertThat(ToolLocator.isThere("listedtool")).isFalse();
+            java.nio.file.Files.write(list, java.util.List.of(had.getPath(), given.getPath()));
+            ToolLocator.forgetMisses();
+            assertThat(ToolLocator.isThere("listedtool")).isTrue();
+            System.setProperty("nmox.tools.list", new java.io.File(work, "no-such-list").getPath());
+            ToolLocator.reset();
+            assertThat(ToolLocator.augmentedPath()).as("a list that cannot be read is no list of everything").isEmpty();
+        } finally {
+            System.clearProperty("nmox.tools.list");
             ToolLocator.reset();
         }
     }
@@ -258,5 +299,14 @@ class ToolLocatorTest {
         File dir = tmp.toFile();
         assertThat(new File(dir, "node").mkdir()).isTrue();
         assertThat(ToolLocator.foundIn(dir, "node")).isNull();
+    }
+
+    @Test
+    @DisplayName("on Windows a tool is looked for where its installer puts it, because this process keeps the PATH it was started with")
+    void whereWindowsInstallersPutThem() {
+        assertThat(ToolLocator.windowsDirs(java.util.Map.of("PROGRAMFILES", "C:\\Program Files", "AppData", "C:\\U\\AppData\\Roaming",
+                "LOCALAPPDATA", "C:\\U\\AppData\\Local")))
+                .contains("C:\\Program Files\\nodejs", "C:\\U\\AppData\\Roaming\\npm", "C:\\U\\AppData\\Local\\Microsoft\\WinGet\\Links")
+                .noneMatch(dir -> dir.startsWith("null"));
     }
 }

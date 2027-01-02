@@ -122,19 +122,17 @@ class ServingDevicesTest {
     }
 
     @Test
-    @DisplayName("SURGE registers its knob URL on first output, then replaces it with the printed one")
-    void surgeReplacesKnobUrlWithPrinted() throws IOException {
+    @DisplayName("SURGE registers the address the server prints, and never the one its knob guesses (3.24.29)")
+    void surgeRegistersThePrintedAddress() throws IOException {
         Rack rack = aimedRack();
         try {
             DevServerDevice surge = new DevServerDevice();
             rack.addDevice(surge);
             surge.onLine("VITE v5  ready in 300 ms");
-            assertThat(mine()).extracting(Serving::url)
-                    .containsExactly("http://localhost:5173"); // the PORT knob default
+            assertThat(mine()).as("ready, but where is not said yet").isEmpty();
 
             surge.onLine("  ➜  Local:   http://localhost:5175/");
-            assertThat(mine()).as("one serving per device, real URL wins")
-                    .extracting(Serving::url).containsExactly("http://localhost:5175/");
+            assertThat(mine()).extracting(Serving::url).containsExactly("http://localhost:5175/");
 
             surge.onFinished(0);
             assertThat(mine()).isEmpty();
@@ -163,47 +161,18 @@ class ServingDevicesTest {
     }
 
     @Test
-    @DisplayName("IGNITION's static lane registers python's http.server; exit deregisters")
+    @DisplayName("IGNITION's static lane registers the plain server; exit deregisters")
     void ignitionStaticLaneRegisters() throws IOException {
         Rack rack = aimedRack();
         try {
             RunDevice run = new RunDevice();
             rack.addDevice(run);
-            run.onLine("Serving HTTP on :: port 8000 (http://[::]:8000/) ...");
+            run.onLine("Serving HTTP on 127.0.0.1 port 8000 (http://127.0.0.1:8000/)");
             assertThat(mine()).extracting(Serving::url)
                     .containsExactly("http://localhost:8000");
 
             run.onFinished(0);
             assertThat(mine()).isEmpty();
-        } finally {
-            rack.shutdown();
-        }
-    }
-
-    @Test
-    @DisplayName("the static lane runs python unbuffered, or its banner never reaches onLine")
-    void ignitionStaticLaneIsUnbuffered() throws IOException {
-        Rack rack = aimedRack();
-        try {
-            RunDevice run = new RunDevice();
-            rack.addDevice(run);
-            run.applyState(java.util.Map.of("target", "23")); // static lane
-
-            List<String> cmd = run.buildCommand();
-
-            // python block-buffers stdout when it is not a TTY, and the
-            // "Serving HTTP on" banner is a stdout print(). Without -u it
-            // sits in the buffer: the lane serves, the access log (stderr)
-            // scrolls, and READY/URL/serving-chip never fire. Observed live.
-            // the port is PROBED since v1.320.0 (8000 upward), so the test
-            // pins the command SHAPE and that the port is in the probe range
-            // — a literal here would flake on any machine where 8000 is busy,
-            // which is exactly the condition the probe exists for
-            assertThat(cmd.subList(0, 4)).containsExactly(
-                    "python3", "-u", "-m", "http.server");
-            assertThat(Integer.parseInt(cmd.get(4)))
-                    .isBetween(8000, 8019);
-            assertThat(cmd.indexOf("-u")).isLessThan(cmd.indexOf("-m"));
         } finally {
             rack.shutdown();
         }

@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.devices;
 
+import org.nmox.studio.core.process.InstallHints;
 import org.nmox.studio.core.util.PlainText;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -337,9 +338,9 @@ public class ReplDevice extends RackDevice {
         });
     }
 
-    /** The INSTALL rule, pinned pure: a seeded command, REPL not live, no install in flight. */
+    /** The INSTALL rule, pinned pure: a seeded command and no page to read, REPL not live, no install in flight. */
     static boolean installEnabled(String installCommand, boolean live, boolean installing) {
-        return installCommand != null && !installCommand.isBlank() && !live && !installing;
+        return installCommand != null && !installCommand.isBlank() && !InstallHints.isPage(installCommand) && !live && !installing;
     }
 
     /**
@@ -356,7 +357,7 @@ public class ReplDevice extends RackDevice {
             {"&&", "|", ";", ">", "<", "`", "$(", "#"};
 
     /** True when an argv split would mangle the command's shell operators. */
-    static boolean needsShell(String command) {
+    public static boolean needsShell(String command) {
         if (command == null) {
             return false;
         }
@@ -383,12 +384,13 @@ public class ReplDevice extends RackDevice {
      * profile-managed PATH dirs; {@code cmd /c} is the Windows
      * equivalent for the catalog's winget/choco chains.
      */
-    static List<String> installArgv(String command, boolean windows) {
-        if (!needsShell(command)) {
-            return splitArgs(command);
+    public static List<String> installArgv(String command, boolean windows) {
+        String alone = windows && command != null ? InstallHints.withoutRemark(command) : command;
+        if (!needsShell(alone)) {
+            return splitArgs(alone);
         }
         return windows
-                ? List.of("cmd", "/c", command)
+                ? List.of("cmd", "/c", alone)
                 : List.of("/bin/sh", "-lc", command);
     }
 

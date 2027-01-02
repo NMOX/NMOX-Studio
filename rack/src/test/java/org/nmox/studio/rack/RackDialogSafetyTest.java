@@ -25,7 +25,7 @@ class RackDialogSafetyTest {
     @DisplayName("SONAR's kill confirm defaults Enter to NO — a reflexive keypress must not kill a process")
     void sonarKillConfirmIsSafe() throws Exception {
         String src = Files.readString(Path.of(
-                "src/main/java/org/nmox/studio/rack/devices/SonarDevice.java"));
+                "src/main/java/org/nmox/studio/rack/devices/PortField.java"));
         int kill = src.indexOf("\"Kill \" + owner");
         assertThat(kill).as("the kill confirm still exists as written").isPositive();
         String around = src.substring(Math.max(0, kill - 400), kill + 400);

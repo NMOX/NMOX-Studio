@@ -400,7 +400,7 @@ class TypeScriptMakesWayTest {
     /** Puts typescript-language-server on this session's PATH, or takes it off (null). */
     @SuppressWarnings("unchecked")
     private static Map<String, String> located() throws Exception {
-        Field cache = ToolLocator.class.getDeclaredField("CACHE");
+        Field cache = ToolLocator.class.getDeclaredField("FOUND");
         cache.setAccessible(true);
         return (Map<String, String>) cache.get(null);
     }

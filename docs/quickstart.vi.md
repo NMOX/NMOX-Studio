@@ -33,10 +33,11 @@ cho hệ điều hành của bạn từ
 | Debian, Ubuntu | `nmox-studio_<version>_amd64.deb` | `sudo apt install ./nmox-studio_<version>_amd64.deb` |
 | Linux khác | `NMOX-Studio-<version>-linux.tar.gz` | Giải nén rồi chạy `bin/nmoxstudio`. |
 
-Mỗi tệp trên đều mang sẵn môi trường chạy Java của riêng nó, nên bạn không
-phải cài thêm gì. Chỉ bản zip di động mới cần Java 21 trở lên có sẵn trên
-máy. Các dự án của bạn vẫn cần công cụ riêng: một dự án JavaScript cần Node
-và npm.
+Mỗi tệp trên đều mang sẵn môi trường chạy Java của riêng nó, nên bạn
+không phải cài thêm gì. Chỉ bản zip di động mới cần Java 21 trở lên có
+sẵn trên máy. Các dự án của bạn vẫn cần công cụ riêng: một dự án
+JavaScript cần Node và npm. Một trang HTML, CSS và JavaScript đơn giản
+thì không cần công cụ nào.
 
 Tệp cho macOS được dựng cho Apple silicon, tệp cho Windows cho x64, còn các
 tệp cho Linux cho x86-64. Trên bộ xử lý khác, hãy dùng bản zip di động cùng

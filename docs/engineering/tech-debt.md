@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-35 items.
+37 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -59,6 +59,8 @@ code again is a decision; one you only remember making is a guess.
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
+| 194 | missing feature | On Windows a tool whose installer uses a folder with a version in its name, as Java's, Ruby's, Elixir's and MySQL's do, is found only after the IDE was started again. |
+| 193 | missing feature | Seven learning spaces, Your First Web Page among them, start `npx http-server` or Python's server, though the IDE serves a plain page itself since 3.24.29. |
 | 191 | missing feature | A person who uses a screen reader is not told that a run ended or a search found something; JDK 25 has no call that announces a sentence. |
 | 190 | missing feature | On Windows a duplicated experiment holds the contents of its junctions instead of the links, and searches that only read go through a linked folder everywhere. |
 | 154 | missing feature | An OAuth 2 sign-in is not renewed and does not check the answer's `iss`. Keycloak is the only real identity provider it has met. |
@@ -124,6 +126,24 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed; the owner will buy a certificate and is not ready to yet. | the owner says that it is bought. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.29 (2027-01-01)
+
+### 193. Learning spaces that need Node or Python only to serve a page
+Status: open [missing feature] Seven learning spaces, Your First Web Page among them, start `npx http-server` or Python's server, though the IDE serves a plain page itself since 3.24.29.
+
+Found with package F2 of the plan. The command is in `learn-catalog.json`
+beside an install hint for each system and a tutorial that quotes it, in
+fifteen languages where it is translated. To do: a driver that starts the
+IDE's own server, and the tutorials' "Run it" parts.
+
+### 194. Tools that Windows installs into a folder of their own
+Status: open [missing feature] On Windows a tool whose installer uses a folder with a version in its name, as Java's, Ruby's, Elixir's and MySQL's do, is found only after the IDE was started again.
+
+Found by the review of package F3. An installer writes the PATH for programs
+that start later, and the IDE keeps the one it was started with, so
+`ToolLocator.windowsDirs` names the folders it knows. To do: read the person's
+and the system's PATH from the registry when a tool was not found.
 
 ## Added by 3.24.28 (2027-01-01)
 
@@ -383,7 +403,10 @@ was given on Java 21 and 25, and its inputs are kept in
   Continue goes on. The pause is js-debug's, and why it reaches the client
   is not known. Once such a stop ended by itself, half a second later (run
   of 2026-12-28), which looks like js-debug pausing for its own use and
-  the client being told. `RealJsDebugIntegrationTest` was skipped there while npm
+  the client being told. Seen once on GitHub's Mac too, the same way: the
+  first of ten starts for 3.24.29, after 220 there without one, so the
+  journey lets one pass outside Windows and fails at the second.
+  `RealJsDebugIntegrationTest` was skipped on Windows while npm
   could not start; it runs now, and goes past that one stop on Windows.
 - **Once, on Windows, a paused script had no arrow in the margin**: the
   second of ten runs of the `debugged` journey (run 52309617447, 2026-12-28).

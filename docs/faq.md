@@ -95,6 +95,11 @@ lists to one of four recipients, the one you picked: Anthropic, OpenAI,
 Google, or a model server at an address you typed. The fourth may be this
 machine, in which case the request does not leave it.
 
+Pressing ▶ in a folder with a plain `index.html` starts a small web server
+of the IDE's own. It listens on `127.0.0.1`, so only this computer can ask
+it, and it gives out files of that folder only, none whose name begins with
+a dot. ■ ends it.
+
 A saved rack can hold a clock wired to an HTTP request. From 3.14.0 a
 folder you have not trusted mounts its rack with every such switch off and
 says how many it left off. From 3.17.0 the cables in that rack carry

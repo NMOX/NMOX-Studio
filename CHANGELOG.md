@@ -4,6 +4,69 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.29] - 2027-01-01
+
+**You can make your first project, run it and see your own change on the page,
+on a computer with nothing else installed.**
+
+New Project opens with *Vanilla Web* chosen. Press Create, press ▶, change the
+heading and save: the page in the Browser shows it. Node, Python and a terminal
+are not needed for it.
+
+### Added
+
+- **NMOX Studio serves a plain page itself.** A folder with an `index.html` and
+  no project file such as `package.json` is served by a small web server of the
+  IDE. It listens on this computer only, gives out nothing from outside the
+  folder, through a link either, and no file whose name begins with a dot. A
+  page on another site cannot read it under a name of its own. It was Python that served
+  *Classic Web*, and an npm package that served *Vanilla Web*.
+- **New Project and New Experiment say what a template needs before you press
+  Create.** "Requires Node — found", or "not found" and the command that
+  installs it on your system.
+- **The file to change is open after Create**, and a line says what to press.
+- **A port that is in use is said in a balloon**, and a click shows which
+  program uses it. That table was on a rack device only.
+- The Tests window, Contract Studio and the NPM Explorer have an **Open
+  Folder…** button while no project is open.
+
+### Changed
+
+- **First Steps is three steps long:** make a project, run it, change it and
+  save. Learning spaces, KVASIR and the agent stand below it and no longer keep
+  the list on the page. Each way to start on the Welcome page has a line that
+  says what it is for.
+- **Windows say "open a project".** Some thirty sentences asked you to "aim" one.
+- A starter rack opens its page in the in-app Browser, as ▶ does.
+- API Studio's sample request says that it expects a server of yours, and an
+  address that does not answer says to start the server first.
+
+### Fixed
+
+- **SURGE opened the wrong address too early.** It took a server's first line of
+  output for the sign that it was ready, and with npm that line is npm's own. It
+  waits for the address the server prints now. A server that prints none is
+  opened when its port answers.
+- SURGE runs the project's script with the package manager of the project, pnpm
+  and yarn included. It ran `npm` in every project.
+- WORMHOLE shows the public address of a free ngrok account. ngrok gives those a
+  name under `ngrok-free.dev` now, which the device did not know.
+- **On Windows and Linux, the commands that install a missing tool are for that
+  system.** Most of them said `brew`.
+- **A tool you have just installed is found without a restart.** A tool that was
+  missing once was taken for missing until the app was started again. On Windows
+  an installer that uses a folder of its own, as Java's and Ruby's do, still
+  needs the restart.
+- A learning space's install command runs in SOLDER as it is shown. Where a tool
+  has only a page to read, that page is named and INSTALL stays off.
+- A run in a folder that was deleted says that the folder is gone. It said that
+  the tool was missing.
+- An install that failed says whether the tool, the network or something else
+  was the reason.
+- The Browser's tab keeps the title of a page whose script sets it while it
+  loads. It went back to "Browser".
+- The hint on an empty rack can be read. It was almost the colour of the rack.
+
 ## [3.24.28] - 2027-01-01
 
 **You can connect an AI agent to the IDE without committing its token, and
@@ -29335,6 +29398,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.29]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.28...v3.24.29
 [3.24.28]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.27...v3.24.28
 [3.24.27]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.26...v3.24.27
 [3.24.26]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.25...v3.24.26

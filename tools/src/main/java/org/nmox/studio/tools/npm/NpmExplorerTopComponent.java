@@ -62,6 +62,7 @@ public final class NpmExplorerTopComponent extends TopComponent {
     private DefaultTreeModel treeModel;
     private DefaultMutableTreeNode rootNode;
     private JButton installButton;
+    private final JButton openFolder = org.nmox.studio.core.util.OpenFolderButton.hidden();
     private NpmService npmService;
     private org.nmox.studio.core.spi.ProjectAim rackRef;
     private org.nmox.studio.core.spi.ProjectAim.Listener rackListener;
@@ -168,6 +169,8 @@ public final class NpmExplorerTopComponent extends TopComponent {
         installButton = new JButton(org.openide.util.NbBundle.getMessage(NpmExplorerTopComponent.class, "NpmExplorerTopComponent_install"));
         installButton.addActionListener(e -> runNpmCommand("install"));
         toolbar.add(installButton);
+        openFolder.setToolTipText(org.openide.util.NbBundle.getMessage(NpmExplorerTopComponent.class, "NpmExplorerTopComponent_installTooltipNoProject"));
+        toolbar.add(openFolder);
         
         add(toolbar, BorderLayout.NORTH);
         
@@ -276,6 +279,7 @@ public final class NpmExplorerTopComponent extends TopComponent {
     private void refreshProjectView() {
         // Try to find current project directory
         FileObject projectDir = findProjectDirectory();
+        org.nmox.studio.core.util.OpenFolderButton.show(openFolder, projectDir == null);
         if (projectDir == null) {
             showGlobalPackages();
             return;
@@ -390,7 +394,8 @@ public final class NpmExplorerTopComponent extends TopComponent {
                 if (error != null) {
                     rootNode.setUserObject(org.openide.util.NbBundle.getMessage(NpmExplorerTopComponent.class, "NpmExplorerTopComponent_globalPackages"));
                     rootNode.add(new DefaultMutableTreeNode(
-                            org.openide.util.NbBundle.getMessage(NpmExplorerTopComponent.class, "NpmExplorerTopComponent_npmNotFound")));
+                            org.openide.util.NbBundle.getMessage(NpmExplorerTopComponent.class, "NpmExplorerTopComponent_npmNotFound",
+                                    org.nmox.studio.core.process.InstallHints.of("npm"))));
                 } else {
                     rootNode.setUserObject(org.openide.util.NbBundle.getMessage(NpmExplorerTopComponent.class, "NpmExplorerTopComponent_globalPackagesCount", String.valueOf(packages.size())));
                     for (NpmService.GlobalPackage pkg : packages) {

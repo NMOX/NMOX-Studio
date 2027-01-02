@@ -125,7 +125,7 @@ public class StellarDevice extends CommandDevice {
             return "NO soroban-sdk IN Cargo.toml — stellar contract init FIRST";
         }
         if (needsStellarCli && !cliPresent.test("stellar")) {
-            return "stellar not found — brew install stellar-cli";
+            return "stellar not found — " + org.nmox.studio.core.process.InstallHints.of("stellar");
         }
         return null;
     }

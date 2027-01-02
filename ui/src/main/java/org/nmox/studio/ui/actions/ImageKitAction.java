@@ -36,7 +36,7 @@ import org.openide.util.RequestProcessor;
 @ActionReference(path = "Menu/File/AddToProject", position = 50)
 @Messages({
     "CTL_ImageKitAction=Image Kit (Web)…",
-    "ImageKitAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "ImageKitAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "ImageKitAction_noImages=No .jpg/.jpeg/.png images found in {0} (node_modules and build outputs are skipped).",
     "ImageKitAction_messageName=Message",
     "ImageKitAction_jpegBox=Re-encode JPEGs/PNGs → .min.jpg siblings (pure Java, kept only if smaller)",
@@ -50,7 +50,7 @@ import org.openide.util.RequestProcessor;
     "ImageKitAction_max800=Max 800 px wide (thumbnails)",
     "ImageKitAction_downscaleName=Downscale",
     "ImageKitAction_webpFound=WebP siblings via cwebp (found at {0})",
-    "ImageKitAction_webpMissing=WebP siblings — cwebp not on PATH (brew install webp), lane disabled",
+    "ImageKitAction_webpMissing=WebP siblings — cwebp not on PATH ({0}), lane disabled",
     "ImageKitAction_imageSingular=image",
     "ImageKitAction_imagePlural=images",
     "ImageKitAction_scanSummary={0}, {1} — outputs are siblings; originals untouched.",
@@ -122,7 +122,7 @@ public final class ImageKitAction implements ActionListener {
         maxWidth.getAccessibleContext().setAccessibleName(Bundle.ImageKitAction_downscaleName());
         JCheckBox webp = new JCheckBox(PlainText.plain(cwebp != null
                 ? Bundle.ImageKitAction_webpFound(cwebp.getName())
-                : Bundle.ImageKitAction_webpMissing()),
+                : Bundle.ImageKitAction_webpMissing(org.nmox.studio.core.process.InstallHints.of("cwebp"))),
                 cwebp != null);
         webp.setEnabled(cwebp != null);
 

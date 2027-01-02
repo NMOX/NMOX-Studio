@@ -144,6 +144,9 @@ import org.openide.windows.TopComponent;
     "TasksTopComponent_card=card",
     "TasksTopComponent_cards=cards",
     "TasksTopComponent_header={0} — {1}",
+    "# {0} - the board and its count of cards",
+    "# {1} - the label of the button that adds a card",
+    "TasksTopComponent_headerEmpty={0} · {1} adds the first one",
     "TasksTopComponent_headerRunning={0}   \u23f1 {1} · {2}",
     "TasksTopComponent_countOfLimit={0}/{1}",
     "TasksTopComponent_columnHeader={0}  {1}",
@@ -665,6 +668,9 @@ public final class TasksTopComponent extends TopComponent {
                 org.nmox.studio.core.util.Plural.of(board.cardCount(),
                         Bundle.TasksTopComponent_card(), Bundle.TasksTopComponent_cards()));
         TaskBoard.Card running = board.runningCard();
+        if (board.cardCount() == 0) {
+            return Bundle.TasksTopComponent_headerEmpty(base, Bundle.TasksTopComponent_newCard());
+        }
         if (running == null) {
             return base;
         }
