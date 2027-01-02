@@ -1,0 +1,79 @@
+{
+  "id": "com.nmox.community.migrate",
+  "title": "LEDGERMAIN",
+  "tagline": "database migrations with Knex",
+  "category": "AUTOMATE",
+  "accent": "#FFB84C",
+  "usage": "UP runs every migration that has not run yet, in the environment on the ENV knob; BACK takes the last batch back.\nPatch DRYDOCK's READY into UP, and DONE into the tests that need the tables: it pulses only when UP worked. STATUS looks, and waits while UP or BACK runs.",
+  "ports": [
+    {
+      "id": "up",
+      "label": "UP",
+      "direction": "IN",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "done",
+      "label": "DONE",
+      "direction": "OUT",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "out",
+      "label": "OUT",
+      "direction": "OUT",
+      "signal": "DATA"
+    }
+  ],
+  "knobs": [
+    {
+      "key": "env",
+      "label": "ENV",
+      "options": [
+        "development",
+        "test",
+        "staging"
+      ]
+    }
+  ],
+  "buttons": [
+    {
+      "label": "UP",
+      "role": "MUTATE",
+      "command": [
+        "npx",
+        "--no-install",
+        "knex",
+        "migrate:latest",
+        "--env",
+        "{{env}}"
+      ],
+      "trigger": "up",
+      "emitOk": "done"
+    },
+    {
+      "label": "BACK",
+      "role": "MUTATE",
+      "command": [
+        "npx",
+        "--no-install",
+        "knex",
+        "migrate:rollback",
+        "--env",
+        "{{env}}"
+      ]
+    },
+    {
+      "label": "STATUS",
+      "role": "QUERY",
+      "command": [
+        "npx",
+        "--no-install",
+        "knex",
+        "migrate:status",
+        "--env",
+        "{{env}}"
+      ]
+    }
+  ]
+}

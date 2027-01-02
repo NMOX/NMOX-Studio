@@ -5,6 +5,10 @@ from `~/.nmox/templates.d/`. Drop a JSON file there and it appears in
 the wizard beside the built-ins, labelled "· yours" — no IDE build, no
 plugin.
 
+Two to copy are in
+[`examples/community/templates.d/`](../examples/community/templates.d/): a Node
+service with a test, and a static site.
+
 ## Schema
 
 One template per file, files read in filename order:
@@ -21,22 +25,38 @@ One template per file, files read in filename order:
 ```
 
 - `name` (required) and `description` label the wizard entry.
-- `files` (required) maps relative paths to file content. Declaration
-  order is generation order.
+- `files` (required) maps relative paths to file content. All of them are
+  written; the order is not promised.
 - `{{name}}` in any path or content is replaced with the project name —
   the same variable spelling API Studio and `.http` files use.
+
+An editor that knows JSON Schema reads the rest from
+[`docs/schemas/template.schema.json`](schemas/template.schema.json).
+
+**A project that opens wired.** A template may carry a `.nmoxrack.json`, the
+file that Save Patch writes. The new project then opens with that rack. What
+it runs still asks for trust first.
 
 ## Rules
 
 - Paths must stay inside the project: an absolute path, a `..` segment,
   a backslash, or a drive letter disqualifies the whole template (half
-  a template is worse than none). The reason appears on the status
-  line.
+  a template is worse than none). So does a path through a `.git` folder,
+  however it is spelled: git runs what a repository's configuration names.
+  The reason appears on the status line.
 - A malformed file is skipped with a status note; the other drop-ins
   still load.
 - At most 200 files and 2 MB of content per template.
 - Generation writes exactly the declared files — no extra `.gitignore`
   or README is added. The template is the contract.
+
+## Share it
+
+A template is one file too. To offer yours to everybody, put it into
+`examples/community/templates.d/`, run
+`mvn -pl rack -am test -Dtest=ExampleTemplatesGateTest,FileSchemasGateTest -Dsurefire.failIfNoSpecifiedTests=false`
+and open a pull request, or show it first in
+[Show and tell](https://github.com/NMOX/NMOX-Studio/discussions/new?category=show-and-tell).
 
 ## Trust
 

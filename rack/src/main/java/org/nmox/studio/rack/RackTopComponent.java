@@ -105,6 +105,7 @@ import org.openide.windows.TopComponent;
     "# {0} - device count, {1} - cable count; both take plural branches",
     "RackTopComponent_leavingNothing={0,choice,0#{0} devices|1#{0} device|1<{0} devices}, {1,choice,0#{1} cables|1#{1} cable|1<{1} cables}. No command, path or address travels in its settings \u2014 the devices work out their commands from the project they land in.",
     "RackTopComponent_leavingSecrets=LOOKS LIKE A CREDENTIAL \u2014 remove before sharing (shown masked here):",
+    "RackTopComponent_leavingOwn=Stays behind \u2014 these devices are not part of NMOX Studio, so send their files too:",
     "RackTopComponent_leavingPaths=Still names somebody\u2019s home directory:",
     "RackTopComponent_importRack=Import…",
     "RackTopComponent_importTooltip=Mount a rack someone shared as a file \u2014 you see what it holds before anything mounts, and nothing runs until you press GO",
@@ -836,6 +837,12 @@ public final class RackTopComponent extends TopComponent {
         if (!audit.secretLooking().isEmpty()) {
             sb.append(Bundle.RackTopComponent_leavingSecrets()).append("\n");
             appendSettings(sb, audit.secretLooking());
+            sb.append("\n");
+        }
+        java.util.List<String> own = org.nmox.studio.rack.sharing.ShareCards.staysBehind(shared);
+        if (!own.isEmpty()) {
+            sb.append(Bundle.RackTopComponent_leavingOwn()).append("\n");
+            own.forEach(line -> sb.append("  ").append(line).append("\n"));
             sb.append("\n");
         }
         if (!audit.personalPaths().isEmpty()) {

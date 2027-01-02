@@ -20,8 +20,10 @@ complemento de NetBeans. Esta es la otra manera.
 mkdir -p ~/.nmox/devices.d
 ```
 
-Esa es toda la instalación. El rack lee la carpeta cuando la necesita,
-así que no hay nada que reiniciar.
+Esa es toda la instalación. Mientras el Rack de tareas está a la vista mira
+la carpeta cada segundo, así que no hay nada que reiniciar. Sin terminal:
+**Nuevo dispositivo…**, debajo del estante, crea la carpeta y escribe en
+ella un primer dispositivo, también en Windows.
 
 ## 2. Escribe el dispositivo
 
@@ -102,38 +104,41 @@ Edita el archivo y cambia el comando por algo con una tubería:
 ```
 
 Guarda, y COUNTER *desaparece* del estante. Es el formato negándose a
-aceptar una línea de shell: un comando es un arreglo argv, para que quien
-lo lea — tú dentro de seis meses, o un compañero que revisa el archivo —
-vea exactamente qué se va a ejecutar. El registro del IDE dice qué archivo
-se omitió y por qué:
+aceptar una línea de shell: un comando es un arreglo argv, para que quien lo
+lea — tú dentro de seis meses, o un compañero que revisa el archivo — vea
+exactamente qué se va a ejecutar. Lo primero del estante es el nombre del
+archivo y el motivo, y un doble clic en esa fila abre el archivo:
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
 Vuelve a poner la forma de arreglo y reaparece. Lo mismo ocurre con una
 herramienta nombrada por ruta (`./x.sh`), una `{{variable}}` desconocida o
-un `usage` de una sola línea: el archivo se omite entero en vez de
-cargarse a medias, porque un dispositivo cuya etiqueta miente es peor que
-ningún dispositivo.
+un `usage` de una sola línea: el archivo se omite entero en vez de cargarse
+a medias, porque un dispositivo cuya etiqueta miente es peor que ningún
+dispositivo.
+
+Un COUNTER que ya está en un raíl sigue como se montó; quítalo y vuelve a
+ponerlo para que haga lo que el archivo dice ahora.
 
 ## Lo que acabas de aprender
 
 - Un dispositivo es un **archivo**: `~/.nmox/devices.d/*.json`, leído
-  cuando hace falta, sin reiniciar y sin compilar.
+  mientras el rack está a la vista, sin reiniciar y sin compilar.
 - Los mandos se convierten en `{{variables}}`; los roles eligen colores;
   los puertos permiten cablearlo y leer su salida.
 - **Las leyes las mantiene el anfitrión** — confianza del espacio de
   trabajo en cada arranque, la ley del color, el léxico de puertos, la ley
   del estante —, así que un archivo de dispositivo no puede expresar un
   comando sin control ni un GO rojo aunque lo intente.
-- Las negativas se oyen en el registro y son totales en su efecto.
+- Las negativas se dicen en el estante, con el nombre del archivo, y son
+  totales en su efecto.
 
 ## Siguiente
 
 - [device-files.md](../device-files.md) — la referencia completa
 - [El Rack de tareas](the-task-rack.es.md) — cables, puertas y preajustes
 - [device-spi.md](../device-spi.md) — el SPI de Java, para dispositivos que
-  necesitan estado real: pintado propio, sondeo, conexiones de larga
-  duración
+  necesitan estado real: sondeo, conexiones de larga duración

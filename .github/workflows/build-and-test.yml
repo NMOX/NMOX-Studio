@@ -127,6 +127,13 @@ jobs:
         run: ./scripts/test-execution-audit.sh
         shell: bash
 
+      # docs/device-spi.md tells a stranger to build a plugin against the app
+      # they have installed. This does it, against the app just assembled.
+      - name: The example plugin builds against this app
+        if: steps.paths.outputs.docs_only != 'true'
+        run: ./scripts/example-plugin-check.sh
+        shell: bash
+
       # --- Release-gating checks against the ASSEMBLED app -----------------
       # These run after verify (which packages application/target/nmoxstudio)
       # and exercise the real cluster, not a test harness — the gap that let

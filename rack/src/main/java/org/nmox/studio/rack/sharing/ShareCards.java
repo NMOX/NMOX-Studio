@@ -50,6 +50,20 @@ public final class ShareCards {
         return new ArrayList<>(out);
     }
 
+    /** The devices of this rack that only the sender's own files and plugins bring: id, and the file where there is one. */
+    public static List<String> staysBehind(JSONObject shared) {
+        Set<String> lines = new LinkedHashSet<>();
+        JSONArray devices = shared.optJSONArray("devices");
+        for (int i = 0; devices != null && i < devices.length(); i++) {
+            JSONObject device = devices.optJSONObject(i);
+            String id = device == null ? "" : device.optString("type");
+            if (id.contains(".") && !org.nmox.studio.rack.devices.DeviceCatalog.comesWithTheProduct(id)) {
+                lines.add(id + org.nmox.studio.rack.devices.DeviceCatalog.fileOf(id).map(f -> " \u00b7 ~/.nmox/devices.d/" + f).orElse(""));
+            }
+        }
+        return List.copyOf(lines);
+    }
+
     /** The tool a command line starts with, or null when the value is not a command line. */
     static String toolOf(String value) {
         String v = value == null ? "" : value.strip();

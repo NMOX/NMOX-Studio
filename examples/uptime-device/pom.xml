@@ -2,13 +2,12 @@
 <!--
   A complete, buildable third-party rack device — the worked example from
   docs/device-spi.md. It is NOT part of the NMOX Studio reactor: a plugin is
-  an independent project that compiles against the published core module and
-  packages as an NBM you install through Tools > Plugins.
+  an independent project that compiles against the core module of the NMOX
+  Studio you have installed, and packages as an NBM.
 
-  Build:  (once) install the core module from the repo root:
-              mvn -q -pl core -am install -DskipTests
-          then here:
-              mvn -q package
+  Build:  docs/device-spi.md, "Build your first one": one command puts the
+          app's own core jar into ~/.m2 under the version "installed", then
+              mvn package
           -> target/uptime-device-1.0.0.nbm
 
   Install: Tools > Plugins > Downloaded > Add Plugins... > pick the .nbm.
@@ -37,7 +36,7 @@
         <dependency>
             <groupId>org.nmox</groupId>
             <artifactId>NMOX-Studio-core</artifactId>
-            <version>1.0-SNAPSHOT</version>
+            <version>installed</version>
         </dependency>
         <!-- @ServiceProvider -->
         <dependency>

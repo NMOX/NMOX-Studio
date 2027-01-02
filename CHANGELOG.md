@@ -4,6 +4,61 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.32] - 2027-01-02
+
+**You can make a rack device of your own without leaving the app.** Press New
+Device… under the shelf: a file that works opens in the editor, and each time
+you save it the shelf shows what you changed, or says in words what is wrong.
+
+### Added
+
+- **New Device… under the shelf** writes a device that works into
+  `~/.nmox/devices.d`, makes the folder when there is none, and opens the file.
+  Each part of it says what it is for.
+- **A file the shelf cannot use is a row on the shelf**, with its name and the
+  reason. Enter or a double click opens it. Only the log knew before.
+- **A word nobody reads is said.** `emits` for `emit`, `color` for `accent`, two
+  buttons on one jack, text after the last brace: each loaded without a word, and
+  a cable or a button did nothing. The device still loads, and the shelf says
+  which word, and which one you may have meant.
+- **Four devices and two project templates to copy**, in
+  [`examples/community`](examples/community/README.md): Docker Compose, database
+  migrations, `make` and Terraform's plan, a small Node service and a static site.
+  The pages say how to offer your own.
+- **`emitOk` and `emitFail` in a device file**: a jack that pulses only when the
+  command worked, or only when it failed. `emit` still pulses either way.
+- **A JSON Schema for a device and for a template**, in
+  [`docs/schemas`](docs/schemas), so that an editor can complete them.
+
+### Fixed
+
+- **A device file saved while the Task Rack was open did not appear** until you
+  typed a letter into the shelf's search field. The shelf looks every second
+  while it is on screen, as the pages always said.
+- **The next device started after a failure as well.** GROUNDSKEEPER's page says
+  that it tidies only after a clean check, AUDITOR's that its jack is for a clean
+  audit and PROBE's that UP pulses only on success; all three pulsed after a
+  failure too. They now do what they say.
+- **A look at the state ended the work it asked about.** A device runs one
+  command, and any button ended the one before, so STATUS could stop a migration
+  halfway. A button that only looks now waits, and says which one still runs.
+- **Sharing a rack with a device of your own said nothing about it**, and who
+  received it read "Not in this install". The Share window names the devices that
+  stay behind.
+- **The page about plugins asked for a library that is published nowhere.** It is
+  inside the app you have installed, and the page shows the one command that puts
+  it into your own Maven folder. Each build of NMOX Studio now builds the example
+  that way, on three systems.
+- **Four pages said things about devices and templates that are not so**: that a
+  plugin can paint its own faceplate, that a template's files are written in the
+  order they stand in, and a first device whose text speaks of a jack it does not
+  have.
+
+### Removed
+
+- The empty module `NMOX-Studio-sample`. `examples/uptime-device` is the plugin
+  to start from.
+
 ## [3.24.31] - 2027-01-02
 
 **An agent you connected today still works tomorrow, and the AI in the editor
@@ -29476,6 +29531,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.32]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.31...v3.24.32
 [3.24.31]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.30...v3.24.31
 [3.24.30]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.29...v3.24.30
 [3.24.29]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.28...v3.24.29

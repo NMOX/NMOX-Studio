@@ -41,6 +41,7 @@ final class Journeys {
         INSTALLS.put("formatted", Journeys::formatted);
         INSTALLS.put("tested-php", Journeys::testedPhp);
         INSTALLS.put("agent-client", Journeys::agentClient);
+        INSTALLS.put("own-plugin", Journeys::ownPlugin);
         ALONE.put("mistyped", Journeys::mistyped);
         ALONE.put("network-folder", Journeys::networkFolder);
         ALONE.put("updated", Updated::updated);
@@ -64,6 +65,7 @@ final class Journeys {
         ALL.put("no-tools", Journeys::noTools);
         ALL.put("real-repository", Journeys::realRepository);
         ALL.put("agent-tomorrow", Journeys::agentTomorrow);
+        ALL.put("own-device", Journeys::ownDevice);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -1101,6 +1103,121 @@ final class Journeys {
             Journal.check(said.contains("WALK CLEAN"), "the walk did not say that it was clean");
             Journal.check(said.contains("official clients: "), "it does not say which clients they were");
             app.picture("connected");
+        }
+    }
+
+    private static final String SHELF = "tab:RackTopComponent";
+
+    /**
+     * A device of one's own without leaving the app: New Device, a change in
+     * the editor, a mistake that is named on the shelf, the mistake mended,
+     * the device on the rack, and its button pressed.
+     */
+    private static void ownDevice(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.start(stage.work(), "never served");
+        Outside.run(stage.work(), project, "git", "init", "--quiet");
+        Outside.run(stage.work(), project, "git", "-c", "user.name=w", "-c", "user.email=w@example.com", "commit", "--quiet", "--allow-empty", "-m", "first");
+        Path file = stage.work().resolve("home/.nmox/devices.d/my-device.json");
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            app.ask("window", "RackTopComponent");
+            app.ask("act", SHELF, "push button", "New Device\u2026");
+            journal.await("the file is written", 30, () -> Files.exists(file));
+            journal.await("its file is open", 30, () -> {
+                try {
+                    app.ask("replace", "my-device.json", "\"MY DEVICE\"", "\"TAGGER\"");
+                    return true;
+                } catch (Failed notYet) {
+                    return false;
+                }
+            });
+            app.ask("window", "RackTopComponent");
+            journal.await("the device is on the shelf", 30, () -> onTheShelf(app, "MY DEVICE"));
+            app.ask("open", file.toString());
+            journal.await("its file is in front again", 30, () -> inFront(app, "my-device.json"));
+            app.ask("replace", "my-device.json", "[\"git\", \"log\", \"--oneline\", \"-n\", \"{{count}}\"]", "[\"git\", \"tag\", \"made-with-{{cuont}}\"]");
+            app.ask("press", "System", "org.openide.actions.SaveAction");
+            journal.await("it is saved", 30, () -> Files.readString(file).contains("{{cuont}}"));
+            app.ask("window", "RackTopComponent");
+            journal.await("the shelf names the file and the mistake", 30, () -> app.ask("rows", SHELF).stream()
+                    .anyMatch(r -> r.startsWith("my-device.json") && r.contains("{{cuont}}, which no knob declares")));
+            Journal.check(!onTheShelf(app, "TAGGER") && !onTheShelf(app, "MY DEVICE"), "the device is on the shelf with the mistake in it");
+            app.picture("named");
+            app.ask("doubleclick", SHELF, "my-device.json");
+            journal.await("a double click on the remark opens the file", 30, () -> inFront(app, "my-device.json"));
+            app.ask("replace", "my-device.json", "{{cuont}}", "{{count}}");
+            app.ask("press", "System", "org.openide.actions.SaveAction");
+            app.ask("window", "RackTopComponent");
+            journal.await("the mended device is there and the remark is gone", 30, () -> onTheShelf(app, "TAGGER")
+                    && app.ask("rows", SHELF).stream().noneMatch(r -> r.startsWith("my-device.json")));
+            app.ask("doubleclick", SHELF, "TAGGER");
+            String device = "tab:RackTopComponent/TAGGER";
+            journal.await("it is on the rack", 30, () -> there(app, device, "SHOW"));
+            app.picture("on-the-rack");
+            app.ask("act", device, "push button", "SHOW");
+            journal.await("it asks before it starts anything of the project's", 30, () -> titles(app).contains(TRUST));
+            app.ask("act", "dialog:" + TRUST, "push button", "Trust Workspace");
+            journal.await("the command ran with what the knob says", 30,
+                    () -> Outside.run(stage.work(), project, "git", "tag").equals("made-with-5"));
+        }
+    }
+
+    private static boolean inFront(App app, String file) throws IOException {
+        try {
+            return !app.ask("text", file).isEmpty();
+        } catch (Failed notYet) {
+            return false;
+        }
+    }
+
+    /** As {@link #can}, where the panel itself may not be there yet. */
+    private static boolean there(App app, String scope, String name) throws IOException {
+        try {
+            return can(app, scope, name);
+        } catch (Failed notYet) {
+            return false;
+        }
+    }
+
+    private static boolean onTheShelf(App app, String title) throws Exception {
+        return app.ask("rows", SHELF).stream().anyMatch(r -> r.startsWith(title + " "));
+    }
+
+    /**
+     * The page about plugins, followed to the end: the jar of this very app
+     * goes into a Maven repository, the example is built against it, the app
+     * is started with the plugin in it, and the device runs its command.
+     */
+    private static void ownPlugin(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.start(stage.work(), "never served");
+        Path example = stage.work().resolve("uptime-device");
+        Path from = Path.of("examples/uptime-device").toAbsolutePath();
+        for (String file : List.of("pom.xml", "src/main/java/com/example/uptime/UptimeDeviceExtension.java")) {
+            Files.createDirectories(example.resolve(file).getParent());
+            Files.copy(from.resolve(file), example.resolve(file));
+        }
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            Path core = app.folder().resolve("nmoxstudio/modules/org-nmox-NMOX-Studio-core.jar");
+            Map<String, String> maven = System.getenv("MAVEN_ARGS") == null ? Map.of() : Map.of("MAVEN_ARGS", System.getenv("MAVEN_ARGS"));
+            Outside.run(maven, stage.work(), example, "mvn", "-B", "install:install-file", "-Dfile=" + core, "-DgroupId=org.nmox",
+                    "-DartifactId=NMOX-Studio-core", "-Dversion=installed", "-Dpackaging=jar");
+            Outside.run(maven, stage.work(), example, "mvn", "-B", "package");
+            Journal.check(Files.exists(example.resolve("target/uptime-device-1.0.0.nbm")), "no plugin was built");
+            app.reload(example.resolve("target/uptime-device-1.0.0.jar"), stage.out().resolve("reload.txt"));
+            app.ask("window", "RackTopComponent");
+            journal.await("the plugin's device is on the shelf", 60, () -> onTheShelf(app, "UPTIME"));
+            app.ask("doubleclick", SHELF, "UPTIME");
+            String device = "tab:RackTopComponent/UPTIME";
+            journal.await("it is on the rack", 30, () -> there(app, device, "CHECK"));
+            app.ask("act", device, "push button", "CHECK");
+            journal.await("it asks first", 30, () -> titles(app).contains(TRUST));
+            app.ask("act", "dialog:" + TRUST, "push button", "Trust Workspace");
+            journal.await("the display says since when", 60, () -> app.ask("controls", device).stream().map(Wire::fields)
+                    .anyMatch(c -> c.get(1).contains(" up ") || c.get(1).contains("up since") || c.get(5).contains(" up ") || c.get(5).contains("up since")));
+            app.picture("plugin");
         }
     }
 

@@ -69,11 +69,10 @@ class CompatibilityPageGateTest {
         return page.substring(at, end < 0 ? page.length() : end);
     }
 
-    /** The modules an installed copy updates by name: all the build has but the assembly and the sample. */
+    /** The modules an installed copy updates by name: all the build has but the assembly. */
     private static Set<String> modules() throws IOException {
         Set<String> out = on(Files.readString(ROOT.resolve("pom.xml")), "<module>([^<]+)</module>");
         out.remove("application");
-        out.remove("NMOX-Studio-sample");
         return out;
     }
 

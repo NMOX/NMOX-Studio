@@ -25,9 +25,8 @@
 # The catalog must carry exactly the 11 product modules. The aggregator
 # walks session.getAllProjects(), which ignores -pl exclusions, and its
 # updateSiteIncludes filter only applies to nbm-application projects
-# (both verified against the 14.5 mojo) — so the never-shipped
-# NMOX-Studio-sample template lands in the generated catalog and is
-# pruned right here. The gates below fail the build if that drifts.
+# (both verified against the 14.5 mojo) — so a module that is built and
+# not shipped would land in it. The gates below fail the build on that.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -51,17 +50,6 @@ SITE=target/netbeans_site
 CATALOG="$SITE/updates.xml"
 [ -f "$CATALOG" ] || { echo "ERROR: $CATALOG was not generated" >&2; exit 1; }
 
-# Prune the sample template (see the header comment): cut its <module>
-# block out of the catalog, drop its NBM, and regenerate the .gz twin
-# the mojo wrote from the unpruned XML. The end-match is anchored so it
-# cannot eat the closing </module_updates>.
-awk '/<module codenamebase="org.nmox.NMOX.Studio.sample"/ { skip = 1 }
-     !skip { print }
-     skip && $0 == "</module>" { skip = 0 }' "$CATALOG" > "$CATALOG.pruned"
-mv "$CATALOG.pruned" "$CATALOG"
-rm -f "$SITE"/NMOX-Studio-sample-*.nbm
-gzip -c "$CATALOG" > "$CATALOG.gz"
-
 # Gate 1: exactly the 11 product modules, each present by codename.
 for m in branding core ui editor project tools rack infra apiclient dbstudio web3; do
     grep -q "codenamebase=\"org.nmox.NMOX.Studio.${m}\"" "$CATALOG" \
@@ -70,14 +58,7 @@ done
 COUNT=$(grep -c '<module codenamebase=' "$CATALOG")
 [ "$COUNT" -eq 11 ] || { echo "ERROR: expected 11 modules in catalog, found $COUNT" >&2; exit 1; }
 
-# Gate 2: the sample template never ships (matched on its codename so a
-# harmless "sample" in some module description cannot false-positive).
-if grep -q 'NMOX.Studio.sample' "$CATALOG"; then
-    echo "ERROR: NMOX-Studio-sample leaked into the catalog" >&2
-    exit 1
-fi
-
-# Gate 3: on release, every NBM URL is absolute and pinned to this tag.
+# Gate 2: on release, every NBM URL is absolute and pinned to this tag.
 if [ -n "$VERSION" ]; then
     STRAY=$(grep -o 'distribution="[^"]*"' "$CATALOG" \
         | grep -cv "^distribution=\"https://github.com/NMOX/NMOX-Studio/releases/download/v${VERSION}/" || true)

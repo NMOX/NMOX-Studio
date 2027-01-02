@@ -173,4 +173,50 @@ class DeviceFileTest {
     void refusesMalformedJson() {
         assertThat(DeviceFile.read("{not json").problem()).startsWith("not valid JSON");
     }
+
+    /**
+     * Measured on 2027-01-01: each of these loaded in silence, and the device
+     * then did less than its file said. They load still, for a file written
+     * for another version must, and each is told of.
+     */
+    @Test
+    @DisplayName("what a file says and nobody reads is a remark with the key's name, and never a refusal")
+    void notes() {
+        String ports = "\"ports\":[{\"id\":\"go\",\"label\":\"GO\",\"direction\":\"IN\",\"signal\":\"TRIGGER\"},"
+                + "{\"id\":\"done\",\"label\":\"DONE\",\"direction\":\"OUT\",\"signal\":\"TRIGGER\"}],";
+        String go = "{\"label\":\"GO\",\"role\":\"GO\",\"command\":[\"npm\"],%s}";
+        assertThat(noted(ports + "\"buttons\":[" + go.formatted("\"emits\":\"done\"") + "]"))
+                .containsExactly("unknown key \"emits\" in button \"GO\"; did you mean \"emit\"?");
+        assertThat(noted(ports + "\"buttons\":[" + go.formatted("\"triger\":\"go\"") + "]"))
+                .containsExactly("unknown key \"triger\" in button \"GO\"; did you mean \"trigger\"?");
+        assertThat(noted("\"color\":\"#4FC3F7\"," + ONE_BUTTON)).containsExactly("unknown key \"color\"; did you mean \"accent\"?");
+        assertThat(noted("\"Accent\":\"#4FC3F7\"," + ONE_BUTTON)).containsExactly("unknown key \"Accent\"; did you mean \"accent\"?");
+        assertThat(noted("\"homepage\":\"x\"," + ONE_BUTTON)).containsExactly("unknown key \"homepage\"; it is not read");
+        assertThat(noted("\"lcd\":{\"label\":\"S\",\"width\":200}," + ONE_BUTTON))
+                .containsExactly("unknown key \"width\" in the lcd; did you mean \"widthPx\"?");
+        assertThat(noted("\"knobs\":[{\"key\":\"m\",\"label\":\"M\",\"options\":[\"a\"],\"option\":[\"b\"]}]," + ONE_BUTTON))
+                .containsExactly("unknown key \"option\" in knob \"m\"; did you mean \"options\"?");
+        assertThat(noted("\"ports\":[{\"id\":\"d\",\"label\":\"D\",\"direction\":\"OUT\",\"signal\":\"DATA\",\"dir\":\"IN\"}]," + ONE_BUTTON))
+                .containsExactly("unknown key \"dir\" in port \"d\"; it is not read");
+        assertThat(noted(ports + "\"buttons\":[" + go.formatted("\"trigger\":\"go\"")
+                + ",{\"label\":\"TEST\",\"role\":\"QUERY\",\"command\":[\"npm\"],\"trigger\":\"go\"}]"))
+                .containsExactly("buttons \"GO\" and \"TEST\" have the same trigger \"go\"; only \"TEST\" is pressed by it");
+        assertThat(noted(ports + "\"buttons\":[" + go.formatted("\"trigger\":\"go\"") + "," + go.formatted("\"trigger\":\"go\"").replace("GO\",\"role", "B\",\"role") + ","
+                + go.formatted("\"trigger\":\"go\"").replace("GO\",\"role", "C\",\"role") + "]")).as("three of them")
+                .containsExactly("buttons \"GO\", \"B\" and \"C\" have the same trigger \"go\"; only \"C\" is pressed by it");
+        assertThat(noted("\"knobs\":{\"key\":\"m\"}," + ONE_BUTTON)).containsExactly("\"knobs\" is not a list in brackets; it is not read");
+        assertThat(noted("\"ports\":\"none\"," + ONE_BUTTON)).containsExactly("\"ports\" is not a list in brackets; it is not read");
+        assertThat(noted("\"lcd\":\"S\"," + ONE_BUTTON)).containsExactly("\"lcd\" is not an object in braces; it is not read");
+        assertThat(noted("\"units\":\"two\"," + ONE_BUTTON)).containsExactly("\"units\" is not a number; it is not read");
+        assertThat(DeviceFile.read(json(ONE_BUTTON) + " {\"more\":1}").notes()).containsExactly("what stands after the closing brace is not read");
+        assertThat(DeviceFile.read(json(ONE_BUTTON) + "\n\n").notes()).as("an empty line is nothing").isEmpty();
+        assertThat(noted("\"$schema\":\"x\",\"_why\":\"a remark of the author\",\"// todo\":1," + ONE_BUTTON)).isEmpty();
+        assertThat(DeviceFile.read(json("\"emits\":1")).notes()).as("a refusal stands alone").isEmpty();
+    }
+
+    private static java.util.List<String> noted(String body) {
+        DeviceFile.Result read = DeviceFile.read(json(body));
+        assertThat(read.problem()).as(body).isNull();
+        return read.notes();
+    }
 }

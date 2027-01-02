@@ -140,6 +140,7 @@ public final class Agent {
             case "folder" -> onEdt(() -> folder(new File(ask.get(1))));
             case "java" -> List.of(System.getProperty("java.home"));
             case "doubleclick" -> onEdt(() -> doubleClick(ask.get(1), ask.get(2)));
+            case "rows" -> onEdt(() -> rows(ask.get(1)));
             case "editor" -> onEdt(() -> editorAction(ask.get(1), ask.get(2)));
             case "type" -> onEdt(() -> type(ask.get(1), ask.get(2)));
             case "replace" -> onEdt(() -> replace(ask.get(1), ask.get(2), ask.get(3)));
@@ -585,7 +586,49 @@ public final class Agent {
                 }
             }
         }
-        throw new Refused("no tree in " + scope + " shows a row \"" + row + "\"");
+        List<javax.swing.JList<?>> lists = new ArrayList<>();
+        for (Accessible root : roots(scope)) {
+            components((Container) root, c -> {
+                if (c instanceof javax.swing.JList<?> l && l.isShowing()) {
+                    lists.add(l);
+                }
+            });
+        }
+        for (javax.swing.JList<?> list : lists) {
+            for (int i = 0; i < list.getModel().getSize(); i++) {
+                if (rowName(list, i).startsWith(row)) {
+                    list.ensureIndexIsVisible(i);
+                    list.setSelectedIndex(i);
+                    java.awt.Rectangle at = list.getCellBounds(i, i);
+                    mouse(list, at.x + at.width / 2, at.y + at.height / 2, 2);
+                    return List.of();
+                }
+            }
+        }
+        throw new Refused("no tree and no list in " + scope + " shows a row \"" + row + "\"");
+    }
+
+    /** The rows of every list in the scope, by the names a screen reader gives them. */
+    private static List<String> rows(String scope) throws Exception {
+        List<String> rows = new ArrayList<>();
+        for (Accessible root : roots(scope)) {
+            components((Container) root, c -> {
+                if (c instanceof javax.swing.JList<?> list && list.isShowing()) {
+                    for (int i = 0; i < list.getModel().getSize(); i++) {
+                        rows.add(rowName(list, i));
+                    }
+                }
+            });
+        }
+        return rows;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String rowName(javax.swing.JList<?> list, int i) {
+        Component row = ((javax.swing.ListCellRenderer<Object>) list.getCellRenderer()).getListCellRendererComponent(
+                (javax.swing.JList<Object>) list, list.getModel().getElementAt(i), i, false, false);
+        String name = row.getAccessibleContext() == null ? null : row.getAccessibleContext().getAccessibleName();
+        return name == null ? "" : name;
     }
 
     /** An action of the file's own editor, by the name its context menu and its chord know it by. */

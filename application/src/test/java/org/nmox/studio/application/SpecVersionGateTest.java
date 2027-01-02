@@ -108,9 +108,7 @@ class SpecVersionGateTest {
     @Test
     @DisplayName("every source manifest declares the ${spec.version} placeholder, never a hardcoded number")
     void everySourceManifestDeclaresThePlaceholder() throws Exception {
-        // NMOX-Studio-sample rides the same scheme (dev template, not shipped).
         List<String> dirs = new java.util.ArrayList<>(CODENAME_TO_DIR.values());
-        dirs.add("NMOX-Studio-sample");
         for (String dir : dirs) {
             Path mf = Path.of("..", dir, "src", "main", "nbm", "manifest.mf");
             assertThat(mf).as("%s must carry a source manifest", dir).exists();

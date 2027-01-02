@@ -1,0 +1,9 @@
+{
+  "name": "Static site",
+  "description": "One page and its style sheet, no build step",
+  "files": {
+    "index.html": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>{{name}}</title>\n  <link rel=\"stylesheet\" href=\"css/site.css\">\n</head>\n<body>\n  <main>\n    <h1>{{name}}</h1>\n    <p>Change this line and save.</p>\n  </main>\n</body>\n</html>\n",
+    "css/site.css": ":root {\n  color-scheme: light dark;\n  font-family: system-ui, sans-serif;\n  line-height: 1.5;\n}\n\nmain {\n  max-width: 65ch;\n  margin: 4rem auto;\n  padding: 0 1rem;\n}\n",
+    "README.md": "# {{name}}\n\nOpen `index.html`, or press Run.\n"
+  }
+}

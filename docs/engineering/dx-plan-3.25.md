@@ -100,10 +100,10 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | M2 | An agent that still works tomorrow and can act on what it is told | M | M1 | done, 3.24.31 |
 | M3 | The port speaks the client's version, and every client has a page | M | M2 | done, 3.24.31 |
 | M4 | AI help without a key leads to the key, and the local model has a recipe | S | | done, 3.24.31 |
-| X1 | The device loop tells the truth: saved, seen, refused in words | M | | todo |
-| X2 | The extender's pages and examples | M | X1 | todo |
-| X3 | The Java path builds from the page alone | M | | todo |
-| X4 | A door in the app: New Device… | S | X1 | todo |
+| X1 | The device loop tells the truth: saved, seen, refused in words | M | | done, 3.24.32 |
+| X2 | The extender's pages and examples | M | X1 | done, 3.24.32 |
+| X3 | The Java path builds from the page alone | M | | done, 3.24.32 |
+| X4 | A door in the app: New Device… | S | X1 | done, 3.24.32 |
 | E2 | The door shows the product: pictures, a cable, something that moves | L | F3, M2 | todo |
 | E3 | The install line and the release page | M | E1 | todo |
 | E4 | A project to clone for a demo | M | F3 | todo |
@@ -800,8 +800,8 @@ the sender.
   picks a command that exists on three systems.
 - Document the path that needs no registry: the core jar that ships
   inside the installed app, installed into the local Maven repository
-  with its real version. **An idea, not tried:** try it first; if it
-  does not hold, the page says "clone and install" plainly, at the top.
+  with its real version. Tried on 2027-01-01, and it holds, under the
+  version `installed`: the NBM asks for the real release.
 - A "try it" section: a throwaway `--userdir`, the module loaded, the
   debugger attached.
 - Publishing `core` to a public registry is decision 16.

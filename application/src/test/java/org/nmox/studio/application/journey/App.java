@@ -329,6 +329,29 @@ final class App implements AutoCloseable {
         }
     }
 
+    /** The program once more with {@code --reload}: it hands the module to the app that runs over the same user directory, and ends. */
+    void reload(Path jar, Path log) throws IOException, InterruptedException {
+        Path home = work.resolve("home");
+        List<String> command = command(folder.resolve("bin").resolve(windows() ? "nmoxstudio64.exe" : "nmoxstudio"), work, home);
+        command.add("-J-Xbootclasspath/a:" + agentJar);
+        if (jdk != null) {
+            command.addAll(List.of("--jdkhome", jdk.toString()));
+        }
+        command.addAll(List.of("--reload", jar.toString()));
+        ProcessBuilder pb = new ProcessBuilder(command);
+        pb.environment().clear();
+        pb.environment().putAll(environment(System.getenv(), home, work.resolve("tools")));
+        if (jdk == null) {
+            pb.environment().remove("JAVA_HOME");
+        }
+        Process program = pb.directory(home.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        if (!program.waitFor(90, TimeUnit.SECONDS)) {
+            program.descendants().forEach(ProcessHandle::destroyForcibly);
+            program.destroyForcibly();
+            throw new Failed("--reload did not end: " + Files.readString(log));
+        }
+    }
+
     /** Asks the app to end as File, Exit does, and says how it went. */
     boolean exits() throws IOException, InterruptedException {
         takeCensus();

@@ -516,11 +516,12 @@ The laws stay with the host, not your file: **workspace trust gates the
 first spawn in a project exactly as it does for a built-in**, the button
 role picks its colour, and ports are checked against the same lexicon.
 The format refuses what it cannot read honestly — a shell line, a tool
-named by path, an unknown variable — and skips that file whole with the
-reason in the IDE log, so a device on your shelf always does what its
-label says. See [device-files.md](device-files.md) for the reference and
+named by path, an unknown variable — and skips that file whole. The
+shelf names it with the reason, and a double click opens it, so a device on
+your shelf always does what its label says. To begin, press **New Device…**
+under the shelf: it writes one that works and opens it for you to change. See [device-files.md](device-files.md) for the reference and
 [Write your own device](tutorials/your-own-device.md) for a walkthrough;
-for devices that need real state (custom painting, polling, long-lived
+for devices that need real state (polling, long-lived
 connections) the Java [Device SPI](device-spi.md) is still there.
 
 **Quality gates** turn "looks done" into "is done":

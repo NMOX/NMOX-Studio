@@ -133,6 +133,7 @@ rack.service.GitStatusLine.static | captured 1 | the balloon's click asks about 
 rack.service.RackService.new | captured 1 | "stop what runs?" is asked by the project change itself
 rack.service.RackService.offerResume | guarded 1 | Resume stays up; its click compares the project whose session it was, and the trust question after it does too
 
+rack.ui.PalettePanel.makeDevice | display 1 | a balloon without a click; the folder of devices is the person's and not the project's
 rack.ui.RackPanel.resetDialogs | captured 1 | a cable is made between the two devices of the dialog, and Rack.connect refuses one that has left
 rack.ui.RackPanel.static | captured 1 | a cable is made between the two devices of the dialog, and Rack.connect refuses one that has left
 rack.ui.controls.LcdDisplay.resetPrompter | captured 1 | the text goes to the display that was pressed

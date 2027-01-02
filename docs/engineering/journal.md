@@ -20,6 +20,29 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-02: v3.24.32
+
+Packages X1 to X4 of the developer-experience plan.
+
+1. **Our own pages were right and the product was not.** Three pages said that a
+   saved device file appears within a second. It appeared when somebody typed in
+   the search field. A page that promises a time needs a test that waits for it
+   and touches nothing.
+2. **A good reason in the log is no reason.** The sentences for a refused file were
+   already good, and they stood where nobody looks who needs one. The work was to
+   move them, not to write them.
+3. **The table of refusals was read by a test, and the first run found that the
+   file's own judge lets two of its rows pass.** The catalogue refuses them, one
+   step later. Both are true on the shelf; a page that says "refused" is checked
+   the way the shelf decides, not the way one class does.
+4. **The library the plugin page needs lay in the installed app all along.** The
+   plan called it an idea that nobody had tried. It took one command, and it gives
+   the plugin the real number of the release, which the source tree never did.
+5. **Three of our own devices said "only on success" and pulsed after a failure.**
+   The signal carries how the run ended, and no device that receives one reads it.
+   A word that says more than the format can say is a missing word of the format:
+   `emitOk` took ten lines, and the pages became true without a change.
+
 ## 2027-01-02: v3.24.31
 
 Packages M2, M3 and M4 of the developer-experience plan.

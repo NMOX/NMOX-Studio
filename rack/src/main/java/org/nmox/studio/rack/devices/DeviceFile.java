@@ -9,6 +9,7 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 import org.nmox.studio.core.spi.device.DeviceCategory;
 import org.nmox.studio.core.spi.device.DeviceFace;
 import org.nmox.studio.core.spi.device.PortSpec;
@@ -89,14 +90,21 @@ public final class DeviceFile {
      * A button and what it does. A STOP-role button stops the running
      * process and needs no command; every other role runs one.
      *
-     * @param emit    an OUT trigger port pulsed on exit, or null
+     * @param emit    an OUT trigger port pulsed on exit, however it ended, or null
+     * @param emitOk  one pulsed only when the command worked, or null
+     * @param emitFail one pulsed only when it failed, or null
      * @param trigger an IN trigger port that presses this button, or null
      */
     public record Button(String label, DeviceFace.ButtonRole role, List<String> command,
-            String emit, String trigger) { }
+            String emit, String emitOk, String emitFail, String trigger) { }
 
-    /** The device, or the reason it was refused — never both. */
-    public record Result(DeviceFile device, String problem) {
+    /** The device, or the reason it was refused — never both. {@code notes} is what the file says and nobody reads. */
+    public record Result(DeviceFile device, String problem, List<String> notes) {
+
+        Result(DeviceFile device, String problem) {
+            this(device, problem, List.of());
+        }
+
         public boolean ok() {
             return device != null;
         }
@@ -179,7 +187,8 @@ public final class DeviceFile {
             String t = token;
             for (String key : varsIn(token)) {
                 String value = knobValue.apply(key);
-                t = t.replace("{{" + key + "}}", value == null ? "" : value);
+                t = t.replaceAll("\\{\\{\\s*" + java.util.regex.Pattern.quote(key) + "\\s*\\}\\}",
+                        java.util.regex.Matcher.quoteReplacement(value == null ? "" : value));
             }
             out.add(t);
         }
@@ -211,8 +220,11 @@ public final class DeviceFile {
      */
     public static Result read(String json) {
         JSONObject o;
+        List<String> notes;
         try {
-            o = new JSONObject(json);
+            JSONTokener text = new JSONTokener(json);
+            o = new JSONObject(text);
+            notes = DeviceNotes.of(o, text.nextClean() == 0 ? "" : "more");
         } catch (JSONException ex) {
             return new Result(null, "not valid JSON (" + ex.getMessage() + ")");
         }
@@ -397,10 +409,14 @@ public final class DeviceFile {
                 }
             }
 
-            String emit = b.optString("emit", "").trim();
-            if (!emit.isEmpty() && !outTriggers.contains(emit)) {
-                return new Result(null, "button \"" + label + "\" emits \"" + emit
-                        + "\", which is not a declared OUT TRIGGER port");
+            java.util.Map<String, String> emits = new java.util.HashMap<>();
+            for (String when : List.of("emit", "emitOk", "emitFail")) {
+                String emit = b.optString(when, "").trim();
+                if (!emit.isEmpty() && !outTriggers.contains(emit)) {
+                    return new Result(null, "button \"" + label + "\" emits \"" + emit
+                            + "\", which is not a declared OUT TRIGGER port");
+                }
+                emits.put(when, emit.isEmpty() ? null : emit);
             }
             String trigger = b.optString("trigger", "").trim();
             if (!trigger.isEmpty() && !inTriggers.contains(trigger)) {
@@ -408,7 +424,7 @@ public final class DeviceFile {
                         + "\", which is not a declared IN TRIGGER port");
             }
             buttons.add(new Button(label, role, command,
-                    emit.isEmpty() ? null : emit, trigger.isEmpty() ? null : trigger));
+                    emits.get("emit"), emits.get("emitOk"), emits.get("emitFail"), trigger.isEmpty() ? null : trigger));
         }
 
         JSONObject lcd = o.optJSONObject("lcd");
@@ -422,6 +438,6 @@ public final class DeviceFile {
         }
 
         return new Result(new DeviceFile(id, title, tagline, accent, category, units,
-                unitsDeclared, usage, ports, knobs, buttons, lcdLabel, lcdWidth), null);
+                unitsDeclared, usage, ports, knobs, buttons, lcdLabel, lcdWidth), null, notes);
     }
 }

@@ -6,6 +6,10 @@ files at build time, so every install's shelf already holds all six.
 Open the Task Rack and search for any of them — nothing to copy,
 nothing to enable.
 
+Four more are in [`../community/devices.d/`](../community/devices.d/). Those
+are on no shelf until you copy them, so they are the ones to try when you
+want to see a device appear.
+
 These files are also the perfect starting points for your own devices:
 copy one into `~/.nmox/devices.d/`, change its `id`, and edit away —
 the shelf picks up your version within a second, no restart. (A user

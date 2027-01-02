@@ -1,0 +1,61 @@
+{
+  "id": "com.nmox.community.terraform-plan",
+  "title": "SURVEYOR",
+  "tagline": "terraform plan, never apply",
+  "category": "SHIP",
+  "accent": "#B58BE0",
+  "usage": "PLAN shows what Terraform would change and asks for nothing; CHECK validates the files. There is no APPLY here on purpose.\nPatch OK into PREFLIGHT: it pulses only when the plan worked, so after a plan that failed no release begins.",
+  "ports": [
+    {
+      "id": "plan",
+      "label": "PLAN",
+      "direction": "IN",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "ok",
+      "label": "OK",
+      "direction": "OUT",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "out",
+      "label": "OUT",
+      "direction": "OUT",
+      "signal": "DATA"
+    }
+  ],
+  "buttons": [
+    {
+      "label": "INIT",
+      "role": "MUTATE",
+      "command": [
+        "terraform",
+        "init",
+        "-input=false",
+        "-no-color"
+      ]
+    },
+    {
+      "label": "CHECK",
+      "role": "QUERY",
+      "command": [
+        "terraform",
+        "validate",
+        "-no-color"
+      ]
+    },
+    {
+      "label": "PLAN",
+      "role": "QUERY",
+      "command": [
+        "terraform",
+        "plan",
+        "-input=false",
+        "-no-color"
+      ],
+      "trigger": "plan",
+      "emitOk": "ok"
+    }
+  ]
+}

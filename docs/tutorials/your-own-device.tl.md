@@ -21,8 +21,11 @@ NetBeans plugin. Ito ang isa pang paraan.
 mkdir -p ~/.nmox/devices.d
 ```
 
-Iyan ang buong hakbang ng pag-install. Binabasa ng rack ang folder kapag
-kinakailangan, kaya walang anumang kailangang i-restart.
+Iyan ang buong hakbang ng pag-install. Habang nasa screen ang Rack ng
+Gawain, tinitingnan nito ang folder bawat segundo, kaya walang anumang
+kailangang i-restart. Kung walang terminal: ang **Bagong Device…** sa ilalim
+ng istante ang gumagawa ng folder at nagsusulat dito ng unang device, sa
+Windows din.
 
 ## 2. Isulat ang kagamitan
 
@@ -106,11 +109,12 @@ I-edit ang file at palitan ang command ng isang may pipe:
 I-save, at *nawawala* ang COUNTER sa istante. Iyan ang format na tumatanggi
 sa isang shell line: ang command ay isang argv array, upang ang mambabasa —
 ikaw, anim na buwan mula ngayon, o kasamahang sinusuri ang file — ay
-makakita nang eksakto kung ano ang tatakbo. Sinasabi ng log ng IDE kung aling
-file ang nilaktawan at bakit:
+makakita nang eksakto kung ano ang tatakbo. Nasa pinakaitaas ng istante ang
+pangalan ng file at ang dahilan, at binubuksan ng dobleng pag-click sa hanay
+na iyon ang file:
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
@@ -120,22 +124,25 @@ o isang `usage` na iisang linya: nilalaktawan nang buo ang file sa halip na
 ikarga nang kalahati, dahil ang kagamitang nagsisinungaling ang label ay mas
 masama kaysa walang kagamitan.
 
+Ang COUNTER na nasa riles na ay nananatili kung paano ito ikinabit; alisin
+ito at ikabit muli para makuha ang sinasabi ng file ngayon.
+
 ## Ang iyong natutunan
 
-- Ang kagamitan ay isang **file**: `~/.nmox/devices.d/*.json`, binabasa kapag
-  kinakailangan, walang restart, walang build.
+- Ang kagamitan ay isang **file**: `~/.nmox/devices.d/*.json`, binabasa
+  habang nasa screen ang rack, walang restart, walang build.
 - Nagiging `{{variables}}` ang mga knob; pumipili ng kulay ang mga role;
   ginagawang nakakabit ito ng mga port at nababasa ang output nito.
 - **Iniingatan ng punong-abala ang mga batas** — tiwala sa workspace sa bawat
   pagsisimula ng proseso, ang batas ng kulay, ang talasalitaan ng mga port,
   ang batas ng istante — kaya ang file ng kagamitan ay hindi makapagpahayag ng
   command na walang bantay o ng pulang GO kahit tangkain.
-- Malakas sa log ang mga pagtanggi at ganap sa bisa.
+- Sinasabi sa istante ang mga pagtanggi, kasama ang pangalan ng file, at
+  ganap sa bisa.
 
 ## Susunod
 
 - [device-files.md](../device-files.md) — ang buong sanggunian
 - [Ang Rack ng Gawain](the-task-rack.tl.md) — pagkakabit, mga tarangkahan, at mga preset
 - [device-spi.md](../device-spi.md) — ang Java SPI, para sa mga kagamitang
-  nangangailangan ng tunay na kalagayan: sariling pagpipinta, polling,
-  pangmatagalang koneksyon
+  nangangailangan ng tunay na kalagayan: polling, pangmatagalang koneksyon

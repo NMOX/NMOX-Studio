@@ -13,18 +13,23 @@ import org.openide.util.lookup.ServiceProvider;
 
 /**
  * A third-party rack device, exactly as docs/device-spi.md describes:
- * CHECK runs the host's uptime command, the load line lands on the LCD,
+ * CHECK asks the system how long it has been up, the answer lands on the LCD,
  * and OK fires onward so it chains like any built-in.
  */
 @ServiceProvider(service = DeviceExtension.class)
 public class UptimeDeviceExtension implements DeviceExtension {
+
+    /** A command is a list of words, and Windows has no uptime. */
+    private static final List<String> COMMAND = System.getProperty("os.name").startsWith("Windows")
+            ? List.of("powershell", "-NoProfile", "-Command", "'up since ' + (Get-CimInstance Win32_OperatingSystem).LastBootUpTime")
+            : List.of("uptime");
 
     @Override
     public DeviceDescriptor descriptor() {
         return new DeviceDescriptor(
                 "com.example.uptime", "UPTIME", "Host uptime & load on a button",
                 new Color(110, 190, 160), DeviceCategory.OBSERVE,
-                "CHECK runs uptime and shows the load line on the LCD.\n"
+                "CHECK asks the system how long it has been up and shows the answer on the LCD.\n"
                         + "Patch OK onward to chain, or CHECK from a TEMPO tick for a clock.",
                 1,
                 List.of(new PortSpec("check", "CHECK", PortSpec.Direction.IN, PortSpec.Signal.TRIGGER),
@@ -38,7 +43,7 @@ public class UptimeDeviceExtension implements DeviceExtension {
         DeviceFace.ButtonHandle check = face.button("CHECK", DeviceFace.ButtonRole.QUERY);
         Runnable run = () -> {
             eye.setOn(true);
-            services.exec(List.of("uptime"),
+            services.exec(COMMAND,
                     line -> screen.setText(line.strip()),
                     code -> {
                         eye.setOn(false);

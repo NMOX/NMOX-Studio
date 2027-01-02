@@ -13,7 +13,7 @@
   "buttons": [
     { "label": "FSCK", "role": "QUERY",
       "command": ["git", "fsck", "--no-progress"],
-      "emit": "done" },
+      "emitOk": "done" },
     { "label": "GC", "role": "MUTATE",
       "command": ["git", "gc"],
       "trigger": "gc" }
