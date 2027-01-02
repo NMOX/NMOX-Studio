@@ -305,7 +305,7 @@ public final class LearningSpace {
             String how = repl
                     ? "press **INSTALL** on the REPL device and NMOX Studio runs it for "
                             + "you, streamed onto the REPL screen"
-                    : "drop it into the **SOLDER** device and press GO — NMOX Studio runs "
+                    : "drop it into the **SOLDER** device and press RUN — NMOX Studio runs "
                             + "it for you and streams the output to MONITOR";
             sb.append("\n\n---\n\n## Install\n\nIf the tool isn't found when you start the "
                     + "space, ").append(how).append(". No terminal needed — this is the exact "
@@ -380,7 +380,7 @@ public final class LearningSpace {
         return line.toString();
     }
 
-    /** REPL spaces get a seeded REPL; run spaces get SOLDER → MONITOR. */
+    /** REPL spaces get a seeded REPL; run spaces get SOLDER → MONITOR; a page gets what every static site gets: IGNITION serves it, and the Browser opens it. */
     static void wire(Rack rack, LearningCatalog.Space space) {
         LearningCatalog.Driver driver = space.driver();
         String command = commandLine(driver.command());
@@ -389,6 +389,8 @@ public final class LearningSpace {
                     "command", command,
                     "snippets", String.join("\n", driver.snippets()),
                     "install", installHint(space)));
+        } else if (driver.kind() == LearningCatalog.DriverKind.PAGE) {
+            StarterRacks.STATIC.accept(rack);
         } else {
             RackDevice solder = RackPresets.add(rack, DeviceType.CMD,
                     Map.of("command", command));

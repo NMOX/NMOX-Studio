@@ -211,7 +211,7 @@ class WaitingIntelligenceTest {
         assertThat(WaitingIntelligence.names(project)).isEmpty();
         file(project, "settings.toml");
         ServerTrust.windows = () -> true;
-        assertThat(WaitingIntelligence.names(project)).as("on Windows two readers wait; the second goes by its own name").containsExactly("Go", "taplo");
+        assertThat(WaitingIntelligence.names(project)).as("on Windows two readers wait").containsExactly("Go", "TOML");
         ServerTrust.windows = () -> false;
 
         file(project, "src/main.rs");
@@ -263,7 +263,7 @@ class WaitingIntelligenceTest {
             assertThat(LanguageServerCatalog.forBinary(binary)).as(binary + " has a name to be listed by").isNotNull();
             assertThat(launchers).as(binary + " is a server some provider starts")
                     .containsAnyOf("List.of(\"" + binary + "\"", "launchNpm(lookup, \"" + binary + "\"",
-                            "ServerTrust.refuses(\"" + binary + "\"");
+                            "ServerTrust.refuses(\"" + binary + "\"", "onItsTypeScript(lookup, \"" + binary + "\"");
         }
         for (String binary : WaitingIntelligence.FOUND_FIRST) {
             assertThat(WaitingIntelligence.ALWAYS).as("a found-first server is one of the table's").containsValue(binary);

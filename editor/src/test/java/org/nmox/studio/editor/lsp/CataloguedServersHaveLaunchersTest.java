@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -67,6 +69,25 @@ class CataloguedServersHaveLaunchersTest {
                 .as("the Language Servers panel renders a row and an install for each of these, "
                         + "and nothing launches them")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("every server a launcher names has a row, so a missing one is told of with a command that installs it")
+    void everyLauncherHasARow() throws Exception {
+        List<String> nameless = new ArrayList<>();
+        int asked = 0;
+        String source = providerSource();
+        for (String call : List.of("launchNpm\\(lookup,\\s*\"([^\"]+)\"", "provide\\(lookup,\\s*List\\.of\\(\"([^\"]+)\"", "reported\\([^;]*,\\s*\"([^\"]+)\"\\);")) {
+            Matcher named = Pattern.compile(call).matcher(source);
+            while (named.find()) {
+                asked++;
+                if (LanguageServerCatalog.forBinary(named.group(1)) == null) {
+                    nameless.add(named.group(1));
+                }
+            }
+        }
+        assertThat(asked).isGreaterThan(40);
+        assertThat(nameless).as("the notice would say 'install X and put it on your PATH', and X is mostly no package").isEmpty();
     }
 
     @Test

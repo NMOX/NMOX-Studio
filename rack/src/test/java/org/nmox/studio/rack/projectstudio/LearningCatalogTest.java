@@ -30,8 +30,13 @@ class LearningCatalogTest {
     @DisplayName("Every space can actually be launched: command, files, tutorial")
     void everySpaceIsLaunchable() {
         for (LearningCatalog.Space s : LearningCatalog.all()) {
-            assertThat(s.driver().command())
-                    .as("%s has a non-empty launch command", s.slug()).isNotEmpty();
+            boolean page = s.driver().kind() == LearningCatalog.DriverKind.PAGE;
+            assertThat(s.driver().command().isEmpty())
+                    .as("%s names a command, unless the IDE serves its page", s.slug()).isEqualTo(page);
+            assertThat(s.install().isEmpty() || !page)
+                    .as("%s asks for nothing to be installed when nothing is needed", s.slug()).isTrue();
+            assertThat(!page || s.files().stream().anyMatch(f -> f.path().equals("index.html")))
+                    .as("%s has the page that is served", s.slug()).isTrue();
             assertThat(s.files())
                     .as("%s ships at least one sample file", s.slug()).isNotEmpty();
             assertThat(s.tutorial())
@@ -115,6 +120,15 @@ class LearningCatalogTest {
                 .as("driver snippets").isInstanceOf(UnsupportedOperationException.class);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> first.install().put("os", "cmd"))
                 .as("install map").isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @DisplayName("a page starts nothing, so a command beside it is not looked for on this computer")
+    void aPageHasNoCommand() {
+        List<LearningCatalog.Space> spaces = LearningCatalog.parse(new org.json.JSONObject(
+                "{\"spaces\":[{\"slug\":\"x\",\"name\":\"X\",\"category\":\"language\","
+                + "\"driver\":{\"kind\":\"page\",\"command\":[\"npx\"]}}]}"));
+        assertThat(spaces.get(0).driver().command()).isEmpty();
     }
 
     @Test

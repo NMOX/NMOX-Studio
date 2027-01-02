@@ -1373,7 +1373,9 @@ which opens with the session.
 The **INSPECTOR** rack device is a different tool for a different job: it
 starts your program with a debug port open (`node --inspect`, `dlv`,
 `debugpy`) and prints the endpoint, so you can attach an external client
-like chrome://inspect. Use the editor action for breakpoints in NMOX
+like chrome://inspect. A Python project runs in its own environment; where
+that one has no `debugpy`, the output names the command that puts it there.
+Use the editor action for breakpoints in NMOX
 Studio; use INSPECTOR when something else does the debugging.
 
 A debug session follows your program's children too. A
@@ -3178,6 +3180,11 @@ keeps a chord in that profile too.
 
 ## 11. Learning Spaces
 
+**File ▸ New Learning Space…** opens with *Your First Web Page*. It and the
+other lessons that are one page need no tool to show it: press **IGNITE** on
+IGNITION, and NMOX Studio serves the page and opens it in the Browser tab. The
+lesson on indented Sass needs the `sass` compiler, and says how to get it.
+
 Some spaces **check your work**: pick a space with checkpoints (Your
 First Web Page, Go, Rust, Playwright today) and **File ▸ Check My
 Work** verifies the exercises for real — file claims checked
@@ -3282,6 +3289,13 @@ IDE.
   and the install command for anything missing.
 - **Missing language server / missing tool**: the IDE tells you the
   command to run (or offers to run it), never a bare failure.
+- **An error stays underlined though it is mended**: files that a `git
+  checkout`, a generator or an agent changed are told to the language servers
+  about two seconds later, and the errors in your open file follow. What lies
+  in `node_modules`, a hidden folder, or a `build`, `dist`, `out`, `target` or
+  `coverage` outside `src` is not watched, nor is another project's folder. Three
+  servers do not listen, Vue's, Astro's and Ruby's Solargraph: close the file
+  and open it again.
 - **TypeScript 7** (the Go port, and what `npm install typescript`
   gives today) ships no tsserver, so typescript-language-server cannot
   use it. The editor starts TypeScript 7's own language server instead:

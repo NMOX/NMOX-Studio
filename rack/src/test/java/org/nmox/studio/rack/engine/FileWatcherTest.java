@@ -101,6 +101,21 @@ class FileWatcherTest {
     }
 
     @Test
+    @DisplayName("a folder called build or target is a person's own below src, and a build's anywhere else")
+    void plainWords() throws Exception {
+        Path own = Files.createDirectories(projectDir.resolve("src/main/build"));
+        Path made = Files.createDirectories(projectDir.resolve("build"));
+        Path modules = Files.createDirectories(projectDir.resolve("src/node_modules"));
+        Path web = Files.createDirectories(projectDir.resolve("web/dist"));
+        FileWatcher polled = new FileWatcher(projectDir.toFile(), 200, null, changed -> { });
+        polled.baseline();
+        for (Path folder : java.util.List.of(own, made, web, modules)) {
+            Files.writeString(folder.resolve("s.ts"), "x");
+        }
+        assertThat(polled.poll(true)).containsExactly(own.resolve("s.ts"));
+    }
+
+    @Test
     @DisplayName("a project opened through a link is watched, and a folder linked from it is not (3.24.26)")
     void links() throws Exception {
         Path real = Files.createDirectory(projectDir.resolve("real"));

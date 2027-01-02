@@ -51,7 +51,9 @@ import org.openide.util.RequestProcessor;
  * <li>It tells the server it can be asked to ask again
  * ({@code workspace/diagnostic/refresh}), answers that request itself,
  * and asks again: this is how an {@code npm install} that finishes, or a
- * {@code tsconfig.json} that changes, clears errors with no keystroke.</li>
+ * {@code tsconfig.json} that changes, clears errors with no keystroke.
+ * When the server is told of a file that another program changed
+ * ({@link ChangedOutside}), every open document is asked about again.</li>
  * </ul>
  *
  * <p>Smaller repairs ride the same pass, each measured against
@@ -221,6 +223,10 @@ final class PullDiagnostics {
         boolean done = contains(body, "\"shutdown\"") || contains(body, "\"exit\"");
         boolean doc = contains(body, "/didOpen\"") || contains(body, "/didChange\"")
                 || contains(body, "/didSave\"") || contains(body, "/didClose\"");
+        if (contains(body, "\"" + ChangedOutside.METHOD + "\"")) {
+            observed(ChangedOutside.METHOD, "");
+            return body;
+        }
         if (!init && !done && !doc) {
             return body;
         }
@@ -296,7 +302,7 @@ final class PullDiagnostics {
                     mark(uri);
                     delay = OPEN_MILLIS;
                 }
-                case "textDocument/didChange", "textDocument/didSave" -> {
+                case "textDocument/didChange", "textDocument/didSave", ChangedOutside.METHOD -> {
                     // the changed document first, then the ones its edit may have broken
                     mark(uri);
                     for (String other : open) {

@@ -46,11 +46,11 @@ class CataloguedServersTest {
     @DisplayName("a server the editor starts but the install catalog does not list is known, without a name or a hint")
     void launchedButUncatalogued() {
         CataloguedServers.onPath = b -> false;
-        ServerCatalog.Server yaml = servers.server("yaml-language-server", null);
-        assertThat(yaml).as("launched by YamlServer, held by the trust ledger").isNotNull();
-        assertThat(yaml.language()).isNull();
-        assertThat(yaml.install()).isNull();
-        assertThat(yaml.installed()).isFalse();
+        ServerCatalog.Server second = servers.server("phpactor", null);
+        assertThat(second).as("PHP's second choice, held by the trust ledger").isNotNull();
+        assertThat(second.language()).isNull();
+        assertThat(second.install()).isNull();
+        assertThat(second.installed()).isFalse();
     }
 
     @Test

@@ -24,6 +24,7 @@ cobc	brew install gnucobol	sudo apt install gnucobol	see gnucobol.sourceforge.io
 coffee	npm install -g coffeescript	npm install -g coffeescript	npm install -g coffeescript
 composer	brew install composer	sudo apt install composer	see getcomposer.org/download
 crystal	brew install crystal	sudo apt install crystal	winget install -e --id CrystalLang.Crystal
+crystalline	brew install crystalline	see github.com/elbywan/crystalline	see github.com/elbywan/crystalline
 cwebp	brew install webp	sudo apt install webp	winget install -e --id Google.Libwebp
 dart	brew install dart-sdk	see dart.dev/get-dart	winget install -e --id Google.DartSDK
 deno	brew install deno	see docs.deno.com/runtime/getting_started/installation	winget install -e --id DenoLand.Deno
@@ -95,6 +96,7 @@ sui	brew install sui	see docs.sui.io	see docs.sui.io
 svelteserver	npm install -g svelte-language-server	npm install -g svelte-language-server	npm install -g svelte-language-server
 swift	xcode-select --install	see swift.org/install	winget install -e --id Swift.Toolchain
 swipl	brew install swi-prolog	sudo apt install swi-prolog	winget install -e --id SWI-Prolog.SWI-Prolog
+taplo	brew install taplo	cargo install taplo-cli --locked --features lsp	cargo install taplo-cli --locked --features lsp
 tclsh	brew install tcl-tk	sudo apt install tcl	winget install -e --id Magicsplat.TclTk
 tsc	npm install -g typescript	npm install -g typescript	npm install -g typescript
 v	brew install vlang	see vlang.io	see vlang.io

@@ -58,6 +58,45 @@ class ProjectPythonTest {
     }
 
     @Test
+    @DisplayName("a package is installed into this very Python: by its own pip, and by uv where uv left pip out")
+    void installs() throws Exception {
+        String with = environment(project, ".venv", "bin/python3", "bin/pip").resolve("bin/python3").toString();
+        assertThat(ProjectPython.installs("debugpy", with, false, false)).isEqualTo(with + " -m pip install debugpy");
+        Path bare = environment(project, "venv", "bin/python3");
+        String without = bare.resolve("bin/python3").toString();
+        assertThat(ProjectPython.installs("debugpy", without, false, false)).as("made with --without-pip")
+                .isEqualTo(without + " -m ensurepip && " + without + " -m pip install debugpy");
+        Files.writeString(bare.resolve("pyvenv.cfg"), "home = /usr/bin\nuv = 0.9.1\n");
+        assertThat(ProjectPython.installs("debugpy", without, false, false)).isEqualTo("uv pip install --python " + without + " debugpy");
+        assertThat(ProjectPython.installs("debugpy", "/usr/bin/python3", true, false))
+                .as("no environment").isEqualTo("/usr/bin/python3 -m pip install --user --break-system-packages debugpy");
+        Path other = environment(Files.createDirectories(work.resolve("my shop")), "venv", "Scripts/python.exe");
+        String spaced = other.resolve("Scripts/python.exe").toString();
+        assertThat(ProjectPython.installs("debugpy", spaced, false, true))
+                .isEqualTo("& \"" + spaced + "\" -m ensurepip ; & \"" + spaced + "\" -m pip install debugpy");
+        Files.writeString(other.resolve("pyvenv.cfg"), "uv = 0.9.1\n");
+        assertThat(ProjectPython.installs("debugpy", spaced, false, true)).isEqualTo("uv pip install --python \"" + spaced + "\" debugpy");
+    }
+
+    @Test
+    @DisplayName("a Python that a package manager owns is known by the file beside its library, through a link too")
+    void managed() throws Exception {
+        Path bin = Files.createDirectories(work.resolve("usr/bin"));
+        Path python = Files.writeString(bin.resolve("python3.13"), "");
+        assertThat(ProjectPython.isManaged(python.toString())).isFalse();
+        Files.writeString(Files.createDirectories(work.resolve("usr/lib/python3.13")).resolve("EXTERNALLY-MANAGED"), "[externally-managed]\n");
+        assertThat(ProjectPython.isManaged(python.toString())).isTrue();
+        assertThat(ProjectPython.isManaged("python3")).as("no folder to look beside").isFalse();
+        if (!org.openide.util.BaseUtilities.isWindows()) {
+            Path link = Files.createSymbolicLink(Files.createDirectories(work.resolve("opt/bin")).resolve("python3"), python);
+            assertThat(ProjectPython.isManaged(link.toString())).isTrue();
+            Path own = environment(project, ".venv", "bin/pip");
+            Files.createSymbolicLink(own.resolve("bin/python3"), python);
+            assertThat(ProjectPython.isManaged(own.resolve("bin/python3").toString())).as("an environment is the person's").isFalse();
+        }
+    }
+
+    @Test
     @DisplayName("Windows keeps the programs in Scripts")
     void windows() throws Exception {
         environment(project, ".venv", "Scripts/python.exe", "Scripts/pytest.exe");

@@ -20,6 +20,28 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-02: v3.24.36
+
+Ledger 201, 193 and half of 195.
+
+1. **The picture showed what no test asked.** A journey about a lesson was
+   photographed, and in the corner of the picture stood a notice that told a
+   newcomer to install a name npm does not know. Fifteen servers had a launcher
+   and no row in the list of what can be installed. A test had held the
+   opposite as known: "known, without a name or a hint".
+2. **What the protocol offers is not what servers do with it.** The one word for
+   this case helps six of fourteen servers. Three more look again only when a
+   file is saved, three never, and two had looked by themselves. Written from the specification alone it would
+   have shipped as done.
+3. **To announce an ability takes one away.** With "I can watch files for you"
+   TypeScript 7, which looks by itself on a Mac, stopped looking.
+4. **A word of ours on somebody else's stream must never make them wait.** The
+   client answers a server on the thread that reads the server. Where a large
+   message of ours held the stream, neither side read any more, for good. The
+   review found it with 2,000 files, and every test had fewer. And its probes,
+   run again on the cure, found that the cure for another point took 2 ms a file:
+   asking a Mac for a file's true name lists every folder above it.
+
 ## 2027-01-02: v3.24.35
 
 Packages R1 and R2 of the developer-experience plan.

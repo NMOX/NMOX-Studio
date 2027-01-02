@@ -58,8 +58,8 @@ The `driver` object:
 
 | Field | Required | Type | Meaning |
 |---|---|---|---|
-| `kind` | no | string | `"repl"` (default) or `"run"`. REPL spaces get a rack REPL device pre-seeded with the command; run spaces get a SOLDER command wired to a MONITOR. |
-| `command` | **yes** | array of strings | The command tokens. For REPLs, include the force-interactive flag (`python3 -i -q`, `node -i`) — interpreters that buffer piped stdin hang without it. The first token is what the picker probes for on PATH (a token containing `/` or `\` is not probed — it can't exist before generation). |
+| `kind` | no | string | `"repl"` (default), `"run"` or `"page"`. REPL spaces get a rack REPL device pre-seeded with the command; run spaces get a SOLDER command wired to a MONITOR. A page is served by NMOX Studio itself and opened in the Browser tab (since 3.24.36), so the space needs no tool: leave `command` and `install` out. |
+| `command` | for `repl` and `run` | array of strings | The command tokens. For REPLs, include the force-interactive flag (`python3 -i -q`, `node -i`) — interpreters that buffer piped stdin hang without it. The first token is what the picker probes for on PATH (a token containing `/` or `\` is not probed — it can't exist before generation). |
 | `prompt` | for REPLs | string | The interpreter's prompt text (e.g. `">>>"`), shown in the tutorial. |
 | `snippets` | no | array of strings | Starter expressions loaded behind the REPL's HINTS button. |
 
@@ -98,7 +98,7 @@ this exact space).
         { "path": "hello.zig",
           "content": "const std = @import(\"std\");\npub fn main() !void {\n    std.debug.print(\"Hello, Zig!\\n\", .{});\n}\n" }
       ],
-      "tutorial": "# Zig\n\nPress GO to run hello.zig.",
+      "tutorial": "# Zig\n\nPress RUN to run hello.zig.",
       "blurb.de": "Handbetriebener Speicher ohne Fußangeln."
     }
   ]

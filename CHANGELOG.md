@@ -4,6 +4,44 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.36] - 2027-01-02
+
+**Switch a branch, and the errors in the file you have open are the ones of
+that branch.** A `git checkout`, a generator or an AI agent changes files behind
+the editor's back, and the language server was told nothing of it. An error that
+was mended that way stayed underlined until you typed.
+
+### Added
+
+- **Your first web page needs nothing installed.** *File ▸ New Learning Space…*
+  opens with it, and it asked for Node only to show the page. NMOX Studio serves
+  the eight lessons of that kind itself now, and the page opens in the Browser
+  tab. A lesson of your own can do the same with `"kind": "page"`.
+- **How to get the language server for HTML, JSON, YAML, TOML, CSS, Dockerfile,
+  shell, Astro, GraphQL and Prisma files**, and for Crystal, Perl, R, Groovy and
+  Common Lisp. The notice said "install vscode-html-language-server and put it on
+  your PATH", which is a name that npm does not know. Now it names the command,
+  most can be installed with one click, and *Tools ▸ Language Servers…* lists
+  them.
+
+### Fixed
+
+- **A language server hears of files that something else changed, made or
+  deleted**, about two seconds later. Measured with fourteen servers: twelve kept an
+  error that was over. Nine of them let go of it now, TypeScript 7, Deno,
+  Python's, Go's, PHP's, Java's, C's and Lua's among them, and Rust's mostly;
+  Vue's, Astro's and one of Ruby's do not listen, and there the file has to be opened
+  again. What a build writes outside `src` is not watched.
+- **An Astro file gets its errors and completion.** The language server needs to
+  be told where TypeScript is and was not, so it ended at once.
+- A folder named `build`, `dist`, `out`, `target` or `coverage` below `src` is
+  watched like any other, where REFLEX missed what changed in it.
+- **INSPECTOR says what to do when your project's own Python has no debugger**:
+  the command for that very Python. Where uv made the environment, which has no
+  pip, both INSPECTOR and Debug File name uv's command, and for Homebrew's or
+  Ubuntu's own Python the one that they let through.
+- Ten lessons asked you to press GO on a device whose button says RUN.
+
 ## [3.24.35] - 2027-01-02
 
 **After a crash you can report what happened.** Start NMOX Studio again and it
@@ -29664,6 +29702,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.36]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.35...v3.24.36
 [3.24.35]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.34...v3.24.35
 [3.24.34]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.33...v3.24.34
 [3.24.33]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.32...v3.24.33

@@ -111,8 +111,11 @@ that changes without the tree changing. Package C4 of
 | electron/rcedit | 2.0.0 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml` | `ReleaseSigningLanesGateTest` | no (9) | 2026-07-05 |
 | Go: github.com/go-delve/delve/cmd/dlv | v1.28.0 | `.github/workflows/journey.yml` | none | no (9) | 2026-12-31 |
 | Microsoft.Trusted.Signing.Client | 1.0.60 | `packaging/windows/authenticode-sign.ps1` | none | no (9) | 2026-09-19 |
+| npm: @vue/language-server | 2 | `scripts/probes/servers-that-see/install.sh` | none | no (9) | 2027-01-02 |
+| npm: @vue/typescript-plugin | 2 | `scripts/probes/servers-that-see/install.sh` | none | no (9) | 2027-01-02 |
 | npm: typescript | 5 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (9) | 2026-11-06 |
-| npm: typescript | 7 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (9) | 2026-11-06 |
+| npm: typescript | 5.9 | `scripts/probes/servers-that-see/install.sh` | none | no (9) | 2027-01-02 |
+| npm: typescript | 7 | `scripts/probes/servers-that-see/install.sh`<br>`scripts/probes/tsc-lsp-trust/run.sh` | none | no (9) | 2026-11-06 |
 | npm: typescript-language-server | 5 | `scripts/probes/tsc-lsp-trust/run.sh` | none | no (9) | 2026-11-06 |
 | openjfx | 26.0.2 | `.github/workflows/release.yml`<br>`.github/workflows/windows-installer-check.yml`<br>`NOTICE`<br>`packaging/tools/bundle-jre.sh` | `BundledRuntimeGateTest`<br>`FxPinLockstepTest` | no (9) | 2026-08-03 |
 | org.cyclonedx:cyclonedx-maven-plugin | 2.9.3 | `.github/workflows/release.yml` | none | no (9) | 2026-12-31 |
@@ -238,5 +241,6 @@ that changes without the tree changing. Package C4 of
 | `scripts/probes/pyright-trust/run.sh` | npm |
 | `scripts/probes/servers-that-ask/setup.sh` | Chocolatey, Go, apt, npm, releases on GitHub |
 | `scripts/probes/servers-that-read/install.sh` | Chocolatey, Go, apt, npm, pip, releases on GitHub |
+| `scripts/probes/servers-that-see/install.sh` | Go, a download from download.eclipse.org, apt, npm, releases on GitHub |
 
 <!-- end of dependency tables -->
