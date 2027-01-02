@@ -3245,11 +3245,21 @@ IDE.
 ![The first boot after an update — What's New opens over the main window with the releases this install had not seen](images/whats-new-first-boot.png)
 - **Report a Problem…** — a bug report with the environment (version,
   system, how it was installed, language, the desktop on Linux), the last
-  failed run and the last forty lines of the log, redacted (your home path
+  failed run and the last forty lines of the log, with the last error among
+  them, redacted (your home path
   becomes `~`, your login `<user>`, a mail address `<email>`, anything
   shaped like a credential `[redacted]`). It cannot know every secret, so
   read it. Edit it, then **Open on GitHub** pre-fills a new issue that you submit, or
   **Copy** it. The product never sends anything itself.
+  - **After a crash**, or after the app was killed, the next start says
+    *NMOX Studio did not close properly last time*. A click opens the report
+    with the end of that session's log, and with the first lines of the file
+    that Java writes when it crashes itself. The rest of that file holds your
+    environment and is left out.
+    After a good end the report has only the last error of the session before.
+  - **When an error inside NMOX Studio stops something** and nothing caught
+    it, a notice says so, once for each kind and at most five times in a
+    session. A click opens the report about it.
 - **Ask a Question…** — for everything that is not a defect: how do I,
   is it meant to, can it. It opens the project's question form on GitHub
   in your browser, with nothing about your machine in the address; the
@@ -3264,6 +3274,9 @@ IDE.
 
 ## 12. When something's wrong
 
+- **It does not start**: [INSTALL.md](../INSTALL.md#if-it-does-not-start) has
+  the place of the log on each system, how to start it from a terminal, and
+  the three causes met so far.
 - **Environment Doctor** (Tools menu) live-probes 66 external tools —
   node, npm, docker, forge, composer, gopls, … — showing found versions
   and the install command for anything missing.

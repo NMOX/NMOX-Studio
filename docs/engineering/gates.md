@@ -205,6 +205,7 @@ Fifteen languages, each written in its own conventions, with the English enterin
 
 A number, a link or a picture in the docs is a claim, so it has a test.
 
+- [`LogPlaceGateTest`](../../application/src/test/java/org/nmox/studio/application/LogPlaceGateTest.java): INSTALL.md and the form for a bug name the same log on macOS, Linux and Windows, and the questions page and the guide lead to the part "If it does not start". Born 3.24.35: an app that does not start has no menu to ask, and only the bug form said where its log is.
 - [`ContributorPathGateTest`](../../application/src/test/java/org/nmox/studio/application/ContributorPathGateTest.java): On a page for a contributor, a test command names tests that exist and has what Maven needs in a fresh clone, every class the codebase guide names is a file, and no such page sends anybody to the maintainers' notes (v3.24.34).
 - [`DocsCountGateTest`](../../application/src/test/java/org/nmox/studio/application/DocsCountGateTest.java): Every count a live doc quotes (devices, spaces, manifests, grammars, languages) equals the product's (v1.362.0). The README says each of them once, in its one list of features (3.24.14).
 - [`ClaudeMdSizeGateTest`](../../application/src/test/java/org/nmox/studio/application/ClaudeMdSizeGateTest.java): `CLAUDE.md` stays under a budget far below the 150,000 characters at which it stops loading, and holds one status paragraph that a ship replaces (after 3.13.0: it had reached 626,700, each release stacked above the last).

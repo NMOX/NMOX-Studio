@@ -68,6 +68,7 @@ final class Journeys {
         ALL.put("own-device", Journeys::ownDevice);
         ALL.put("demo-shop", Journeys::demoShop);
         ALL.put("first-cable", Journeys::firstCable);
+        ALL.put("crashed", Journeys::crashed);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -1656,6 +1657,85 @@ final class Journeys {
             app.picture("served");
         }
         journal.await("nothing answers once the app has quit", 30, () -> refuses(open));
+    }
+
+    /**
+     * What a person does after a crash: they start the app again, and the
+     * report they are offered tells what was wrong before it (3.24.35). After an
+     * orderly end nothing is said.
+     */
+    private static void crashed(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path log = stage.work().resolve("userdir/var/log/messages.log");
+        String words = "the floor gave way, token=ghp_0123456789abcdefghij0123456789abcdef";
+        String report = "dialog:Report a Problem";
+        String wrong = "Something went wrong in NMOX Studio";
+        String broken = "NMOX Studio did not close properly last time";
+        try (App app = stage.start()) {
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            Journal.check(app.ask("told").stream().noneMatch(t -> t.contains(broken)), "a first start speaks of a session before it");
+            app.ask("fail", words);
+            app.ask("fail", words);
+            journal.await("the error is said", 30, () -> toldOf(app, wrong) == 1);
+            app.ask("take", wrong);
+            journal.await("the report about it is open", 30, () -> reported(app).contains("The error this is about"));
+            Journal.check(reported(app).contains("the floor gave way"), "the report does not hold the error");
+            Journal.check(!reported(app).contains("ghp_0123"), "the report holds the key");
+            String title = "What went wrong, in a few words:";
+            app.ask("fill", report, title, "the floor");
+            app.ask("enter", report, title);
+            app.picture("the-error"); // drawn when the key has been heard
+            Journal.check(reported(app).contains("The error this is about"), "Enter in the title closed the report, and it is gone");
+            app.ask("act", report, "push button", "Cancel");
+            Journal.check(toldOf(app, wrong) == 1, "the same error was said twice");
+            // the platform holds its lines back for seconds, and a crash does not wait for them
+            app.ask("fail", "and the walls");
+            journal.await("the error is on the disk before the platform would have written it", 4, () -> holds(log, "and the walls"));
+            app.crashes();
+            Journal.check(holds(log, "the floor gave way"), "the first error never reached the disk");
+            againAfterACrash(stage, broken);
+        }
+    }
+
+    /** The first app is not closed yet: whoever closes one takes the folder both live in. */
+    private static void againAfterACrash(Runner.Stage stage, String broken) throws Exception {
+        Journal journal = stage.journal();
+        String report = "dialog:Report a Problem";
+        try (App next = stage.start()) {
+            journal.await("it starts again", 120, () -> next.ask("ready").get(0).equals("true"));
+            journal.await("it says that the last session broke", 30, () -> toldOf(next, broken) == 1);
+            next.ask("take", broken);
+            journal.await("the report tells of the session before", 30, () -> reported(next).contains("The session before, which did not close properly"));
+            String told = reported(next);
+            Journal.check(told.contains("**Log tail**"), "what this session logged was still in memory, and the report does not have it");
+            Journal.check(told.contains("the floor gave way") && !told.contains("ghp_0123"), "the error before the crash is not in the report, or its key is");
+            if (System.getProperty("os.name").startsWith("Linux")) {
+                Journal.check(told.contains("The Java runtime crashed") && told.contains("SIGSEGV"), "the JVM's crash file was not found");
+            }
+            next.picture("the-session-before");
+            next.ask("act", report, "push button", "Cancel");
+            Journal.check(next.exits(), "the app did not end when it was asked to");
+            try (App last = stage.start()) {
+                journal.await("it starts once more", 120, () -> last.ask("ready").get(0).equals("true"));
+                new Hands(last, journal, stage.work()).action("Help", "org.nmox.studio.ui.report.ReportProblemAction");
+                journal.await("a report can be made on a good day too", 60, () -> reported(last).contains("Environment"));
+                Journal.check(toldOf(last, broken) == 0, "an orderly end was called a broken one");
+                Journal.check(!reported(last).contains("did not close properly"), "the report calls an orderly end a broken one");
+            }
+        }
+    }
+
+    /** The whole report as it stands in its window; nothing while that is not open. */
+    private static String reported(App app) throws Exception {
+        try {
+            return String.join("\n", app.ask("read", "dialog:Report a Problem", "Problem report, editable"));
+        } catch (Failed notOpen) {
+            return "";
+        }
+    }
+
+    private static long toldOf(App app, String title) throws Exception {
+        return app.ask("told").stream().filter(t -> Wire.fields(t).get(0).equals(title)).count();
     }
 
     /** Whether a control of the device shows these words. */

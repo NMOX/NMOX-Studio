@@ -109,8 +109,8 @@ must be sliced. A shift is the house's eight-hour unit of one release.
 | E4 | A project to clone for a demo | M | F3 | done, 3.24.33 |
 | J1 | A small change gets in without a fight | M | | done, 3.24.34 |
 | J2 | The lanes and lists behind the small change | M | J1 | done, 3.24.34 |
-| R1 | A report that holds the crash | M | | todo |
-| R2 | "It does not start" has an answer | S | | todo |
+| R1 | A report that holds the crash | M | | done, 3.24.35 |
+| R2 | "It does not start" has an answer | S | | done, 3.24.35 |
 | P3 | The journeys' promotion (carried) | S | ten green nights | todo, 3 of 10 |
 | U1 | The platform after RELEASE310 (carried) | L | NetBeans 33 | held, 2026-12-31 |
 | U4 | JavaFX after U1 (carried) | M | U1 | held behind U1 |
@@ -918,7 +918,13 @@ the one door has to work on the worst day.
   report with that trace. **Ledger 98 must not turn into a notice on
   every repaint:** the platform throws there by itself, so the notice
   is for our own packages and is said once per kind.
-- The prefilled address carries the label; the dialog asks for a title.
+- The dialog asks for a title. *Corrected 2027-01-02:* the plan also wanted
+  the label in the prefilled address. GitHub answers such an address with a
+  404 page for everybody who may not set labels, which is every reporter
+  (docs.github.com, "Creating an issue", read that day). The label stays out.
+- *Found on the walk:* the platform keeps the last seconds of its log in
+  memory, so an error right before a crash never reached the file. An error
+  is written out at once now, and the log before a report reads it.
 - The module list is not what the forty lines are spent on.
 
 **Proof.** A journey: kill the app after a logged exception, start it,

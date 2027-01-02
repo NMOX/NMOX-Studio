@@ -440,4 +440,13 @@
 
     <!-- Tests may trip benign patterns; analyse main code only for the gate. -->
     <Match><Class name="~.*Test"/></Match>
+
+    <!-- A trace is the point of a problem report: it is shown to the person who
+         has just met the error, after the keys and the home folder were taken
+         out (ProblemReport.logPart), and leaves only when they send it. -->
+    <Match>
+        <Class name="org.nmox.studio.ui.report.ReportProblemAction"/>
+        <Method name="errorText"/>
+        <Bug pattern="INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE"/>
+    </Match>
 </FindBugsFilter>

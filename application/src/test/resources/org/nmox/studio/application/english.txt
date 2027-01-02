@@ -4025,6 +4025,10 @@ org/nmox/studio/ui/report/
  AskQuestionAction_opened 0ba63e11
  CTL_AskQuestionAction f6a34904
  CTL_ReportProblemAction 1a43b25b
+ LastSession_detail d6950e57
+ LastSession_title cf0589b5
+ LoggedErrors_detail 7ecb98ae
+ LoggedErrors_title 8d4f28ff
  ReportProblemAction_areaName 714f5f45
  ReportProblemAction_cancel 19766ed6
  ReportProblemAction_clipped 2179eae7
@@ -4035,6 +4039,7 @@ org/nmox/studio/ui/report/
  ReportProblemAction_noteOpen e7d35bb8
  ReportProblemAction_noteWhole c9a02740
  ReportProblemAction_open 03f69885
+ ReportProblemAction_subject 7ee1c31b
  ReportProblemAction_title 1d9d2ea2
 org/nmox/studio/ui/resources/Menu/File/
  AddToProject bd3337e1

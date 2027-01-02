@@ -148,13 +148,16 @@ public final class Agent {
             case "title" -> onEdt(() -> List.of(String.valueOf(platform("org.openide.windows.TopComponent")
                     .getMethod("getDisplayName").invoke(topComponent(ask.get(1))))));
             case "caret" -> onEdt(() -> caret(ask.get(1), Integer.parseInt(ask.get(2))));
-            case "key" -> onEdt(() -> key(ask.get(1), ask.get(2)));
+            case "key" -> onEdt(() -> key(editor(ask.get(1)), ask.get(2)));
+            case "enter" -> onEdt(() -> key(field(ask.get(1), ask.get(2)), "ENTER"));
             case "marks" -> onEdt(() -> marks(ask.get(1)));
             case "underlined" -> onEdt(() -> underlined(ask.get(1)));
             case "output" -> onEdt(Agent::output);
             case "text" -> onEdt(() -> text(ask.get(1)));
             case "picture" -> onEdt(() -> picture(new File(ask.get(1))));
             case "stands" -> stands();
+            case "fail" -> fail(ask.get(1));
+            case "read" -> onEdt(() -> read(ask.get(1), ask.get(2)));
             case "exit" -> exit();
             default -> throw new Refused("no such request: " + ask.get(0));
         };
@@ -346,6 +349,12 @@ public final class Agent {
         return out;
     }
 
+    /** What stands in the text with that name, nothing while there is none. */
+    private static List<String> read(String scope, String name) throws Exception {
+        return find(scope).stream().filter(c -> c.name().equals(name) && c.of() instanceof JTextComponent)
+                .map(c -> ((JTextComponent) c.of()).getText()).toList();
+    }
+
     /** Presses the one control of that role and name. None, two, or a disabled one is a refusal, never a guess. */
     private static List<String> act(String scope, String role, String name) throws Exception {
         List<Control> hits = find(scope).stream()
@@ -376,12 +385,16 @@ public final class Agent {
 
     /** Writes into the one text field of that name. */
     private static List<String> fill(String scope, String name, String text) throws Exception {
+        field(scope, name).setText(text);
+        return List.of();
+    }
+
+    private static JTextComponent field(String scope, String name) throws Exception {
         List<Control> hits = find(scope).stream().filter(c -> c.of() instanceof JTextComponent && c.name().equals(name)).toList();
         if (hits.size() != 1) {
             throw new Refused(hits.size() + " fields are named \"" + name + "\" in " + scope);
         }
-        ((JTextComponent) hits.get(0).of()).setText(text);
-        return List.of();
+        return (JTextComponent) hits.get(0).of();
     }
 
     /** Selects the one row of the list of that name whose words begin so, as a click on it does. */
@@ -715,8 +728,7 @@ public final class Agent {
      * means, as for a person: {@code dispatchEvent} hands a key to the
      * platform's own dispatchers before the editor sees it.
      */
-    private static List<String> key(String fileName, String stroke) throws Exception {
-        JTextComponent pane = editor(fileName);
+    private static List<String> key(JTextComponent pane, String stroke) throws Exception {
         focused(pane);
         javax.swing.KeyStroke key = javax.swing.KeyStroke.getKeyStroke(stroke);
         for (int id : new int[]{java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_RELEASED}) {
@@ -814,6 +826,14 @@ public final class Agent {
         }
         open.get(0).setSelectedFile(folder);
         EventQueue.invokeLater(open.get(0)::approveSelection);
+        return List.of();
+    }
+
+    /** An error that nobody catches, on the event thread, out of a class of ours. */
+    private static List<String> fail(String words) {
+        EventQueue.invokeLater(() -> {
+            throw new IllegalStateException(words);
+        });
         return List.of();
     }
 

@@ -163,15 +163,67 @@ Releases are produced automatically by `.github/workflows/release.yml`
 when a `v*` tag is pushed; all five artifacts land on the GitHub
 release.
 
+## If it does not start
+
+**Three causes have been met so far:**
+
+- *NMOX Studio requires Java 21 or newer, and none was found*: this is the
+  portable zip, which brings no Java, or release 3.13.4 or older on macOS or
+  Linux. For the zip, install a Java 21 or newer, such as Temurin, and set
+  `JAVA_HOME` or start with `--jdkhome /path/to/jdk`. Otherwise install the
+  newest release.
+- *NMOX Studio's own Java runtime could not run on this machine*: the
+  installer is for another processor. On an Intel Mac or an arm64 Linux
+  machine, use the portable zip with your own Java.
+- It stopped starting on Windows after you chose a language: a release before
+  3.24.15 did that. The newest setup mends it; for the portable zip, delete
+  `%APPDATA%\nmoxstudio\dev\etc\nmoxstudio.conf`.
+
+**If it is none of them**, start it from a terminal and read what it says:
+
+```bash
+# macOS
+"/Applications/NMOX Studio.app/Contents/Resources/nmoxstudio/bin/nmoxstudio"
+# Linux, from the .deb
+/opt/nmox-studio/bin/nmoxstudio
+# Linux, from the .tar.gz, in the folder you extracted
+./bin/nmoxstudio
+```
+
+On Windows the program prints nothing, so go to its log. The log of the last
+start that found a Java is here, and the one before it lies beside it as
+`messages.log.1`:
+
+- macOS: `~/Library/Application Support/nmoxstudio/dev/var/log/messages.log`
+- Linux: `~/.nmoxstudio/dev/var/log/messages.log`
+- Windows: `%APPDATA%\nmoxstudio\dev\var\log\messages.log`
+
+**Is it your settings?** Start it once with an empty folder for them and one
+for its cache. Yours stay as they are:
+
+```bash
+"/Applications/NMOX Studio.app/Contents/Resources/nmoxstudio/bin/nmoxstudio" --userdir /tmp/nmox-fresh --cachedir /tmp/nmox-fresh-cache
+```
+
+On Linux add the same two to the command above. On Windows the program is
+`bin\nmoxstudio64.exe` in the folder you installed it to; give it two folders
+that do not exist yet. If it starts now, something in your settings or the
+cache stops it. The cache is made again by itself, so delete that one first:
+the line *Cache Directory* near the top of the log names it.
+
+**Then tell us**, with the [bug form](https://github.com/NMOX/NMOX-Studio/issues/new?template=bug_report.md):
+what the terminal printed and the end of the log. Read them first and take out
+what is private. You need a GitHub account for that, which is free; there is
+no other way to reach the project yet.
+
+If it starts and then crashes, start it again: it offers you a report that has
+the end of the crashed session's log.
+
 ## Troubleshooting
 
-- **"Cannot find java"** — you are on the portable zip, which ships no
-  runtime. Install **Java 21+** (e.g. Temurin) and set `JAVA_HOME`, or
-  launch with `--jdkhome /path/to/jdk`. The installers bundle a runtime
-  and never hit this.
-- **"Cannot run on older versions of Java than Java 21"** — same cause,
-  but a JDK older than 21 is on the PATH. Point `--jdkhome` at a newer
-  one rather than changing your system default.
+- **"Cannot run on older versions of Java than Java 21"** — the portable
+  zip found an older Java. Point `--jdkhome` at a newer one rather than
+  changing your system default.
 - **Devices say "launch failed: Cannot run program npm"** — install
   Node.js; NMOX Studio searches Homebrew, nvm, volta, fnm and asdf
   locations automatically.
