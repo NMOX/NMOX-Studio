@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-44 items.
+43 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -45,9 +45,9 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the owner decided 2027-01-01 that the defaults stay. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
-| 201 | correctness | a language server is not told of a file that another program wrote, so what it said of the file before can stay |
+| 202 | correctness | Vue's server 2, Astro's and Solargraph keep an error after another program mended the other file, and ruby-lsp was not measured. |
 | 198 | correctness | Where a device runs twice at once, a failed run is told with the command of the newest one. |
-| 195 | correctness | INSPECTOR starts the environment's own Python, which mostly has no `debugpy`, and Debug File's hint names the system's Python; an environment behind a link is used without a question. |
+| 195 | correctness | An environment behind a link, which may lead out of the trusted folder, is used without a question. |
 | 183 | correctness | The editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored and its code pane is small. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and the message about a held connection is wrong where the app's own folder cannot be written. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
@@ -67,7 +67,6 @@ code again is a decision; one you only remember making is a guess.
 | 197 | missing feature | The revision 2026-07-28 has no handshake, and a client that speaks nothing older cannot use the Agent Port. |
 | 196 | missing feature | A `backend/manage.py` below a `requirements.txt` in place is not started, and the notice about an older Angular language server names Node as the reason also where the server was only never updated. |
 | 194 | missing feature | On Windows a tool whose installer uses a folder with a version in its name, as Java's, Ruby's, Elixir's and MySQL's do, is found only after the IDE was started again. |
-| 193 | missing feature | Seven learning spaces, Your First Web Page among them, start `npx http-server` or Python's server, though the IDE serves a plain page itself since 3.24.29. |
 | 191 | missing feature | A person who uses a screen reader is not told that a run ended or a search found something; JDK 25 has no call that announces a sentence. |
 | 190 | missing feature | On Windows a duplicated experiment holds the contents of its junctions instead of the links, and searches that only read go through a linked folder everywhere. |
 | 154 | missing feature | An OAuth 2 sign-in is not renewed and does not check the answer's `iss`. Keycloak is the only real identity provider it has met. |
@@ -134,19 +133,27 @@ code again is a decision; one you only remember making is a guess.
 
 <!-- end of ledger tables -->
 
+## Added by 3.24.36 (2027-01-02)
+
+### 202. Four servers that do not hear of a file changed outside
+Status: open [correctness] Vue's server 2, Astro's and Solargraph keep an error after another program mended the other file, and ruby-lsp was not measured.
+
+None of them looks again when it is told, when the open file is saved, or when a key
+is typed in it; the file has to be closed and opened. To try: closing and opening
+it for the server alone, which costs a server of Vue's its whole project.
+Vue's and Astro's are built on one library, Volar, which may ask the client for
+a list of files to watch where the client says that it can keep one; the
+platform's client does not say so.
+`ruby-lsp` did not start on the runner of `scripts/probes/servers-that-see`.
+
+What is told ends at the server's own folder, and at what a build writes outside
+`src`: another package's `dist/*.d.ts` or Maven's `target/generated-sources` is
+not seen. And each folder with a server has a watcher beside the rack's, which
+took 5.5 % of a core at 40,000 files. On Windows a file that is renamed by the case
+of its letters only is not noticed: the watcher keeps its files by path, and there
+both names are one.
+
 ## Added by 3.24.33 (2027-01-02)
-
-### 201. A file changed outside the editor can leave an error that is over
-Status: open [correctness] a language server is not told of a file that another program wrote, so what it said of the file before can stay
-
-Seen on 2027-01-02 in a picture: `catalog.ts` was written again by the forge
-while TypeScript's server had `cart.ts` open, and the import of it stayed
-underlined. A `git checkout` or a generator does the same to a person. The
-platform's client sends no `workspace/didChangeWatchedFiles`, and neither do we.
-
-What to do: first measure each server of the catalogue, for some watch the disk
-themselves. Then send the files that the project's own watcher saw (`FileWatcher`,
-rack) to the servers of that project, named by what the server registered for.
 
 ### 200. No file window opens where the Desktop folder cannot be reached
 Status: open [cross-platform] On Windows, where a person's Desktop folder was removed or its drive is away, Open Folder… and every other file window of Java ends in an exception before it is shown, and nothing is said.
@@ -195,12 +202,12 @@ reproduced in the app.
 ## Added by 3.24.30 (2027-01-02)
 
 ### 195. What a virtual environment does not have, and where it may lie
-Status: open [correctness] INSPECTOR starts the environment's own Python, which mostly has no `debugpy`, and Debug File's hint names the system's Python; an environment behind a link is used without a question.
+Status: open [correctness] An environment behind a link, which may lead out of the trusted folder, is used without a question.
 
 Found by the review of package F4. INSPECTOR ends with Python's own "No module
 named debugpy", which is true, and the hint that helps for Debug File installs
-it elsewhere. To do: a hint that names the environment's Python. And `.venv`
-may be a link out of a trusted folder: what it starts then lies in a folder
+it elsewhere. Since 3.24.36 a hint
+names the environment's Python. What is left: `.venv` may be a link out of a trusted folder: what it starts then lies in a folder
 nobody was asked about. The trusted project's own code runs in any case, and
 people keep their environments elsewhere on purpose, so it stands until
 somebody shows what the question would protect.
@@ -213,14 +220,6 @@ manifest it found first. The notice cannot tell the two reasons apart without
 asking npm; what it says to do helps in both.
 
 ## Added by 3.24.29 (2027-01-01)
-
-### 193. Learning spaces that need Node or Python only to serve a page
-Status: open [missing feature] Seven learning spaces, Your First Web Page among them, start `npx http-server` or Python's server, though the IDE serves a plain page itself since 3.24.29.
-
-Found with package F2 of the plan. The command is in `learn-catalog.json`
-beside an install hint for each system and a tutorial that quotes it, in
-fifteen languages where it is translated. To do: a driver that starts the
-IDE's own server, and the tutorials' "Run it" parts.
 
 ### 194. Tools that Windows installs into a folder of their own
 Status: open [missing feature] On Windows a tool whose installer uses a folder with a version in its name, as Java's, Ruby's, Elixir's and MySQL's do, is found only after the IDE was started again.

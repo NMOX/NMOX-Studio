@@ -7,7 +7,10 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.rack.devices.DeviceType;
 import org.nmox.studio.rack.devices.ProjectInspector;
+import org.nmox.studio.rack.model.Rack;
+import org.nmox.studio.rack.model.RackDevice;
 import org.nmox.studio.rack.model.RackIO;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,7 +59,32 @@ class BeginnerPathTest {
         assertThat(json.indexOf("first-web-page"))
                 .as("the beginner space is the first entry")
                 .isLessThan(json.indexOf("\"slug\"", first + 1));
-        // its server command must not pin a port either
-        assertThat(json).doesNotContain("http-server\", \"-p");
+    }
+
+    @Test
+    @DisplayName("no lesson asks for Node or Python only to serve a page: the IDE serves it, and the Browser opens it")
+    void noLessonNeedsAToolToServeAPage() throws Exception {
+        for (LearningCatalog.Space space : LearningCatalog.builtIns()) {
+            assertThat(String.join(" ", space.driver().command())).as(space.slug()).doesNotContain("http-server", "http.server");
+        }
+        LearningCatalog.Space first = LearningCatalog.find("first-web-page");
+        assertThat(first.driver().kind()).isEqualTo(LearningCatalog.DriverKind.PAGE);
+        Rack rack = new Rack();
+        LearningSpace.wire(rack, first);
+        assertThat(rack.getDevices()).extracting(RackDevice::getTypeId).contains(DeviceType.RUN.getId(), DeviceType.BROWSER.getId()).doesNotContain(DeviceType.CMD.getId());
+        RackDevice server = rack.getDevices().stream().filter(d -> d.getTypeId().equals(DeviceType.RUN.getId())).findFirst().orElseThrow();
+        assertThat(server.getState()).containsEntry("target", "23");
+        assertThat(LearningSpace.tutorialWithInstall(first)).contains("IGNITE").doesNotContain("## Install", "npx", "python");
+    }
+
+    @Test
+    @DisplayName("a lesson names the button that is there: IGNITE where a page is served, RUN where a command runs")
+    void aLessonNamesTheButtonThatIsThere() {
+        for (LearningCatalog.Space space : LearningCatalog.builtIns()) {
+            assertThat(space.tutorial()).as(space.slug()).doesNotContain("**GO**");
+            if (space.driver().kind() == LearningCatalog.DriverKind.PAGE) {
+                assertThat(space.tutorial()).as(space.slug()).contains("IGNITE").doesNotContain("RUN");
+            }
+        }
     }
 }

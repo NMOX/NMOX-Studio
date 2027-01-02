@@ -487,4 +487,21 @@ class CommandExecutorTest {
                 .filter(p -> p.info().arguments().map(a -> a.length == 1 && a[0].equals(seconds)).orElse(false))
                 .findFirst().orElse(null);
     }
+
+    @Test
+    @DisplayName("a Python without debugpy is told of with the command for that very Python, and no other line is")
+    void aPythonWithoutItsDebugger(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        assertThat(CommandExecutor.debugpyMissing("/work/shop/.venv/bin/python3: No module named debugpy", false))
+                .endsWith("/work/shop/.venv/bin/python3 -m pip install debugpy");
+        assertThat(CommandExecutor.debugpyMissing("C:\\Jo Doe\\python.exe: No module named debugpy", true))
+                .endsWith("& \"C:\\Jo Doe\\python.exe\" -m pip install debugpy");
+        java.nio.file.Path owned = java.nio.file.Files.createDirectories(tmp.resolve("usr/bin")).resolve("python3.13");
+        java.nio.file.Files.writeString(owned, "");
+        java.nio.file.Files.writeString(java.nio.file.Files.createDirectories(tmp.resolve("usr/lib/python3.13")).resolve("EXTERNALLY-MANAGED"), "");
+        assertThat(CommandExecutor.debugpyMissing(owned + ": No module named debugpy", false)).as("a package manager owns this one")
+                .contains(" --user --break-system-packages debugpy");
+        for (String other : List.of("/usr/bin/python3: No module named flask", "ModuleNotFoundError: No module named 'debugpy.adapter'", "")) {
+            assertThat(CommandExecutor.debugpyMissing(other, false)).as(other).isNull();
+        }
+    }
 }

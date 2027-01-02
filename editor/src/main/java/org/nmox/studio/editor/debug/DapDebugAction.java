@@ -375,7 +375,7 @@ public class DapDebugAction extends BaseAction {
             return null;
         }
         if (answer.stderr().contains("No module named 'debugpy'")) {
-            return needs("debugpy", installsDebugpy(python.get(0), managed(python, folder), BaseUtilities.isWindows()));
+            return needs("debugpy", ProjectPython.installs("debugpy", python.get(0), managed(python, folder), BaseUtilities.isWindows()));
         }
         String words = (answer.stdout() + "\n" + answer.stderr()).strip();
         String last = words.substring(words.lastIndexOf('\n') + 1).strip();
@@ -394,16 +394,6 @@ public class DapDebugAction extends BaseAction {
         List<String> ask = new java.util.ArrayList<>(python);
         ask.addAll(List.of("-c", program));
         return org.nmox.studio.core.process.ProcessSupport.runTrusted(ask, folder, java.time.Duration.ofSeconds(20));
-    }
-
-    /**
-     * The command for a terminal. It names the very Python that was asked:
-     * a terminal's {@code python3} can be another one, and on Windows the
-     * one we found need not be on its path at all.
-     */
-    static String installsDebugpy(String python, boolean managed, boolean windows) {
-        String program = python.indexOf(' ') < 0 ? python : (windows ? "& " : "") + '"' + python + '"';
-        return program + " -m pip install " + (managed ? "--user --break-system-packages " : "") + "debugpy";
     }
 
     /** That a debugger is missing, and the command that installs it. */

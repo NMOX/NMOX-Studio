@@ -52,9 +52,9 @@ public final class LearningCatalog {
         }
     }
 
-    /** How the space is driven: an interactive REPL, or a run command. */
+    /** How the space is driven: an interactive REPL, a run command, or a page the IDE serves itself, which needs no tool and names no command (3.24.36). */
     public enum DriverKind {
-        REPL, RUN
+        REPL, RUN, PAGE
     }
 
     public record Driver(DriverKind kind, List<String> command, String prompt,
@@ -308,10 +308,13 @@ public final class LearningCatalog {
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.getJSONObject(i);
             JSONObject d = o.getJSONObject("driver");
-            DriverKind kind = "run".equalsIgnoreCase(d.optString("kind", "repl"))
-                    ? DriverKind.RUN : DriverKind.REPL;
+            DriverKind kind = switch (d.optString("kind", "repl").toLowerCase(java.util.Locale.ROOT)) {
+                case "run" -> DriverKind.RUN;
+                case "page" -> DriverKind.PAGE;
+                default -> DriverKind.REPL;
+            };
             Driver driver = new Driver(kind,
-                    strings(d.optJSONArray("command")),
+                    kind == DriverKind.PAGE ? List.of() : strings(d.optJSONArray("command")), // nothing is started, so nothing is looked for
                     d.optString("prompt", ""),
                     strings(d.optJSONArray("snippets")));
             Map<String, String> install = new LinkedHashMap<>();

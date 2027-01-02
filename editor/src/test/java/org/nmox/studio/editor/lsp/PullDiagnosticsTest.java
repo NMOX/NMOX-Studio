@@ -246,6 +246,25 @@ class PullDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("the word that another program changed a file asks about every open document, and passes unchanged")
+    void aFileChangedOutsideAsksAboutEveryOpenDocument() throws Exception {
+        opens(B);
+        opens(A);
+        bridge.work();
+        serverGot();
+        armed.clear();
+
+        String told = note(ChangedOutside.METHOD, new JSONObject().put("changes", new JSONArray()
+                .put(new JSONObject().put("uri", "file:///p/c.ts").put("type", 2))));
+        clientWrites(told);
+        assertThat(armed).isNotEmpty();
+        bridge.work();
+        List<JSONObject> got = serverGot();
+        assertThat(got).anyMatch(new JSONObject(told)::similar);
+        assertThat(questions(got)).extracting(q -> q[0]).containsExactlyInAnyOrder(A, B);
+    }
+
+    @Test
     @DisplayName("a change asks about every open document, the changed one first: an edit in one file breaks another")
     void aChangeAsksAboutEveryOpenDocument() throws Exception {
         opens(B);

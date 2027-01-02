@@ -1,5 +1,6 @@
 package org.nmox.studio.rack.engine;
 
+import org.nmox.studio.core.util.HeavyDirs;
 import org.nmox.studio.core.util.Threads;
 import org.nmox.studio.core.util.Trees;
 import java.io.File;
@@ -120,6 +121,8 @@ public final class FileWatcher {
     private Map<Path, Long> dirs = new HashMap<>();
     private Map<Path, Long> files = new HashMap<>();
     private final Set<Path> unsure = new HashSet<>();
+    /** What the last poll reported that was not there before. */
+    private final Set<Path> appeared = new HashSet<>();
     private long lastReconcile;
     /** Which start() the running thread belongs to: a restarted watcher's old thread sees a newer one and leaves. */
     private volatile int generation;
@@ -151,6 +154,13 @@ public final class FileWatcher {
     public static FileWatcher forFilenames(File root, long intervalMs,
             Set<String> filenames, Consumer<List<Path>> onChange) {
         return new FileWatcher(root, intervalMs, null, filenames, onChange);
+    }
+
+    /** Whether the last poll found this file for the first time; for {@code onChange}, about what it is told. */
+    public boolean appeared(Path file) {
+        synchronized (lock) {
+            return appeared.contains(file);
+        }
     }
 
     public boolean isRunning() {
@@ -240,6 +250,7 @@ public final class FileWatcher {
      */
     List<Path> poll(boolean content) {
         synchronized (lock) {
+            appeared.clear();
             if (System.nanoTime() - lastReconcile >= RECONCILE_MS * 1_000_000L) {
                 return reconcile();
             }
@@ -332,6 +343,9 @@ public final class FileWatcher {
             if (old == null || !old.equals(e.getValue())) {
                 changed.add(e.getKey());
             }
+            if (old == null) {
+                appeared.add(e.getKey());
+            }
         }
         for (Path p : files.keySet()) {
             if (!f.containsKey(p)) {
@@ -363,6 +377,7 @@ public final class FileWatcher {
                 if (matches(entry) && !fileMap.containsKey(entry) && track(fileMap, entry, nanos(attrs))
                         && added != null) {
                     added.add(entry);
+                    appeared.add(entry);
                 }
                 return FileVisitResult.CONTINUE;
             });
@@ -417,6 +432,7 @@ public final class FileWatcher {
                         if (old == null) {
                             if (track(files, entry, now)) {
                                 changed.add(entry);
+                                appeared.add(entry);
                             }
                         } else if (old != now) {
                             // replaced (written to a temp file and renamed over)
@@ -482,7 +498,18 @@ public final class FileWatcher {
             return false;
         }
         String name = dir.getFileName() == null ? "" : dir.getFileName().toString();
-        return SKIP_DIRS.contains(name) || name.startsWith(".");
+        return name.startsWith(".") || SKIP_DIRS.contains(name) && !(HeavyDirs.PLAIN_WORDS.contains(name) && isSource(dir));
+    }
+
+    /** Below a {@code src}, where a folder named {@code build} or {@code target} is a person's own. */
+    private boolean isSource(Path dir) {
+        Path top = root.toPath();
+        for (Path up = dir.getParent(); up != null && !up.equals(top); up = up.getParent()) {
+            if (up.endsWith("src")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -403,6 +403,7 @@ public final class CommandExecutor {
         boolean nodeFloorExplained = false;
         boolean stripTypesExplained = false;
         boolean compilerExplained = false;
+        boolean debugpyExplained = false;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(stream, StandardCharsets.UTF_8))) {
             String line;
@@ -485,12 +486,36 @@ public final class CommandExecutor {
                     }
                     RackBus.publish(tabName, human, isErr);
                 }
+                // The sixth wall (3.24.36, ledger 195): INSPECTOR starts the
+                // project's own Python, and an environment mostly has no
+                // debugger in it. Python names itself in that line.
+                String debugpyWall = debugpyExplained ? null : debugpyMissing(clean, org.openide.util.BaseUtilities.isWindows());
+                if (debugpyWall != null) {
+                    debugpyExplained = true;
+                    if (writer != null) {
+                        writer.println(debugpyWall);
+                    }
+                    RackBus.publish(tabName, debugpyWall, isErr);
+                }
                 safeAccept(onLine, clean, isErr);
                 RackBus.publish(tabName, clean, isErr);
             }
         } catch (IOException ignored) {
             // stream closes when the process dies or is killed
         }
+    }
+
+    private static final String NO_DEBUGPY = ": No module named debugpy";
+
+    /** What to do about a Python without debugpy, for the line in which it says so; null for every other line. */
+    static String debugpyMissing(String line, boolean windows) {
+        if (!line.endsWith(NO_DEBUGPY)) {
+            return null;
+        }
+        String python = line.substring(0, line.length() - NO_DEBUGPY.length());
+        return "\u21b3 This Python has no debugger yet. Run this in a terminal, then start it again: "
+                + org.nmox.studio.core.process.ProjectPython.installs("debugpy", python,
+                        org.nmox.studio.core.process.ProjectPython.isManaged(python), windows);
     }
 
     /** True when a tool line reports the address-already-in-use failure. */

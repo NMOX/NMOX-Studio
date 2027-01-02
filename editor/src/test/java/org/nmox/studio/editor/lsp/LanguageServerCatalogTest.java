@@ -126,7 +126,7 @@ class LanguageServerCatalogTest {
         String src = java.nio.file.Files.readString(java.nio.file.Path.of(
                 "src/main/java/org/nmox/studio/editor/lsp/LanguageServers.java")).replace("\r\n", "\n");
         assertThat(src).contains("LanguageServerCatalog.declaresTypeScript(dir) ? catalogued\n"
-                + "                                : LanguageServerCatalog.withTypeScript5(catalogued));");
+                + "                    : LanguageServerCatalog.withTypeScript5(catalogued));");
         assertThat(src).as("a machine with nothing that serves TypeScript is offered TypeScript, which serves itself")
                 // 3.14.0: the same report also carries the project's missing ESLint
                 // server, so one notice and one click install both

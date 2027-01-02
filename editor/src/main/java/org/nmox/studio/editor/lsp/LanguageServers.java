@@ -163,6 +163,7 @@ public final class LanguageServers {
             if (initOptions != null) {
                 serverIn = new InitOptionsInjector(serverIn, initOptions);
             }
+            serverIn = ChangedOutside.of(command.get(0), dir, process, serverIn);
             if (hello != null && ServerHello.greet(hello, new File(command.get(0)).getName(), process, serverIn, serverOut)) {
                 return null; // it is on its way, and is handed over when it has answered
             }
@@ -1729,45 +1730,42 @@ public final class LanguageServers {
     public static final class VueServer implements LanguageServerProvider {
         @Override
         public LanguageServerDescription startServer(Lookup lookup) {
-            File dir = projectDir(lookup);
-            if (dir == null) {
-                return null;
-            }
-            // the tsdk and the local server are repo-committed code
-            // executed on file-open — the v1.102.0 RCE class; same
-            // gate as launchNpm, spoken once per project (3.5.6)
-            if (ServerTrust.refuses("vue-language-server", dir)) {
-                ServerTrust.tookRefusal(); // spoken; nothing here goes on to report it missing
-                return null;
-            }
-            File tsdk = vueTsdk(dir);
-            if (tsdk == null) {
-                // no project TypeScript the server can load: it would boot
-                // and idle; say how to get the working pair instead. A
-                // project that names no TypeScript is offered 5 by name; one
-                // that names its own is never handed another (3.10.0)
-                LanguageServerCatalog.Server catalogued = LanguageServerCatalog.forBinary("vue-language-server");
-                LanguageServerHealth.reportMissing("vue-language-server",
-                        LanguageServerCatalog.declaresTypeScript(dir) ? catalogued
-                                : LanguageServerCatalog.withTypeScript5(catalogued));
-                return null;
-            }
-            File local = inBin(new File(dir, "node_modules/.bin"), "vue-language-server");
-            if (local != null && vueServerMajor(dir) >= 3) {
-                // the project pinned the un-bridgeable line; an honest
-                // report beats a server that spawns and stays silent
-                return without("vue-language-server");
-            }
-            String bin = local != null ? local.getAbsolutePath()
-                    : "vue-language-server";
-            org.json.JSONObject options = new org.json.JSONObject()
-                    .put("typescript", new org.json.JSONObject()
-                            .put("tsdk", tsdk.getAbsolutePath()))
-                    .put("vue", new org.json.JSONObject()
-                            .put("hybridMode", false));
-            return reported(launch(lookup, List.of(bin, "--stdio"), options),
-                    "vue-language-server");
+            return onItsTypeScript(lookup, "vue-language-server",
+                    new org.json.JSONObject().put("vue", new org.json.JSONObject().put("hybridMode", false)));
         }
+    }
+
+    /**
+     * Vue's and Astro's servers, which are built on one library: it loads the
+     * project's own TypeScript, brings none, and has to be told where that is.
+     * Without the word Astro's ends at its hello (3.24.36).
+     */
+    private static LanguageServerProvider.LanguageServerDescription onItsTypeScript(Lookup lookup, String binary, org.json.JSONObject options) {
+        File dir = projectDir(lookup);
+        if (dir == null) {
+            return null;
+        }
+        // the tsdk and the local server are the repository's code, run on
+        // file-open (the v1.102.0 RCE class); spoken once per project (3.5.6)
+        if (ServerTrust.refuses(binary, dir)) {
+            ServerTrust.tookRefusal(); // spoken; nothing here goes on to report it missing
+            return null;
+        }
+        File tsdk = vueTsdk(dir);
+        if (tsdk == null) {
+            // it would boot and idle: say how to get the working pair instead. A project that names
+            // no TypeScript is offered 5 by name; one that names its own is never handed another (3.10.0)
+            LanguageServerCatalog.Server catalogued = LanguageServerCatalog.forBinary(binary);
+            LanguageServerHealth.reportMissing(binary, LanguageServerCatalog.declaresTypeScript(dir) ? catalogued
+                    : LanguageServerCatalog.withTypeScript5(catalogued));
+            return null;
+        }
+        File local = inBin(new File(dir, "node_modules/.bin"), binary);
+        if (local != null && binary.startsWith("vue") && vueServerMajor(dir) >= 3) {
+            return without(binary); // the line that no client can bridge: a report beats a server that stays silent
+        }
+        options.put("typescript", new org.json.JSONObject().put("tsdk", tsdk.getAbsolutePath()));
+        return reported(launch(lookup, List.of(local == null ? binary : local.getAbsolutePath(), "--stdio"), options), binary);
     }
 
     /**
@@ -1825,7 +1823,7 @@ public final class LanguageServers {
     public static final class AstroServer implements LanguageServerProvider {
         @Override
         public LanguageServerDescription startServer(Lookup lookup) {
-            return launchNpm(lookup, "astro-ls", "--stdio");
+            return onItsTypeScript(lookup, "astro-ls", new org.json.JSONObject());
         }
     }
 

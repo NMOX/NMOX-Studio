@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.process.ProjectPython;
 import org.openide.util.BaseUtilities;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,7 +50,7 @@ class DebuggerMissingTest {
         assertThat(DapDebugAction.pythonRefuses(python(0, "", "False"), folder)).isNull();
         assertThat(DapDebugAction.pythonRefuses(python(0, "debugpy warns about something", "False"), folder)).isNull();
         List<String> python = python(1, none, "False");
-        assertThat(DapDebugAction.pythonRefuses(python, folder)).contains("debugpy", DapDebugAction.installsDebugpy(python.get(0), false, BaseUtilities.isWindows()));
+        assertThat(DapDebugAction.pythonRefuses(python, folder)).contains("debugpy", ProjectPython.installs("debugpy", python.get(0), false, BaseUtilities.isWindows()));
         assertThat(DapDebugAction.pythonRefuses(python(1, none, "True"), folder)).contains(" --break-system-packages debugpy");
     }
 
@@ -66,11 +67,11 @@ class DebuggerMissingTest {
     @Test
     @DisplayName("the command can be pasted: a path with a space is quoted, for PowerShell as it needs it")
     void theCommandCanBePasted() {
-        assertThat(DapDebugAction.installsDebugpy("/opt/homebrew/bin/python3", true, false))
+        assertThat(ProjectPython.installs("debugpy", "/opt/homebrew/bin/python3", true, false))
                 .isEqualTo("/opt/homebrew/bin/python3 -m pip install --user --break-system-packages debugpy");
-        assertThat(DapDebugAction.installsDebugpy("C:\\Users\\Jo Doe\\python.exe", false, true))
+        assertThat(ProjectPython.installs("debugpy", "C:\\Users\\Jo Doe\\python.exe", false, true))
                 .isEqualTo("& \"C:\\Users\\Jo Doe\\python.exe\" -m pip install debugpy");
-        assertThat(DapDebugAction.installsDebugpy("/Users/jo/my tools/python3", false, false))
+        assertThat(ProjectPython.installs("debugpy", "/Users/jo/my tools/python3", false, false))
                 .isEqualTo("\"/Users/jo/my tools/python3\" -m pip install debugpy");
     }
 

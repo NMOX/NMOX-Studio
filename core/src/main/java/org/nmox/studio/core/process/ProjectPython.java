@@ -1,9 +1,13 @@
 package org.nmox.studio.core.process;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.nmox.studio.core.util.BoundedReads;
 import org.openide.util.BaseUtilities;
 
 /**
@@ -71,6 +75,52 @@ public final class ProjectPython {
             }
         }
         return null;
+    }
+
+    /**
+     * The command for a terminal that gives this Python a package. It names
+     * the very Python that was asked: a terminal's {@code python3} can be
+     * another one, and on Windows the one we found need not be on its path at
+     * all. An environment that uv made has no pip, so uv is asked (3.24.36);
+     * one that somebody else made without it is given it first.
+     */
+    public static String installs(String packageName, String python, boolean managed, boolean windows) {
+        boolean spaced = python.indexOf(' ') >= 0;
+        String program = spaced ? '"' + python + '"' : python;
+        File programs = new File(python).getParentFile();
+        String start = (spaced && windows ? "& " : "") + program + " -m ";
+        File settings = programs == null ? null : new File(programs.getParentFile(), "pyvenv.cfg");
+        if (settings != null && settings.isFile() && in(programs.getParentFile(), "pip3", windows) == null) {
+            return madeByUv(settings) ? "uv pip install --python " + program + " " + packageName
+                    // the PowerShell that Windows brings knows no &&
+                    : start + "ensurepip " + (windows ? ";" : "&&") + " " + start + "pip install " + packageName;
+        }
+        return start + "pip install "
+                + (managed ? "--user --break-system-packages " : "") + packageName;
+    }
+
+    private static boolean madeByUv(File settings) {
+        try {
+            return BoundedReads.readLines(settings.toPath()).stream().anyMatch(line -> line.replace(" ", "").startsWith("uv="));
+        } catch (IOException unreadable) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether a package manager owns this Python, as Homebrew and Ubuntu do:
+     * pip refuses to install into one unless told to. Said by a file beside its
+     * library, which an environment does not have.
+     */
+    public static boolean isManaged(String python) {
+        try {
+            Path program = Path.of(python).toRealPath();
+            Path home = program.getParent().getParent();
+            return !new File(new File(python).getParentFile().getParentFile(), "pyvenv.cfg").isFile()
+                    && Files.isRegularFile(home.resolve("lib").resolve(program.getFileName()).resolve("EXTERNALLY-MANAGED"));
+        } catch (IOException | RuntimeException nowhere) {
+            return false;
+        }
     }
 
     /** Windows has {@code Scripts} and no {@code python3}. */

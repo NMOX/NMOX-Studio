@@ -30,6 +30,53 @@ was read again rather than recalled. A deferral you can defend after
 re-reading the code is a decision; one you only remember making is a
 guess. These are decisions.
 
+## Closed by 3.24.36 (2027-01-02)
+
+### 201. A file changed outside the editor can leave an error that is over
+Status: closed v3.24.36
+
+Seen on 2027-01-02 in a picture: `catalog.ts` was written again by the forge
+while TypeScript's server had `cart.ts` open, and the import of it stayed
+underlined. A `git checkout` or a generator does the same to a person. The
+platform's client sends no `workspace/didChangeWatchedFiles`, and neither do we.
+
+What to do: first measure each server of the catalogue, for some watch the disk
+themselves. Then send the files that the project's own watcher saw (`FileWatcher`,
+rack) to the servers of that project, named by what the server registered for.
+
+Done as written: `scripts/probes/servers-that-see` asks each server how it comes
+to see that another file was mended. Seconds on Ubuntu, 2027-01-02:
+
+| Server | left alone | told | called saved | a key typed |
+|---|---|---|---|---|
+| typescript-language-server (TypeScript 5.9) | 2.7 | 2.7 | 2.7 | 0.5 |
+| svelteserver | 1.2 | 1.2 | 1.2 | 1.2 |
+| tsc --lsp (TypeScript 7) | stays | 0.0 | stays | 0.0 |
+| deno | stays | 0.2 | stays | 0.1 |
+| pyright | stays | 0.1 | stays | 0.3 |
+| intelephense | stays | 0.6 | stays | 0.6 |
+| gopls | stays | 1.2 | stays | 0.1 |
+| jdtls | stays | 0.8 | stays | 0.8 |
+| clangd | stays | stays | 0.1 | 0.2 |
+| lua-language-server | stays | stays | 3.3 | stays |
+| rust-analyzer | stays | stays | 0.3, once not in 12 | stays |
+| vue-language-server 2 | stays | stays | stays | stays |
+| astro-ls | stays | stays | stays | stays |
+| solargraph | stays | stays | stays | stays |
+
+`ruby-lsp` did not start there. What is left is item 202.
+
+### 193. Learning spaces that need Node or Python only to serve a page
+Status: closed v3.24.36
+
+Found with package F2 of the plan. The command is in `learn-catalog.json`
+beside an install hint for each system and a tutorial that quotes it, in
+fifteen languages where it is translated. To do: a driver that starts the
+IDE's own server, and the tutorials' "Run it" parts.
+
+Eight it was, with indented Sass. A space of the kind `page` names no command
+and no install; its rack is the one of every static site.
+
 ## Closed by 3.24.27 (2027-01-01)
 
 ### 175. What the tests do when the event thread is slow is not known

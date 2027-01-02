@@ -72,6 +72,13 @@ final class Fixtures {
         return dir;
     }
 
+    /** A YAML file whose server finds something wrong in it until {@code defaults.yaml} beside it says {@code mended}, and is told of it. What it was told of it writes into {@code tools/heard.txt}. */
+    static Path changedOutside(Path parent) throws IOException {
+        Path dir = slowServer(parent, 0);
+        Files.writeString(dir.resolve("defaults.yaml"), "four: 4\n");
+        return dir;
+    }
+
     /** A language server by that name, first on the PATH: it writes its number into {@code told}, answers, stays, marks the first line of a file it is given, and asks for the schema that file names: the mark comes when that is over. */
     private static void languageServer(Path parent, String name, Path told, int slowly) throws IOException {
         Path tools = Files.createDirectories(parent.resolve("tools"));
@@ -91,7 +98,7 @@ final class Fixtures {
                   const said = JSON.stringify({ jsonrpc: '2.0', ...what });
                   process.stdout.write('Content-Length: ' + Buffer.byteLength(said) + '\\r\\n\\r\\n' + said);
                 };
-                let read = Buffer.alloc(0);
+                let read = Buffer.alloc(0), open = '';
                 process.stdin.on('data', more => {
                   read = Buffer.concat([read, more]);
                   for (;;) {
@@ -104,11 +111,18 @@ final class Fixtures {
                     if (asked.method === 'initialize') {
                       setTimeout(() => say({ id: asked.id, result: { capabilities: { textDocumentSync: 1 } } }), %d);
                     } else if (asked.method === 'textDocument/didOpen') {
+                      open = asked.params.textDocument.uri;
                       const named = /\\$schema=(http\\S+)/.exec(asked.params.textDocument.text);
                       const at = { line: 0, character: 0 }, to = { line: 0, character: 2 };
                       const mark = () => say({ method: 'textDocument/publishDiagnostics', params: { uri: asked.params.textDocument.uri,
                         diagnostics: [{ range: { start: at, end: to }, severity: 1, message: 'the journey\\'s server has read this' }] } });
                       if (named) ask(named[1], mark); else mark();
+                    } else if (asked.method === 'workspace/didChangeWatchedFiles') {
+                      const at = asked.params.changes.map(c => c.uri).find(uri => uri.endsWith('/defaults.yaml'));
+                      if (at) fs.appendFileSync(__dirname + '/heard.txt', 'defaults.yaml\\n');
+                      if (at && fs.readFileSync(new URL(at), 'utf8').includes('mended')) {
+                        say({ method: 'textDocument/publishDiagnostics', params: { uri: open, diagnostics: [] } });
+                      }
                     } else if (asked.id !== undefined && asked.method) {
                       say({ id: asked.id, result: null });
                     }

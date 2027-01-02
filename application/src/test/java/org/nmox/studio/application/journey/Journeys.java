@@ -56,6 +56,7 @@ final class Journeys {
         ALL.put("withdrawn", Journeys::withdrawn);
         ALL.put("kept-in", Journeys::keptIn);
         ALL.put("slow-server", Journeys::slowServer);
+        ALL.put("changed-outside", Journeys::changedOutside);
         ALL.put("not-ours", Journeys::notOurs);
         ALL.put("no-keychain", Journeys::noKeychain);
         ALL.put("master-password", Journeys::masterPassword);
@@ -443,6 +444,30 @@ final class Journeys {
             journal.await("the server has the file, and its word on it is shown", 40, () -> marked(app, "settings.yaml", 1, "has read this"));
             Journal.check(started(app, "yaml-language-server") == 1, "it was started " + started(app, "yaml-language-server") + " times");
             app.picture("answered");
+        }
+    }
+
+    /**
+     * Open a file that has a problem because of another file, and let
+     * something else than the editor mend that one, as a checkout or an agent
+     * does. Until 3.24.36 the server was told nothing, and the problem stayed
+     * until somebody typed.
+     */
+    private static void changedOutside(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path project = Fixtures.changedOutside(stage.work());
+        try (App app = stage.start("--aim", project.toString())) {
+            opened(app, journal, project);
+            new Hands(app, journal, project).file("settings.yaml");
+            journal.await("its server finds something", 60, () -> marked(app, "settings.yaml", 1, "has read this"));
+            app.picture("wrong");
+            Files.writeString(project.resolve("defaults.yaml"), "four: 4 # not yet\n");
+            Path heard = stage.work().resolve("tools").resolve("heard.txt");
+            journal.await("the server heard of it", 20, () -> Files.exists(heard));
+            Journal.check(marked(app, "settings.yaml", 1, "has read this"), "it was gone before anything was mended, so this shows nothing");
+            Files.writeString(project.resolve("defaults.yaml"), "four: 4 # mended\n");
+            journal.await("what was wrong is gone, and nobody typed", 20, () -> !marked(app, "settings.yaml", 1, "has read this"));
+            app.picture("mended");
         }
     }
 
@@ -1360,6 +1385,25 @@ final class Journeys {
                     "a tool was started after all: " + app.starts());
             app.ask("act", "main", "push button", "Stop Running Command");
             journal.await("nothing answers at its address", 30, () -> refuses(URI.create("http://127.0.0.1:" + port[0] + "/")));
+
+            // the first lesson of the list asks for no tool either (3.24.36; it was npx until then)
+            String lessons = "New Learning Space", ignition = "tab:RackTopComponent/IGNITION";
+            hands.action("File", "org.nmox.studio.ui.actions.NewLearningSpaceAction");
+            hands.dialog(lessons);
+            app.picture("lessons");
+            hands.button("dialog:" + lessons, "OK");
+            journal.await("the lesson is open", 60, () -> shown(app, "main").stream().anyMatch(n -> n.startsWith("first-web-page")));
+            app.ask("window", "RackTopComponent");
+            journal.await("its rack can serve it", 30, () -> can(app, ignition, "IGNITE"));
+            app.ask("act", ignition, "push button", "IGNITE");
+            port[0] = 0;
+            journal.await("the lesson's page is there", 60, () -> {
+                shown(app, "main").stream().map(serving::matcher).filter(Matcher::find).forEach(m -> port[0] = Integer.parseInt(m.group(1)));
+                return port[0] != 0 && asked(port[0], "/").contains("<h1>Hello, web!</h1>");
+            });
+            app.picture("lesson");
+            Journal.check(app.starts().stream().noneMatch(s -> s.get(2).contains("python") || s.get(2).contains("npx")),
+                    "the lesson started a tool after all: " + app.starts());
         }
     }
 

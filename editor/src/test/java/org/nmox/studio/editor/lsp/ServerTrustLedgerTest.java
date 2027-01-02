@@ -67,10 +67,10 @@ class ServerTrustLedgerTest {
         while (npm.find()) {
             binaries.add(npm.group(1));
         }
-        // the two whose command is assembled from a resolved path
-        Matcher reportedAs = Pattern.compile("\\),\\s*\"(ngserver|vue-language-server)\"\\)").matcher(src);
+        // those whose command is assembled from a resolved path
+        Matcher reportedAs = Pattern.compile("\\),\\s*\"(ngserver)\"\\)|onItsTypeScript\\(lookup, \"([^\"]+)\"").matcher(src);
         while (reportedAs.find()) {
-            binaries.add(reportedAs.group(1));
+            binaries.add(reportedAs.group(1) != null ? reportedAs.group(1) : reportedAs.group(2));
         }
         // TypeScript 7's own server: the command is a path the launch works out
         if (src.contains("TsNative.command(")) {

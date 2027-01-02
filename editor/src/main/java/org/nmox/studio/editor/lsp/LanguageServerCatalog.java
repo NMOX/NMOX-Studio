@@ -52,6 +52,11 @@ public final class LanguageServerCatalog {
         BY_BINARY.put(binary, new Server(language, binary, hint, command, false));
     }
 
+    /** A server that the user's own npm installs for the machine. */
+    private static void addNpm(String language, String binary, String npmPackage) {
+        add(language, binary, "npm install -g " + npmPackage, List.of("npm", "install", "-g", npmPackage));
+    }
+
     /**
      * A server whose install command must run INSIDE the project
      * (npm install --save-dev): the packages have to match the versions
@@ -125,6 +130,20 @@ public final class LanguageServerCatalog {
         add("Stylelint (CSS / SCSS / Less)", "stylelint-lsp",
                 "npm install -g stylelint-lsp stylelint",
                 List.of("npm", "install", "-g", "stylelint-lsp", "stylelint"));
+        // One package brings these three and ESLint's above. Until 3.24.36
+        // these and the files of every web project below had a launcher and no
+        // row: the notice said "install vscode-html-language-server and put it
+        // on your PATH", which is a name npm does not know.
+        addNpm("HTML", "vscode-html-language-server", "vscode-langservers-extracted");
+        addNpm("JSON", "vscode-json-language-server", "vscode-langservers-extracted");
+        addNpm("CSS / SCSS / Less", "vscode-css-language-server", "vscode-langservers-extracted");
+        addNpm("YAML", "yaml-language-server", "yaml-language-server");
+        addBrewed("TOML", "taplo", "taplo");
+        addNpm("Dockerfile", "docker-langserver", "dockerfile-language-server-nodejs");
+        addNpm("Shell", "bash-language-server", "bash-language-server");
+        addNpm("Astro", "astro-ls", "@astrojs/language-server");
+        addNpm("GraphQL", "graphql-lsp", "graphql-language-service-cli");
+        addNpm("Prisma", "prisma-language-server", "@prisma/language-server");
         add("Python", "pyright-langserver", "npm install -g pyright",
                 List.of("npm", "install", "-g", "pyright"));
         add("Go", "gopls", "go install golang.org/x/tools/gopls@latest",
@@ -170,6 +189,11 @@ public final class LanguageServerCatalog {
         add("OCaml", "ocamllsp", "opam install ocaml-lsp-server",
                 List.of("opam", "install", "ocaml-lsp-server"));
         add("Julia", "julia", "install Julia, then the LanguageServer.jl package", List.of());
+        addBrewed("Crystal", "crystalline", "crystalline");
+        add("Perl", "pls", "cpanm PLS", List.of("cpanm", "PLS"));
+        add("R", "R", "install R, then its package: install.packages(\"languageserver\")", List.of());
+        add("Groovy", "groovy-language-server", "build from github.com/GroovyLanguageServer/groovy-language-server", List.of());
+        add("Common Lisp", "cl-lsp", "see github.com/cxxxr/cl-lsp", List.of());
         add("Solidity", "nomicfoundation-solidity-language-server",
                 "npm install -g @nomicfoundation/solidity-language-server",
                 List.of("npm", "install", "-g", "@nomicfoundation/solidity-language-server"));
