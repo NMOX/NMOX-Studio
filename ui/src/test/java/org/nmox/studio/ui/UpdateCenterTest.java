@@ -144,8 +144,8 @@ class UpdateCenterTest {
                         + "against the floating /latest/ catalog URL)")
                 .contains("-Dmaven.nbm.customDistBase=\"" + PINNED_PREFIX + "${VERSION}\"");
         assertThat(script)
-                .as("the never-shipped sample template must be pruned + gated")
-                .contains("NMOX.Studio.sample");
+                .as("a module that is built and not shipped would be a twelfth one in the catalog")
+                .contains("[ \"$COUNT\" -eq " + PRODUCT_MODULES.size() + " ]");
         for (String module : PRODUCT_MODULES) {
             assertThat(script)
                     .as("the 11-module gate must name '%s'", module)
@@ -160,7 +160,7 @@ class UpdateCenterTest {
      * developer builds a site locally.
      */
     @Test
-    @DisplayName("a generated catalog lists all 11 modules at the root pom's spec.version, sample absent")
+    @DisplayName("a generated catalog lists all 11 modules at the root pom's spec.version and no other")
     void generatedCatalogShape() throws Exception {
         Path catalog = Path.of("..", "target", "netbeans_site", "updates.xml");
         assumeTrue(Files.exists(catalog),
@@ -170,7 +170,6 @@ class UpdateCenterTest {
         for (String module : PRODUCT_MODULES) {
             assertThat(xml).contains("codenamebase=\"org.nmox.NMOX.Studio." + module + "\"");
         }
-        assertThat(xml).doesNotContain("org.nmox.NMOX.Studio.sample");
 
         Matcher count = Pattern.compile("<module codenamebase=").matcher(xml);
         int modules = 0;

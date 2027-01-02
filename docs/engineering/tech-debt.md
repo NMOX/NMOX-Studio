@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-41 items.
+42 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -61,6 +61,7 @@ code again is a decision; one you only remember making is a guess.
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
+| 199 | missing feature | `&`, `>` and `<` are refused in every argument of a device's command, so `http://localhost:3000/?a=1&b=2` is refused though no shell reads it. |
 | 197 | missing feature | The revision 2026-07-28 has no handshake, and a client that speaks nothing older cannot use the Agent Port. |
 | 196 | missing feature | A `backend/manage.py` below a `requirements.txt` in place is not started, and the notice about an older Angular language server names Node as the reason also where the server was only never updated. |
 | 194 | missing feature | On Windows a tool whose installer uses a folder with a version in its name, as Java's, Ruby's, Elixir's and MySQL's do, is found only after the IDE was started again. |
@@ -130,6 +131,18 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed; the owner will buy a certificate and is not ready to yet. | the owner says that it is bought. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.32 (2027-01-02)
+
+### 199. An address with two parameters cannot stand in a device file
+Status: open [missing feature] `&`, `>` and `<` are refused in every argument of a device's command, so `http://localhost:3000/?a=1&b=2` is refused though no shell reads it.
+
+Found with package X2 of the plan. The rule keeps a shell line out of a file
+that looks like a list of words, and `sh -c` with one long word is how such a
+line gets in. To look at: whether the three may pass after the first argument
+where the tool is no shell, and what `cmd` does with them on Windows, where
+npm's own programs are batch files. Until then the page says to put the call
+into a script.
 
 ## Added by 3.24.31 (2027-01-02)
 

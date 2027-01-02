@@ -1,0 +1,80 @@
+{
+  "id": "com.nmox.community.compose",
+  "title": "DRYDOCK",
+  "tagline": "docker compose up and down",
+  "category": "SERVE",
+  "accent": "#4FC3F7",
+  "usage": "UP starts the services of the project's compose file and waits until they run, and are healthy where the file has a health check; DOWN stops and removes them.\nPatch READY into a dev server's START so that the database is there before it: it pulses only when UP worked. PS and LOGS look, and wait while UP or DOWN runs.",
+  "ports": [
+    {
+      "id": "start",
+      "label": "START",
+      "direction": "IN",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "stop",
+      "label": "STOP",
+      "direction": "IN",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "ready",
+      "label": "READY",
+      "direction": "OUT",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "out",
+      "label": "OUT",
+      "direction": "OUT",
+      "signal": "DATA"
+    }
+  ],
+  "buttons": [
+    {
+      "label": "UP",
+      "role": "GO",
+      "command": [
+        "docker",
+        "compose",
+        "up",
+        "--detach",
+        "--wait"
+      ],
+      "trigger": "start",
+      "emitOk": "ready"
+    },
+    {
+      "label": "DOWN",
+      "role": "MUTATE",
+      "command": [
+        "docker",
+        "compose",
+        "down"
+      ],
+      "trigger": "stop"
+    },
+    {
+      "label": "PS",
+      "role": "QUERY",
+      "command": [
+        "docker",
+        "compose",
+        "ps"
+      ]
+    },
+    {
+      "label": "LOGS",
+      "role": "QUERY",
+      "command": [
+        "docker",
+        "compose",
+        "logs",
+        "--no-color",
+        "--tail",
+        "50"
+      ]
+    }
+  ]
+}

@@ -25,9 +25,20 @@ import org.nmox.studio.core.spi.device.PortSpec;
 final class JsonDeviceExtension implements DeviceExtension {
 
     private final DeviceFile file;
+    /** Where it was read, or null for one the product brings. */
+    private final java.io.File source;
 
     JsonDeviceExtension(DeviceFile file) {
+        this(file, null);
+    }
+
+    JsonDeviceExtension(DeviceFile file, java.io.File source) {
         this.file = file;
+        this.source = source;
+    }
+
+    java.io.File source() {
+        return source;
     }
 
     /** The parsed file behind this device, for tests and diagnostics. */
@@ -62,9 +73,10 @@ final class JsonDeviceExtension implements DeviceExtension {
                 .findFirst().orElse(null);
 
         Map<String, Runnable> byTrigger = new HashMap<>();
+        java.util.concurrent.atomic.AtomicReference<DeviceFile.Button> runs = new java.util.concurrent.atomic.AtomicReference<>();
         for (DeviceFile.Button b : file.buttons()) {
             DeviceFace.ButtonHandle handle = face.button(b.label(), b.role());
-            Runnable press = press(b, services, screen, running, failed, knobs, dataOut);
+            Runnable press = press(b, services, screen, running, failed, knobs, dataOut, runs);
             handle.onPress(press);
             if (b.trigger() != null) {
                 byTrigger.put(b.trigger(), press);
@@ -85,7 +97,7 @@ final class JsonDeviceExtension implements DeviceExtension {
     private Runnable press(DeviceFile.Button b, DeviceServices services,
             DeviceFace.LcdHandle screen, DeviceFace.LedHandle running,
             DeviceFace.LedHandle failed, Map<String, DeviceFace.KnobHandle> knobs,
-            String dataOut) {
+            String dataOut, java.util.concurrent.atomic.AtomicReference<DeviceFile.Button> runs) {
         if (b.role() == DeviceFace.ButtonRole.STOP) {
             return () -> {
                 services.stop();
@@ -94,6 +106,16 @@ final class JsonDeviceExtension implements DeviceExtension {
             };
         }
         return () -> {
+            // a device runs one command, and the next press ends the one before:
+            // a button that only looks may not end one that changes something
+            DeviceFile.Button before = runs.get();
+            if (b.role() == DeviceFace.ButtonRole.QUERY && before != null && before.role() != DeviceFace.ButtonRole.QUERY) {
+                screen.setText(before.label() + " STILL RUNS");
+                return;
+            }
+            // compared by identity, so one of its own for each press: an end that comes late knows that it was replaced
+            DeviceFile.Button mine = new DeviceFile.Button(b.label(), b.role(), b.command(), b.emit(), b.emitOk(), b.emitFail(), b.trigger());
+            runs.set(mine);
             List<String> argv = DeviceFile.substitute(b.command(),
                     key -> {
                         DeviceFace.KnobHandle k = knobs.get(key);
@@ -121,13 +143,22 @@ final class JsonDeviceExtension implements DeviceExtension {
                         }
                     },
                     code -> {
-                        running.setOn(false);
+                        // a start that was refused ends at once, and what ran before it runs on
+                        boolean runsOn = before != null && services.isRunning();
+                        if (!runs.compareAndSet(mine, runsOn ? before : null)) {
+                            return; // another press took the device over, and that run will say how it ended
+                        }
+                        running.setOn(runsOn);
                         failed.setOn(code != 0);
                         if (tail.isEmpty()) {
                             screen.setText(code == 0 ? "OK" : "EXIT " + code);
                         }
                         if (b.emit() != null) {
                             services.emitTrigger(b.emit(), code == 0);
+                        }
+                        String which = code == 0 ? b.emitOk() : b.emitFail();
+                        if (which != null) {
+                            services.emitTrigger(which, code == 0);
                         }
                     });
         };

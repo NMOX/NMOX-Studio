@@ -1,0 +1,65 @@
+{
+  "id": "com.nmox.community.make",
+  "title": "MILLWRIGHT",
+  "tagline": "runs a make target",
+  "category": "AUTOMATE",
+  "accent": "#7FB3D5",
+  "usage": "MAKE runs the target on the TARGET knob; PLAN prints what it would run (what a makefile runs while it is read still runs).\nPatch DONE onward to chain the next step; it pulses only when MAKE worked. Put your own targets into the options of this file.",
+  "ports": [
+    {
+      "id": "run",
+      "label": "RUN",
+      "direction": "IN",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "done",
+      "label": "DONE",
+      "direction": "OUT",
+      "signal": "TRIGGER"
+    },
+    {
+      "id": "out",
+      "label": "OUT",
+      "direction": "OUT",
+      "signal": "DATA"
+    }
+  ],
+  "knobs": [
+    {
+      "key": "target",
+      "label": "TARGET",
+      "options": [
+        "all",
+        "test",
+        "lint",
+        "clean"
+      ]
+    }
+  ],
+  "buttons": [
+    {
+      "label": "MAKE",
+      "role": "GO",
+      "command": [
+        "make",
+        "{{target}}"
+      ],
+      "trigger": "run",
+      "emitOk": "done"
+    },
+    {
+      "label": "PLAN",
+      "role": "QUERY",
+      "command": [
+        "make",
+        "--dry-run",
+        "{{target}}"
+      ]
+    },
+    {
+      "label": "STOP",
+      "role": "STOP"
+    }
+  ]
+}

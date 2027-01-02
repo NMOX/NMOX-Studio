@@ -19,28 +19,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ExampleDevicesGateTest {
 
     private static File[] exampleFiles() {
-        File dir = new File("..", "examples/devices.d");
-        File[] files = dir.listFiles(f -> f.getName().endsWith(".json"));
-        assertThat(files).as("examples/devices.d should exist and hold devices").isNotNull();
-        return files;
+        java.util.List<File> all = new java.util.ArrayList<>();
+        for (String folder : new String[]{"examples/devices.d", "examples/community/devices.d"}) {
+            File[] files = new File("..", folder).listFiles(f -> f.getName().endsWith(".json"));
+            assertThat(files).as(folder + " should exist and hold devices").isNotEmpty();
+            all.addAll(java.util.List.of(files));
+        }
+        return all.toArray(File[]::new);
     }
 
     @Test
     void everyExampleParsesAndMounts() throws Exception {
         File[] files = exampleFiles();
         assertThat(files.length)
-                .as("the gallery advertises six devices").isGreaterThanOrEqualTo(6);
+                .as("six in the gallery and four beside it").isGreaterThanOrEqualTo(10);
         Set<String> ids = new HashSet<>();
         for (File f : files) {
             DeviceFile.Result r = DeviceFile.read(Files.readString(f.toPath()));
             assertThat(r.problem()).as("%s must parse", f.getName()).isNull();
+            assertThat(r.notes()).as("%s says nothing that is not read", f.getName()).isEmpty();
+            assertThat(DeviceFileDocsTest.jacksNamedAndMissing(r.device())).as("jacks the usage of %s speaks of", f.getName()).isEmpty();
             assertThat(UserDevices.fit(r.device()))
                     .as("%s must build a mountable face", f.getName()).isNotNull();
             assertThat(ids.add(r.device().id()))
                     .as("%s must not reuse another example's id", f.getName()).isTrue();
             assertThat(r.device().id())
                     .as("%s lives in the examples namespace", f.getName())
-                    .startsWith("com.nmox.examples.");
+                    .startsWith(f.getParentFile().getParentFile().getName().equals("community") ? "com.nmox.community." : "com.nmox.examples.");
         }
     }
 
@@ -87,6 +92,7 @@ class ExampleDevicesGateTest {
                 new File("..", "examples/devices.d/index").toPath())
                 .stream().map(String::strip).filter(l -> !l.isEmpty()).sorted().toList();
         java.util.List<String> onDisk = java.util.Arrays.stream(exampleFiles())
+                .filter(f -> f.getParentFile().equals(new File("..", "examples/devices.d")))
                 .map(File::getName).sorted().toList();
         assertThat(indexed).as("bundled/index must list exactly the gallery files")
                 .isEqualTo(onDisk);

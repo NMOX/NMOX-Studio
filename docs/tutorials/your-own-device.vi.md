@@ -20,8 +20,10 @@ là cách còn lại.
 mkdir -p ~/.nmox/devices.d
 ```
 
-Đó là toàn bộ bước cài đặt. Giá chỉ đọc thư mục này khi cần, nên không có
-gì phải khởi động lại.
+Đó là toàn bộ bước cài đặt. Khi Giá tác vụ đang hiện trên màn hình, nó xem
+thư mục này mỗi giây, nên không có gì phải khởi động lại. Không dùng
+terminal: **Thiết bị mới…** bên dưới kệ tạo thư mục và ghi vào đó một thiết
+bị đầu tiên, trên Windows cũng vậy.
 
 ## 2. Viết thiết bị
 
@@ -99,33 +101,36 @@ Sửa tệp và đổi lệnh thành một thứ có dấu ống:
 
 Lưu lại, và COUNTER *biến mất* khỏi kệ. Đó là định dạng từ chối một dòng
 shell: một lệnh là một mảng argv, để người đọc — chính bạn sáu tháng sau,
-hay một đồng nghiệp đang duyệt tệp — thấy đúng thứ gì sẽ chạy. Nhật ký của
-IDE cho biết tệp nào bị bỏ qua và vì sao:
+hay một đồng nghiệp đang duyệt tệp — thấy đúng thứ gì sẽ chạy. Dòng đầu tiên
+của kệ nêu tên tệp và lý do, và nhấp đúp vào dòng đó sẽ mở tệp:
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
-Đưa dạng mảng trở lại là nó quay về. Điều tương tự cũng đúng với một công
-cụ gọi theo đường dẫn (`./x.sh`), một `{{variable}}` không xác định, hay một
-`usage` chỉ có một dòng: tệp bị bỏ qua trọn vẹn thay vì được nạp một nửa,
-vì một thiết bị có nhãn nói dối còn tệ hơn là không có thiết bị nào.
+Đưa dạng mảng trở lại là nó quay về. Điều tương tự cũng đúng với một công cụ
+gọi theo đường dẫn (`./x.sh`), một `{{variable}}` không xác định, hay một
+`usage` chỉ có một dòng: tệp bị bỏ qua trọn vẹn thay vì được nạp một nửa, vì
+một thiết bị có nhãn nói dối còn tệ hơn là không có thiết bị nào.
+
+COUNTER đã nằm trên thanh ray vẫn giữ nguyên như lúc được gắn; gỡ ra rồi gắn
+lại để nó làm theo nội dung hiện tại của tệp.
 
 ## Bạn vừa học được gì
 
-- Một thiết bị là một **tệp**: `~/.nmox/devices.d/*.json`, đọc khi cần,
-  không khởi động lại, không phải dựng.
+- Một thiết bị là một **tệp**: `~/.nmox/devices.d/*.json`, đọc khi giá đang
+  hiện trên màn hình, không khởi động lại, không phải dựng.
 - Núm trở thành `{{variables}}`; vai trò quyết định màu; cổng giúp thiết bị
   nối dây được và kết quả của nó đọc được.
 - **Chủ nhà giữ các luật** — tin cậy không gian làm việc ở mọi lần khởi
   chạy, luật màu, bộ từ vựng cổng, luật của kệ — nên một tệp thiết bị không
   thể diễn đạt một lệnh không qua kiểm soát hay một nút GO màu đỏ, dù có cố.
-- Lời từ chối thì rõ ràng trong nhật ký và triệt để trong hiệu lực.
+- Lời từ chối hiện ngay trên kệ, kèm tên tệp, và triệt để trong hiệu lực.
 
 ## Tiếp theo
 
 - [device-files.md](../device-files.md) — tài liệu tham khảo đầy đủ
 - [Giá tác vụ](the-task-rack.vi.md) — nối dây, cổng ENABLE và bộ dựng sẵn
-- [device-spi.md](../device-spi.md) — SPI Java, cho những thiết bị cần
-  trạng thái thật: tự vẽ, thăm dò định kỳ, kết nối lâu dài
+- [device-spi.md](../device-spi.md) — SPI Java, cho những thiết bị cần trạng
+  thái thật: thăm dò định kỳ, kết nối lâu dài

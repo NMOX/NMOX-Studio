@@ -196,8 +196,6 @@
             <artifactId>NMOX-Studio-web3</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- (NMOX-Studio-sample stays in the reactor as a dev template but
-             does not ship in the product cluster — dropped in v1.36) -->
         <!-- JUnit 5 for tests -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

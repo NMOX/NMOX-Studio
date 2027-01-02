@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/NMOX/NMOX-Studio/main/docs/schemas/template.schema.json",
+  "title": "NMOX Studio project template",
+  "type": "object",
+  "description": "One template of the New Project wizard: a file in ~/.nmox/templates.d. See docs/project-templates.md.",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1,
+      "description": "This schema."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the wizard shows."
+    },
+    "description": {
+      "type": "string",
+      "description": "One line beside it."
+    },
+    "files": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 200,
+      "description": "Path in the project to content. {{name}} in either is the project's name.",
+      "propertyNames": {
+        "pattern": "^(?![/~])(?!.:)(?!(.*/)?\\.\\.(/|$))(?!(.*/)?\\.[gG][iI][tT](/|$))[^\\\\]+$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "patternProperties": {
+    "^(_|//)": {
+      "description": "A remark of the author. Nothing reads it."
+    }
+  },
+  "required": [
+    "name",
+    "files"
+  ],
+  "additionalProperties": false
+}

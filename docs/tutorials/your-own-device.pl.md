@@ -20,8 +20,10 @@ napisaniem wtyczki NetBeans. To jest ten drugi sposób.
 mkdir -p ~/.nmox/devices.d
 ```
 
-To cała instalacja. Stojak czyta ten katalog leniwie, więc niczego nie
-trzeba uruchamiać ponownie.
+To cała instalacja. Dopóki Stojak zadań jest na ekranie, zagląda do katalogu
+co sekundę, więc niczego nie trzeba uruchamiać ponownie. Bez terminala:
+**Nowe urządzenie…** pod półką tworzy katalog i zapisuje w nim pierwsze
+urządzenie, także w Windows.
 
 ## 2. Napisz urządzenie
 
@@ -104,11 +106,12 @@ Zmień w pliku polecenie na coś z potokiem:
 
 Zapisz, a COUNTER *znika* z półki. To format odmawia wiersza powłoki:
 polecenie jest tablicą argumentów, żeby czytelnik — ty za pół roku albo
-kolega przeglądający plik — widział dokładnie, co zostanie uruchomione.
-Dziennik IDE mówi, który plik pominięto i dlaczego:
+kolega przeglądający plik — widział dokładnie, co zostanie uruchomione. Na
+samej górze półki stoi nazwa pliku i powód, a podwójne kliknięcie tego
+wiersza otwiera plik:
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
@@ -117,22 +120,24 @@ podanym ścieżką (`./x.sh`), nieznaną `{{variable}}` albo jednowierszowym
 `usage`: plik jest pomijany w całości, a nie wczytywany do połowy, bo
 urządzenie, którego napis kłamie, jest gorsze niż żadne.
 
+COUNTER, który już jest na szynie, zostaje taki, jak go zamontowano; zdejmij
+go i załóż ponownie, aby działał według tego, co jest teraz w pliku.
+
 ## Czego się właśnie nauczyłeś
 
-- Urządzenie to **plik**: `~/.nmox/devices.d/*.json`, czytany leniwie,
-  bez ponownego uruchamiania, bez budowania.
+- Urządzenie to **plik**: `~/.nmox/devices.d/*.json`, czytany, dopóki stojak
+  jest na ekranie, bez ponownego uruchamiania, bez budowania.
 - Pokrętła stają się `{{variables}}`; role wybierają kolory; porty
   pozwalają okablować urządzenie i czytać jego wyjście.
 - **Prawa zostają u gospodarza** — zaufanie do obszaru roboczego przy
   każdym uruchomieniu, prawo kolorów, słownik portów, prawo półki — więc
   plik urządzenia nie wyrazi polecenia bez bramki ani czerwonego GO, choćby
   próbował.
-- Odmowy są głośne w dzienniku i całkowite w skutkach.
+- Odmowy stoją na półce, z nazwą pliku, i są całkowite w skutkach.
 
 ## Dalej
 
 - [device-files.md](../device-files.md) — pełna dokumentacja
 - [Stojak zadań](the-task-rack.pl.md) — kable, bramki i zestawy
 - [device-spi.md](../device-spi.md) — SPI w Javie, dla urządzeń, które
-  potrzebują prawdziwego stanu: własnego rysowania, odpytywania,
-  długotrwałych połączeń
+  potrzebują prawdziwego stanu: odpytywania, długotrwałych połączeń

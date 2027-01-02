@@ -20,8 +20,10 @@ plugin do NetBeans. Este é o outro jeito.
 mkdir -p ~/.nmox/devices.d
 ```
 
-Essa é toda a instalação. O rack lê a pasta sob demanda, então não há
-nada para reiniciar.
+Essa é toda a instalação. Enquanto o Rack de tarefas está na tela, ele olha
+a pasta a cada segundo, então não há nada para reiniciar. Sem terminal:
+**Novo dispositivo…**, embaixo da prateleira, cria a pasta e grava nela um
+primeiro dispositivo, no Windows também.
 
 ## 2. Escreva o dispositivo
 
@@ -101,14 +103,14 @@ Edite o arquivo e troque o comando por algo com um pipe:
 "command": ["sh", "-c", "git ls-files | wc -l"]
 ```
 
-Salve, e o COUNTER *some* da prateleira. É o formato recusando uma linha
-de shell: um comando é uma lista de argumentos (argv), para que quem lê —
-você daqui a seis meses, ou um colega revisando o arquivo — veja
-exatamente o que vai rodar. O log da IDE diz qual arquivo foi ignorado e
-por quê:
+Salve, e o COUNTER *some* da prateleira. É o formato recusando uma linha de
+shell: um comando é uma lista de argumentos (argv), para que quem lê — você
+daqui a seis meses, ou um colega revisando o arquivo — veja exatamente o que
+vai rodar. O topo da prateleira mostra o nome do arquivo e o motivo, e um
+clique duplo nessa linha abre o arquivo:
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
@@ -118,22 +120,25 @@ indicada por caminho (`./x.sh`), uma `{{variable}}` desconhecida ou um
 pela metade, porque um dispositivo cujo rótulo mente é pior do que nenhum
 dispositivo.
 
+Um COUNTER que já está num trilho continua como foi montado; tire-o e
+coloque-o de novo para ter o que o arquivo diz agora.
+
 ## O que você acabou de aprender
 
-- Um dispositivo é um **arquivo**: `~/.nmox/devices.d/*.json`, lido sob
-  demanda, sem reiniciar, sem compilar.
+- Um dispositivo é um **arquivo**: `~/.nmox/devices.d/*.json`, lido enquanto
+  o rack está na tela, sem reiniciar, sem compilar.
 - Os botões giratórios viram `{{variables}}`; os papéis escolhem as
   cores; as portas deixam o dispositivo ligável e a saída legível.
 - **As leis ficam com o anfitrião** — confiança no espaço de trabalho em
   cada execução, a lei das cores, o vocabulário das portas, a lei da
   prateleira — então um arquivo de dispositivo não consegue expressar um
   comando sem controle nem um GO vermelho, por mais que tente.
-- As recusas são explícitas no log e totais no efeito.
+- As recusas aparecem na prateleira, com o nome do arquivo, e são totais no
+  efeito.
 
 ## Próximos passos
 
 - [device-files.md](../device-files.md) — a referência completa
 - [O Rack de tarefas](the-task-rack.pt.md) — cabos, portões e predefinições
 - [device-spi.md](../device-spi.md) — o SPI em Java, para dispositivos que
-  precisam de estado de verdade: pintura própria, sondagem, conexões
-  duradouras
+  precisam de estado de verdade: sondagem, conexões duradouras

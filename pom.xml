@@ -80,9 +80,9 @@
                              goal runs on an nbm-application project; the
                              root-aggregator path walks
                              session.getAllProjects() unfiltered (and ignores
-                             -pl exclusions - verified live), so the script
-                             prunes the never-shipped NMOX-Studio-sample from
-                             the generated catalog itself. -->
+                             -pl exclusions - verified live), so a module that
+                             is built and not shipped would be in the catalog:
+                             the script counts them. -->
                     </configuration>
                 </plugin>
                 <plugin>
@@ -574,7 +574,6 @@
         <module>dbstudio</module>
         <module>web3</module>
         <module>application</module>
-        <module>NMOX-Studio-sample</module>
     </modules>
 
     <properties>

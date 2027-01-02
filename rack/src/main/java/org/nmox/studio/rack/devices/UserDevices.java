@@ -46,14 +46,47 @@ public final class UserDevices {
      */
     private static final long RESTAT_MS = 1000;
 
+    /** How a file is read; a test takes the right to read one away, which no system does the same way. */
+    interface Reader {
+
+        String read(java.nio.file.Path file) throws IOException;
+    }
+
+    static volatile Reader reader = file -> org.nmox.studio.core.util.BoundedReads.readOwn(file);
+
+    /** The next question looks at the folder, however short ago the last look was. What was read stands until then. */
+    static void lookAgain() {
+        KEPT.updateAndGet(s -> new Shelf(s.signature(), s.devices(), s.remarks(), 0));
+    }
+
     /** Swappable so tests never depend on the developer's real home. */
     static File dirOverride;
 
-    /** The devices as last read, from which files, and when the folder was last looked at. */
-    private record Shelf(String signature, List<DeviceExtension> devices, long lastStat) {
+    /**
+     * Something a person should know about a device that is not on the shelf,
+     * or is there and does not do all its file says.
+     *
+     * @param file the file it is about, null for a plugin's device
+     * @param name what to call it
+     * @param refused whether the device is missing for that reason
+     */
+    public record Remark(File file, String name, String reason, boolean refused) {
+
+        /** A reason quotes the file, and one word of a file may be as long as the file. */
+        private static final int MOST = 400;
+
+        public Remark {
+            if (reason.length() > MOST) {
+                reason = reason.substring(0, reason.offsetByCodePoints(0, MOST / 2)) + "\u2026";
+            }
+        }
     }
 
-    private static final Shelf NOT_READ = new Shelf(null, List.of(), 0);
+    /** The devices as last read and what is to be said of their files, from which files, and when the folder was last looked at. */
+    private record Shelf(String signature, List<DeviceExtension> devices, List<Remark> remarks, long lastStat) {
+    }
+
+    private static final Shelf NOT_READ = new Shelf(null, List.of(), List.of(), 0);
 
     /**
      * Exchanged whole, and without a lock: to see whether a face fits, one is
@@ -82,10 +115,34 @@ public final class UserDevices {
      * find the folder changed at the same moment both read it.
      */
     public static List<DeviceExtension> all() {
+        return shelf().devices();
+    }
+
+    /** What is to be said of the files, as of the same reading. */
+    static List<Remark> remarks() {
+        return shelf().remarks();
+    }
+
+    /** As of the last reading, without a look at the disk: for the event thread. */
+    static List<DeviceExtension> lastRead() {
+        return KEPT.get().devices();
+    }
+
+    private static final java.util.Set<String> LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Whether the log has not had this yet. The shelf looks every second, and a reason is said once. */
+    static boolean firstTime(String what) {
+        if (LOGGED.size() > 1000) {
+            LOGGED.clear();
+        }
+        return LOGGED.add(what);
+    }
+
+    private static Shelf shelf() {
         long now = System.currentTimeMillis();
         Shelf kept = KEPT.get();
         if (kept.signature() != null && now - kept.lastStat() < RESTAT_MS) {
-            return kept.devices();
+            return kept;
         }
         File dir = dropInDir();
         File[] files = dir.listFiles(f -> f.isFile()
@@ -102,35 +159,48 @@ public final class UserDevices {
         }
         String nowSig = sig.toString();
         if (nowSig.equals(kept.signature())) {
-            KEPT.compareAndSet(kept, new Shelf(nowSig, kept.devices(), now));
-            return kept.devices();
+            Shelf same = new Shelf(nowSig, kept.devices(), kept.remarks(), now);
+            KEPT.compareAndSet(kept, same);
+            return same;
         }
 
         List<DeviceExtension> found = new ArrayList<>();
+        List<Remark> remarks = new ArrayList<>();
         for (File f : files) {
             String json;
             try {
-                json = org.nmox.studio.core.util.BoundedReads.readOwn(f.toPath());
+                json = reader.read(f.toPath());
             } catch (IOException | RuntimeException ex) {
-                LOG.log(Level.WARNING, "device file {0} skipped: unreadable ({1})",
-                        new Object[]{f.getName(), ex.toString()});
+                remarks.add(refused(f, "unreadable (" + ex + ")"));
+                nowSig += "again"; // what kept it from being read may change, and neither its time nor its size
                 continue;
             }
             DeviceFile.Result result = DeviceFile.read(json);
             if (!result.ok()) {
-                LOG.log(Level.WARNING, "device file {0} skipped: {1}",
-                        new Object[]{f.getName(), result.problem()});
+                remarks.add(refused(f, result.problem()));
                 continue;
             }
-            DeviceFile fitted = fitted(f.getName(), result.device());
-            if (fitted == null) {
-                continue; // fitted() logged the reason
+            Fitted fitted = fitted(result.device());
+            if (fitted.device() == null) {
+                remarks.add(refused(f, fitted.problem()));
+                continue;
             }
-            found.add(new JsonDeviceExtension(fitted));
+            found.add(new JsonDeviceExtension(fitted.device(), f));
+            result.notes().forEach(note -> remarks.add(new Remark(f, f.getName(), note, false)));
         }
-        List<DeviceExtension> read = List.copyOf(found);
-        KEPT.set(new Shelf(nowSig, read, now));
+        Shelf read = new Shelf(nowSig, List.copyOf(found), List.copyOf(remarks), now);
+        KEPT.set(read);
         return read;
+    }
+
+    private static Remark refused(File file, String reason) {
+        if (firstTime(file + reason)) {
+            LOG.log(Level.WARNING, "device file {0} skipped: {1}", new Object[]{file.getName(), reason});
+        }
+        return new Remark(file, file.getName(), reason, true);
+    }
+
+    private record Fitted(DeviceFile device, String problem) {
     }
 
     /**
@@ -145,22 +215,20 @@ public final class UserDevices {
      * default. A DECLARED height that is too small still refuses —
      * the file said something the plate cannot honor.
      */
-    private static DeviceFile fitted(String name, DeviceFile device) {
+    private static Fitted fitted(DeviceFile device) {
         String problem = fitProblem(device);
         if (problem == null) {
-            return device;
+            return new Fitted(device, null);
         }
         if (!device.unitsDeclared()) {
             for (int u = device.units() + 1; u <= DeviceFile.MAX_UNITS; u++) {
                 DeviceFile taller = device.withUnits(u);
                 if (fitProblem(taller) == null) {
-                    return taller;
+                    return new Fitted(taller, null);
                 }
             }
         }
-        LOG.log(Level.WARNING, "device file {0} skipped: {1}",
-                new Object[]{name, problem});
-        return null;
+        return new Fitted(null, problem);
     }
 
     /**
@@ -170,7 +238,11 @@ public final class UserDevices {
      * auto-sized) device, or null when it can never mount.
      */
     static DeviceFile fit(DeviceFile device) {
-        return fitted("(in-memory)", device);
+        Fitted fitted = fitted(device);
+        if (fitted.device() == null) {
+            LOG.log(Level.WARNING, "device {0} skipped: {1}", new Object[]{device.id(), fitted.problem()});
+        }
+        return fitted.device();
     }
 
     /** Builds the real face once, discarded; the thrown message is the verdict. */

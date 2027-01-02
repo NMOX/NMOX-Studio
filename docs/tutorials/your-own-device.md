@@ -20,8 +20,10 @@ other way.
 mkdir -p ~/.nmox/devices.d
 ```
 
-That is the whole install step. The rack reads the folder lazily, so
-there is nothing to restart.
+That is the whole install step. While the Task Rack is on screen it looks at
+the folder every second, so there is nothing to restart. Without a terminal:
+**New Device…** under the shelf makes the folder and writes a first device
+into it, on Windows too.
 
 ## 2. Write the device
 
@@ -97,35 +99,40 @@ Edit the file and change the command to something with a pipe:
 "command": ["sh", "-c", "git ls-files | wc -l"]
 ```
 
-Save, and COUNTER *disappears* from the shelf. That is the format
-refusing a shell line: a command is an argv array, so that a reader —
-you, six months later, or a colleague reviewing the file — can see
-exactly what will run. The IDE log says which file was skipped and why:
+Save, and COUNTER *disappears* from the shelf. That is the format refusing a
+shell line: a command is an argv array, so that a reader — you, six months
+later, or a colleague reviewing the file — can see exactly what will run.
+The top of the shelf names the file and the reason, and a double click on
+that row opens the file:
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
-Put the array form back and it returns. The same is true of a tool named
-by path (`./x.sh`), an unknown `{{variable}}`, or a one-line `usage`:
-the file is skipped whole rather than half-loaded, because a device
-whose label lies is worse than no device.
+Put the array form back and it returns. The same is true of a tool named by
+path (`./x.sh`), an unknown `{{variable}}`, or a one-line `usage`: the file
+is skipped whole rather than half-loaded, because a device whose label lies
+is worse than no device.
+
+A COUNTER already on a rail stays as it was mounted; take it off and put it
+on again to get what the file says now.
 
 ## What you just learned
 
-- A device is a **file**: `~/.nmox/devices.d/*.json`, read lazily, no
-  restart, no build.
+- A device is a **file**: `~/.nmox/devices.d/*.json`, read while the rack is
+  on screen, no restart, no build.
 - Knobs become `{{variables}}`; roles pick colours; ports make it
   patchable and its output readable.
 - The **host keeps the laws** — workspace trust on every spawn, the
   colour law, the port lexicon, the shelf law — so a device file cannot
   express an ungated command or a red GO even if it tries.
-- Refusals are loud in the log and total in effect.
+- Refusals are said on the shelf, with the name of the file, and total in
+  effect.
 
 ## Next
 
 - [device-files.md](../device-files.md) — the full reference
 - [The Task Rack](the-task-rack.md) — patching, gates, and presets
 - [device-spi.md](../device-spi.md) — the Java SPI, for devices that need
-  real state: custom painting, polling, long-lived connections
+  real state: polling, long-lived connections

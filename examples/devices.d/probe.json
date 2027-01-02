@@ -17,6 +17,6 @@
     { "label": "PING", "role": "QUERY",
       "command": ["curl", "-sS", "--max-time", "5", "-o", "/dev/null",
                   "-w", "%{http_code}", "http://localhost:{{target}}/"],
-      "emit": "up", "trigger": "ping" }
+      "emitOk": "up", "trigger": "ping" }
   ]
 }

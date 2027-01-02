@@ -88,10 +88,10 @@ class ModuleTableGateTest {
                 + "<dependency><artifactId>NMOX-Studio-rack</artifactId><scope>test</scope></dependency>")).containsExactly("core", "rack");
     }
 
-    /** The modules of the root pom, without the assembly, which takes them all, and the sample. */
+    /** The modules of the root pom, without the assembly, which takes them all. */
     private static List<String> modules() throws IOException {
         return Pattern.compile("<module>([^<]+)</module>").matcher(Files.readString(REPO.resolve("pom.xml"))).results()
-                .map(m -> m.group(1)).filter(m -> !m.equals("application") && !m.equals("NMOX-Studio-sample") && Files.exists(REPO.resolve(m).resolve("pom.xml")))
+                .map(m -> m.group(1)).filter(m -> !m.equals("application") && Files.exists(REPO.resolve(m).resolve("pom.xml")))
                 .distinct().toList();
     }
 }

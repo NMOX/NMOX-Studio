@@ -204,7 +204,7 @@ NMOX-Studio/
 ├── tools/                 # Development tools and utilities
 ├── branding/              # Splash, icons, NMOX Phosphor theme
 ├── application/           # Main application assembly (the cluster)
-├── NMOX-Studio-sample/    # Module template (built, never shipped)
+├── examples/              # Devices, templates and a plugin to copy (built and read by the gates)
 ├── packaging/             # macOS DMG, Linux tar.gz/deb, Windows installer
 ├── build.sh               # Build script
 ├── run.sh                 # Development run script

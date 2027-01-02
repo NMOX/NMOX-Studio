@@ -70,7 +70,21 @@ public final class DeviceCatalog {
 
     /** Every registered device kind: built-ins in shelf order, then extensions. */
     public static List<Entry> all() {
+        return shelf().entries();
+    }
+
+    /**
+     * The devices, and what a person should be told of those that are not
+     * among them. The remarks are of their own reading of the folder: one
+     * that was written in between is told of at the next look.
+     */
+    public record Shelf(List<Entry> entries, List<UserDevices.Remark> remarks) {
+    }
+
+    /** {@link #all} with its remarks: the shelf shows both. */
+    public static Shelf shelf() {
         List<Entry> entries = new ArrayList<>();
+        List<UserDevices.Remark> remarks = new ArrayList<>(UserDevices.remarks());
         Set<String> ids = new HashSet<>();
         for (DeviceType t : DeviceType.values()) {
             entries.add(new EnumEntry(t));
@@ -89,20 +103,42 @@ public final class DeviceCatalog {
             try {
                 d = ext.descriptor();
             } catch (RuntimeException ex) {
-                LOG.log(Level.WARNING, "device extension " + ext.getClass().getName()
-                        + " skipped: descriptor() failed", ex);
+                if (UserDevices.firstTime(ext.getClass().getName() + ex)) {
+                    LOG.log(Level.WARNING, "device extension " + ext.getClass().getName()
+                            + " skipped: descriptor() failed", ex);
+                }
+                remarks.add(refused(ext, "descriptor() failed: " + ex));
                 continue;
             }
             String problem = validate(d, ids);
             if (problem != null) {
-                LOG.log(Level.WARNING, "device extension {0} skipped: {1}",
-                        new Object[]{ext.getClass().getName(), problem});
+                if (UserDevices.firstTime(ext.getClass().getName() + d.id() + problem)) {
+                    LOG.log(Level.WARNING, "device extension {0} skipped: {1}",
+                            new Object[]{ext.getClass().getName(), problem});
+                }
+                remarks.add(refused(ext, problem));
                 continue;
             }
             ids.add(d.id());
             entries.add(new ExtensionEntry(ext, d));
         }
-        return entries;
+        return new Shelf(entries, remarks);
+    }
+
+    /** Whether every install has the device: one of the fleet, or of the gallery in the jar. */
+    public static boolean comesWithTheProduct(String id) {
+        return !id.contains(".") || BundledDevices.all().stream().anyMatch(d -> d.descriptor().id().equals(id));
+    }
+
+    /** The name of the person's own file the device was read from, if it was; as of the last reading, for the event thread asks. */
+    public static java.util.Optional<String> fileOf(String id) {
+        return UserDevices.lastRead().stream().filter(d -> d.descriptor().id().equals(id)).map(d -> ((JsonDeviceExtension) d).source())
+                .filter(java.util.Objects::nonNull).map(java.io.File::getName).findFirst();
+    }
+
+    private static UserDevices.Remark refused(DeviceExtension ext, String problem) {
+        java.io.File file = ext instanceof JsonDeviceExtension json ? json.source() : null;
+        return new UserDevices.Remark(file, file == null ? ext.getClass().getSimpleName() : file.getName(), problem, true);
     }
 
     /**

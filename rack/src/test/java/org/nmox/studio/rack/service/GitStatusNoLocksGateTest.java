@@ -46,7 +46,8 @@ class GitStatusNoLocksGateTest {
             "GitFacts.java", "own() itself",
             "GitWhere.java", "rev-parse, the question asked before any other git: measured to start nothing a repository names",
             "ProjectTemplates.java", "the wizard's init, add and commit in the folder it has just created empty",
-            "GitSetup.java", "git config --global in the neutral folder: the person's own configuration file");
+            "GitSetup.java", "git config --global in the neutral folder: the person's own configuration file",
+            "StarterDevice.java", "the text of a file for the person to change: its git log runs as a device of theirs, after the folder's yes, and log never asks core.fsmonitor");
 
     @Test
     @DisplayName("Gate: every git status the product spawns carries --no-optional-locks")

@@ -21,8 +21,10 @@ schreiben. Dies ist der andere Weg.
 mkdir -p ~/.nmox/devices.d
 ```
 
-Das ist der ganze Installationsschritt. Das Rack liest den Ordner erst
-bei Bedarf, es muss also nichts neu gestartet werden.
+Das ist der ganze Installationsschritt. Solange das Task-Rack zu sehen ist,
+schaut es jede Sekunde in den Ordner, es muss also nichts neu gestartet
+werden. Ohne Terminal: **Neues Gerät…** unter dem Regal legt den Ordner an
+und schreibt ein erstes Gerät hinein, auch unter Windows.
 
 ## 2. Das Gerät schreiben
 
@@ -106,39 +108,43 @@ Pipe:
 "command": ["sh", "-c", "git ls-files | wc -l"]
 ```
 
-Speichern Sie, und COUNTER *verschwindet* aus dem Regal. So lehnt das
-Format eine Shell-Zeile ab: Ein Befehl ist ein argv-Array, damit jeder,
-der die Datei liest — Sie in sechs Monaten oder eine Kollegin beim
-Review —, genau sieht, was ausgeführt wird. Das IDE-Protokoll nennt die
-übersprungene Datei und den Grund:
+Speichern Sie, und COUNTER *verschwindet* aus dem Regal. So lehnt das Format
+eine Shell-Zeile ab: Ein Befehl ist ein argv-Array, damit jeder, der die
+Datei liest — Sie in sechs Monaten oder eine Kollegin beim Review —, genau
+sieht, was ausgeführt wird. Ganz oben im Regal stehen die Datei und der
+Grund, und ein Doppelklick auf diese Zeile öffnet die Datei:
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
-Stellen Sie die Array-Form wieder her, und das Gerät kehrt zurück.
-Dasselbe gilt für ein Werkzeug, das über einen Pfad benannt ist
-(`./x.sh`), für eine unbekannte `{{variable}}` oder für eine einzeilige
-`usage`: Die Datei wird ganz übersprungen statt halb geladen, denn ein
-Gerät, dessen Beschriftung lügt, ist schlimmer als gar keins.
+Stellen Sie die Array-Form wieder her, und das Gerät kehrt zurück. Dasselbe
+gilt für ein Werkzeug, das über einen Pfad benannt ist (`./x.sh`), für eine
+unbekannte `{{variable}}` oder für eine einzeilige `usage`: Die Datei wird
+ganz übersprungen statt halb geladen, denn ein Gerät, dessen Beschriftung
+lügt, ist schlimmer als gar keins.
+
+Ein COUNTER, der schon auf einer Schiene sitzt, bleibt, wie er eingebaut
+wurde; nehmen Sie ihn heraus und setzen Sie ihn neu ein, damit gilt, was
+jetzt in der Datei steht.
 
 ## Was Sie gerade gelernt haben
 
-- Ein Gerät ist eine **Datei**: `~/.nmox/devices.d/*.json`, bei Bedarf
-  gelesen, ohne Neustart, ohne Build.
+- Ein Gerät ist eine **Datei**: `~/.nmox/devices.d/*.json`, gelesen, solange
+  das Rack zu sehen ist, ohne Neustart, ohne Build.
 - Regler werden zu `{{variables}}`, Rollen wählen die Farben, Anschlüsse
   machen das Gerät verkabelbar und seine Ausgabe lesbar.
 - Die **Gesetze bleiben beim Wirt** — Arbeitsbereichsvertrauen vor jedem
   Prozessstart, das Farbgesetz, das Anschlussvokabular, das
   Regalgesetz —, also kann eine Gerätedatei weder einen ungesicherten
   Befehl noch ein rotes GO ausdrücken, selbst wenn sie es versucht.
-- Ablehnungen sind laut im Protokoll und vollständig in der Wirkung.
+- Ablehnungen stehen im Regal, mit dem Namen der Datei, und sind vollständig
+  in der Wirkung.
 
 ## Weiter
 
 - [device-files.md](../device-files.md) — die vollständige Referenz
 - [Das Task-Rack](the-task-rack.de.md) — Verkabelung, Gates und Vorlagen
-- [device-spi.md](../device-spi.md) — die Java-SPI, für Geräte mit
-  echtem Zustand: eigenes Zeichnen, Abfragen in Intervallen,
-  langlebige Verbindungen
+- [device-spi.md](../device-spi.md) — die Java-SPI, für Geräte mit echtem
+  Zustand: Abfragen in Intervallen, langlebige Verbindungen

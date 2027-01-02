@@ -1,0 +1,12 @@
+{
+  "name": "Node service",
+  "description": "An HTTP server with a test, and nothing to install",
+  "files": {
+    "package.json": "{\n  \"name\": \"{{name}}\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"start\": \"node src/server.js\",\n    \"dev\": \"node --watch src/server.js\",\n    \"test\": \"node --test\"\n  }\n}\n",
+    "src/app.js": "// What {{name}} answers. Kept apart from the server, so that a test needs no port.\nexport function answer(path) {\n  return path === '/health' ? { status: 200, body: { ok: true } } : { status: 404, body: { error: 'not found' } };\n}\n",
+    "src/server.js": "import { createServer } from 'node:http';\nimport { answer } from './app.js';\n\nconst port = Number(process.env.PORT ?? 3000);\ncreateServer((request, response) => {\n  const { status, body } = answer(new URL(request.url, 'http://localhost').pathname);\n  response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));\n}).listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}/health`));\n",
+    "test/app.test.js": "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { answer } from '../src/app.js';\n\ntest('it says that it is well', () => {\n  assert.deepEqual(answer('/health'), { status: 200, body: { ok: true } });\n});\n\ntest('what is not there is a 404', () => {\n  assert.equal(answer('/nowhere').status, 404);\n});\n",
+    ".gitignore": "node_modules/\n.env\n",
+    "README.md": "# {{name}}\n\n`npm run dev` starts it, `npm test` tests it.\n"
+  }
+}

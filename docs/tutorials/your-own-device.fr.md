@@ -20,8 +20,10 @@ un greffon NetBeans. Voici l’autre façon.
 mkdir -p ~/.nmox/devices.d
 ```
 
-C’est toute l’installation. Le rack lit le dossier à la demande : il n’y a
-rien à redémarrer.
+C’est toute l’installation. Tant que le Rack de tâches est à l’écran, il
+regarde le dossier chaque seconde : il n’y a rien à redémarrer. Sans
+terminal : **Nouvel appareil…**, sous l’étagère, crée le dossier et y écrit
+un premier appareil, sous Windows aussi.
 
 ## 2. Écrire l’appareil
 
@@ -105,11 +107,11 @@ tube :
 Enregistrez, et COUNTER *disparaît* de l’étagère. C’est le format qui refuse
 une ligne de shell : une commande est un tableau d’arguments (argv), pour
 qu’un lecteur — vous dans six mois, ou un collègue qui relit le fichier —
-voie exactement ce qui sera exécuté. Le journal de l’IDE dit quel fichier a
-été écarté et pourquoi :
+voie exactement ce qui sera exécuté. Le haut de l’étagère donne le nom du
+fichier et la raison, et un double clic sur cette ligne ouvre le fichier :
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
@@ -119,22 +121,26 @@ d’une seule ligne : le fichier est écarté en entier plutôt qu’à moitié
 chargé, car un appareil dont l’étiquette ment est pire que pas d’appareil du
 tout.
 
+Un COUNTER déjà posé sur un rail reste tel qu’il a été monté ; retirez-le et
+remettez-le pour obtenir ce que dit le fichier maintenant.
+
 ## Ce que vous venez d’apprendre
 
-- Un appareil est un **fichier** : `~/.nmox/devices.d/*.json`, lu à la
-  demande, sans redémarrage ni compilation.
+- Un appareil est un **fichier** : `~/.nmox/devices.d/*.json`, lu tant que
+  le rack est à l’écran, sans redémarrage ni compilation.
 - Les boutons rotatifs deviennent des `{{variables}}` ; les rôles choisissent
   les couleurs ; les prises le rendent câblable et sa sortie lisible.
 - **L’hôte garde les lois** — la confiance de l’espace de travail à chaque
   lancement, la loi des couleurs, le lexique des prises, la loi de
   l’étagère —, si bien qu’un fichier d’appareil ne peut exprimer ni une
   commande non gardée ni un GO rouge, même s’il essaie.
-- Les refus sont bruyants dans le journal et totaux dans leur effet.
+- Les refus se lisent sur l’étagère, avec le nom du fichier, et sont totaux
+  dans leur effet.
 
 ## Pour aller plus loin
 
 - [device-files.md](../device-files.md) — la référence complète
 - [Le Rack de tâches](the-task-rack.fr.md) — câblage, portes et préréglages
-- [device-spi.md](../device-spi.md) — la SPI Java, pour les appareils qui ont
-  besoin d’un vrai état : dessin personnalisé, interrogation périodique,
-  connexions de longue durée
+- [device-spi.md](../device-spi.md) — la SPI Java, pour les appareils qui
+  ont besoin d’un vrai état : interrogation périodique, connexions de longue
+  durée

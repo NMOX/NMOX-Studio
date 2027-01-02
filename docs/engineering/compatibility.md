@@ -72,7 +72,10 @@ stays. A knob is stored by position, so a new option goes at the end.
 | `~/.nmox/api-library.d` | shared `.http` requests | [project-templates.md](../project-templates.md) |
 
 People write these by hand and pass them on, and they carry no version. So
-they only ever gain optional fields. (A preset is a rack file and keeps the
+they only ever gain optional fields, and a word the reader does not know is a
+remark on the shelf, never a refusal (`emitOk` and `emitFail`, new in 3.24.32,
+are such remarks in an older version, which sends no pulse for them). A device and a template have a JSON
+Schema in `docs/schemas`; a new field is a property there in the same change. (A preset is a rack file and keeps the
 rack's version and rules.) A file that loaded once loads always; the examples
 of every release are read back by `ProjectFileCorpusTest`.
 

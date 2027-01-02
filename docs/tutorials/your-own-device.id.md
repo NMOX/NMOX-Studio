@@ -20,8 +20,10 @@ empat: membuat plugin NetBeans. Inilah cara yang lain.
 mkdir -p ~/.nmox/devices.d
 ```
 
-Itulah seluruh langkah pemasangannya. Rak membaca folder ini saat
-dibutuhkan, jadi tidak ada yang perlu dimulai ulang.
+Itulah seluruh langkah pemasangannya. Selama Rak Tugas tampak di layar, ia
+melihat folder ini setiap detik, jadi tidak ada yang perlu dimulai ulang.
+Tanpa terminal: **Perangkat Baru…** di bawah rak perangkat membuat foldernya
+dan menulis perangkat pertama di dalamnya, di Windows juga.
 
 ## 2. Tulis perangkatnya
 
@@ -102,39 +104,42 @@ pipa:
 "command": ["sh", "-c", "git ls-files | wc -l"]
 ```
 
-Simpan, dan COUNTER *menghilang* dari rak perangkat. Itulah format
-yang menolak baris shell: sebuah perintah adalah larik argv, supaya
-pembacanya — Anda enam bulan lagi, atau rekan yang meninjau berkasnya —
-bisa melihat persis apa yang akan dijalankan. Log IDE menyebut berkas
-mana yang dilewati dan mengapa:
+Simpan, dan COUNTER *menghilang* dari rak perangkat. Itulah format yang
+menolak baris shell: sebuah perintah adalah larik argv, supaya pembacanya —
+Anda enam bulan lagi, atau rekan yang meninjau berkasnya — bisa melihat
+persis apa yang akan dijalankan. Bagian teratas rak perangkat menyebut nama
+berkas dan alasannya, dan klik ganda pada baris itu membuka berkasnya:
 
 ```
-device file counter.json skipped: button "COUNT" command token
+button "COUNT" command token
 "git ls-files | wc -l" contains "|" — commands are argv, never a shell line
 ```
 
-Kembalikan bentuk larik, dan perangkatnya kembali. Hal yang sama
-berlaku untuk perkakas yang dinamai lewat jalur (`./x.sh`),
-`{{variable}}` yang tidak dikenal, atau `usage` satu baris: berkasnya
-dilewati utuh alih-alih dimuat setengah, karena perangkat yang labelnya
-berbohong lebih buruk daripada tidak ada perangkat.
+Kembalikan bentuk larik, dan perangkatnya kembali. Hal yang sama berlaku
+untuk perkakas yang dinamai lewat jalur (`./x.sh`), `{{variable}}` yang
+tidak dikenal, atau `usage` satu baris: berkasnya dilewati utuh alih-alih
+dimuat setengah, karena perangkat yang labelnya berbohong lebih buruk
+daripada tidak ada perangkat.
+
+COUNTER yang sudah terpasang di rel tetap seperti saat dipasang; lepas dan
+pasang lagi untuk mendapatkan isi berkas yang sekarang.
 
 ## Yang baru saja Anda pelajari
 
-- Perangkat adalah sebuah **berkas**: `~/.nmox/devices.d/*.json`,
-  dibaca saat dibutuhkan, tanpa mulai ulang, tanpa build.
+- Perangkat adalah sebuah **berkas**: `~/.nmox/devices.d/*.json`, dibaca
+  selama rak tampak di layar, tanpa mulai ulang, tanpa build.
 - Kenop menjadi `{{variables}}`; peran memilih warna; porta membuatnya
   bisa dirangkai dan keluarannya terbaca.
 - **Tuan rumah memegang hukumnya** — kepercayaan ruang kerja pada
   setiap peluncuran, hukum warna, kosakata porta, hukum rak perangkat —
   sehingga berkas perangkat tidak bisa menyatakan perintah tanpa
   penjaga atau GO berwarna merah, sekeras apa pun ia mencoba.
-- Penolakan terdengar lantang di log dan berlaku total.
+- Penolakan disebutkan di rak perangkat, dengan nama berkasnya, dan berlaku
+  total.
 
 ## Selanjutnya
 
 - [device-files.md](../device-files.md) — referensi lengkap
 - [Rak Tugas](the-task-rack.id.md) — merangkai, gerbang, dan prasetel
-- [device-spi.md](../device-spi.md) — SPI Java, untuk perangkat yang
-  butuh keadaan sungguhan: lukisan kustom, polling, sambungan jangka
-  panjang
+- [device-spi.md](../device-spi.md) — SPI Java, untuk perangkat yang butuh
+  keadaan sungguhan: polling, sambungan jangka panjang

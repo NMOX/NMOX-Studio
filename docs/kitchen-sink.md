@@ -214,8 +214,7 @@ its output (stderr in its own color). Now the fun parts:
 
 ## 6. The programmable rack
 
-**Do:** Save this as `~/.nmox/devices.d/hello.json`, then reopen the
-palette:
+**Do:** With the Task Rack open, save this as `~/.nmox/devices.d/hello.json`:
 
 ```json
 {
@@ -224,17 +223,20 @@ palette:
   "tagline": "greets the project",
   "category": "AUTOMATE",
   "usage": "GO prints a greeting using the project's own node.\nPatch DONE onward to chain another device after it.",
+  "ports": [
+    { "id": "done", "label": "DONE", "direction": "OUT", "signal": "TRIGGER" }
+  ],
   "buttons": [
-    { "label": "GO", "role": "GO", "command": ["node", "-e", "console.log('hello')"] }
+    { "label": "GO", "role": "GO", "command": ["node", "-e", "console.log('hello')"], "emit": "done" }
   ]
 }
 ```
 
-**See:** HELLO on the shelf under **Automate** — a real device with the whole security
+**See:** HELLO on the shelf under **Automate**, a second later — a real device with the whole security
 model inherited on day one: its command is argv-only (no shell
 metacharacters), the tool name must be bare, execution rides the same
 Workspace Trust gate as every built-in, and any rule breach skips the
-file whole with the reason logged. Six gallery devices ship installed
+file whole with the reason on the shelf. Six gallery devices ship installed
 and active so you can crib their JSON, and
 [device-files.md](device-files.md) is the full format reference —
 every example in it is parsed by the product's own build. No Java, no

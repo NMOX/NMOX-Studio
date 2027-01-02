@@ -79,4 +79,27 @@ class RackLeavingTextTest {
         assertThat(text).contains("Still names somebody");
         assertThat(text.indexOf("Still names somebody")).isLessThan(text.indexOf("devices,"));
     }
+
+    @Test
+    @DisplayName("a device of the sender's own is named before the rack goes, with its file; one that every install has is not")
+    void ownDevicesStayBehind(@org.junit.jupiter.api.io.TempDir Path home) throws Exception {
+        String real = System.getProperty("user.home");
+        System.setProperty("user.home", home.toString());
+        org.nmox.studio.rack.devices.UserDevices.invalidate();
+        try {
+            String file = org.nmox.studio.rack.devices.StarterDevice.write().getName();
+            org.nmox.studio.rack.devices.DeviceCatalog.all(); // the shelf has looked, and the question below is asked on the event thread
+            JSONObject rack = shared();
+            for (String id : new String[]{"com.example.my-device", "com.example.my-device", "com.example.plugin", "com.nmox.examples.probe"}) {
+                rack.getJSONArray("devices").put(new JSONObject().put("type", id));
+            }
+            String text = RackTopComponent.leavingText(rack);
+            assertThat(text).containsOnlyOnce("com.example.my-device \u00b7 ~/.nmox/devices.d/" + file).contains("com.example.plugin\n")
+                    .contains("send their files too").doesNotContain("com.nmox.examples.probe");
+            assertThat(RackTopComponent.leavingText(shared())).as("nothing to say").doesNotContain("Stays behind");
+        } finally {
+            System.setProperty("user.home", real);
+            org.nmox.studio.rack.devices.UserDevices.invalidate();
+        }
+    }
 }

@@ -217,7 +217,7 @@ class PromisesLedgerTest {
         Pattern opens = Pattern.compile("HttpClientFactory|HttpClient\\.new|\\.openConnection\\(|new Socket\\(|SSLSocket|newWebSocketBuilder|DriverManager|MongoClients\\.create|SocketChannel|DatagramSocket");
         Set<String> doors = new TreeSet<>();
         try (Stream<Path> modules = Files.list(REPO)) {
-            for (Path module : modules.filter(m -> Files.isDirectory(m.resolve("src/main/java")) && !m.endsWith("NMOX-Studio-sample")).toList()) {
+            for (Path module : modules.filter(m -> Files.isDirectory(m.resolve("src/main/java"))).toList()) {
                 try (Stream<Path> files = Files.walk(module.resolve("src/main/java"))) {
                     for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
                         String code = Files.readString(file, StandardCharsets.UTF_8).replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)^\\s*//.*$", "");
