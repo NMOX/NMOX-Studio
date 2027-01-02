@@ -55,7 +55,7 @@ import org.openide.util.NbBundle.Messages;
     "ManageLearningSpacesAction_open=Open",
     "ManageLearningSpacesAction_promote=Promote…",
     "ManageLearningSpacesAction_discard=Discard…",
-    "ManageLearningSpacesAction_openTip=Aim the studio at this learning space",
+    "ManageLearningSpacesAction_openTip=Open this learning space",
     "ManageLearningSpacesAction_promoteTip=Graduate it: move out of ~/.nmox/learn, drop the marker, git init",
     "ManageLearningSpacesAction_discardTip=Stop anything running there and delete the tree",
     "ManageLearningSpacesAction_sizing=Sizing…",

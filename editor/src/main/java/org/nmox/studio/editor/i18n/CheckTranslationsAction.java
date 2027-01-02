@@ -44,7 +44,7 @@ import org.openide.util.RequestProcessor;
 @ActionReference(path = "Menu/Tools", position = 92)
 @Messages({
     "CTL_CheckTranslationsAction=Check Translations…",
-    "CheckTranslationsAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "CheckTranslationsAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "CheckTranslationsAction_noCatalogs=Translations: no catalogs found under {0} — i18next, vue-i18n, Angular XLIFF, Lingui, Paraglide, react-intl, svelte-i18n, or a locales/ folder beside an i18n.js",
     "CheckTranslationsAction_parseError=Translations: could not read {0} ({1}) — nothing published",
     "CheckTranslationsAction_aimMoved=Translations: the project changed while checking — nothing published. Run again.",

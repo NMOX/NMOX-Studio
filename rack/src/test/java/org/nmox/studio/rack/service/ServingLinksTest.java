@@ -39,14 +39,14 @@ class ServingLinksTest {
     void bothDoorsRideTheOpener() throws Exception {
         Path base = Path.of("src/main/java/org/nmox/studio/rack");
         for (String door : List.of("service/RackStatusLine.java", "search/LiveServerSearchProvider.java",
-                "docker/DockerPanelTopComponent.java", "devices/SonarDevice.java")) {
+                "docker/DockerPanelTopComponent.java", "devices/PortField.java")) {
             String src = Files.readString(base.resolve(door));
             assertThat(src).as(door + " opens picks through the shared opener")
                     .contains("ServingLinks.open(");
             assertThat(src).as(door + " never dials the system browser on its own (v2.70.0)")
                     .doesNotContain("Desktop.getDesktop().browse(");
         }
-        for (String rack : List.of("docker/DockerPanelTopComponent.java", "devices/SonarDevice.java")) {
+        for (String rack : List.of("docker/DockerPanelTopComponent.java", "devices/PortField.java")) {
             assertThat(Files.readString(base.resolve(rack))).as(rack + " opens the port in-app first")
                     .contains("ServingLinks.open(");
         }

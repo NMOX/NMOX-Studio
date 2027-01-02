@@ -1,5 +1,6 @@
 package org.nmox.studio.tools.npm;
 
+import org.nmox.studio.core.process.PlainServer;
 import org.nmox.studio.core.spi.LiveRuns;
 import java.io.File;
 import java.util.List;
@@ -94,18 +95,21 @@ final class WebProjectActionProvider implements ActionProvider {
     /**
      * The serving URL a dev-server output line announces, or null.
      * Extracted pure (v1.216.0) so every branch is plainly testable:
-     * python -m http.server (the STATIC lane) prints "Serving HTTP on
-     * 0.0.0.0 port 8000" — a banner with no localhost URL in it, so it
-     * maps to the pinned localhost URL (the same announce IGNITION's
-     * static lane makes; the command carries -u for the same reason
-     * RunDevice's does — piped python block-buffers the banner without
-     * it, the v1.37.0 lesson). Everything else rides the shared scan.
+     * the plain server (the STATIC lane) prints "Serving HTTP on 127.0.0.1
+     * port 8000", and so does a {@code python3 -m http.server} that a
+     * project's own script starts; the port is read off it, as IGNITION's
+     * static lane does. Everything else rides the shared scan.
      */
+    static String servingUrlFor(List<String> command, String line) {
+        // our own server writes down every request, and what a request holds is its sender's
+        return PlainServer.shown(command) != null && !line.startsWith("Serving HTTP") ? null : servingUrlFor(line);
+    }
+
     static String servingUrlFor(String line) {
         String plain = stripAnsi(line);
         // the STATIC lane's port is probed, not pinned (v1.320.0), so the
         // URL comes from the port the banner NAMES — announcing the old
-        // constant while python bound the next port up would register a
+        // constant while it bound the next port up would register a
         // serving nothing listens on (the v1.93.0 class)
         java.util.regex.Matcher php = PHP_BANNER.matcher(plain);
         if (php.find()) {
@@ -115,7 +119,7 @@ final class WebProjectActionProvider implements ActionProvider {
         }
         return plain.contains("Serving HTTP")
                 ? "http://localhost:" + org.nmox.studio.rack.devices.ServeUrls
-                        .bannerPort(plain, WebProjectCommands.STATIC_PORT) + "/"
+                        .bannerPort(plain, PlainServer.PORT) + "/"
                 : org.nmox.studio.rack.devices.ServeUrls.firstLocalUrl(plain);
     }
 
@@ -340,7 +344,7 @@ final class WebProjectActionProvider implements ActionProvider {
                     if (!serves) {
                         return;
                     }
-                    String url = servingUrlFor(line);
+                    String url = servingUrlFor(start.command(), line);
                     if (url != null && !url.equals(announced.get())) {
                         announced.set(url);
                         org.nmox.studio.rack.service.ServingRegistry.getDefault().register(

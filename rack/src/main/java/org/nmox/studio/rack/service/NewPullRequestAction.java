@@ -23,7 +23,7 @@ import org.openide.util.NbBundle.Messages;
 @ActionReference(path = "Menu/Versioning", position = 1987)
 @Messages({
     "CTL_NewPullRequestAction=New Pull Request on GitHub",
-    "NewPullRequestAction_noProject=New Pull Request: no project is aimed"
+    "NewPullRequestAction_noProject=New Pull Request: no project is open"
 })
 public final class NewPullRequestAction implements ActionListener {
 

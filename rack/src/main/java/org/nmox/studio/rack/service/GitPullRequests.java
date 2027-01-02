@@ -19,7 +19,7 @@ import org.openide.util.RequestProcessor;
  * their names.
  */
 @org.openide.util.NbBundle.Messages({
-    "GitStatusLine_ghNotFound=GitHub CLI (gh) not found — install it (brew install gh) and run gh auth login.",
+    "GitStatusLine_ghNotFound=GitHub CLI (gh) not found — install it ({0}) and run gh auth login.",
     "GitStatusLine_exitCode=exit {0}",
     "GitStatusLine_ghListFailed=gh could not list pull requests — {0}",
     "GitStatusLine_ghNotPrList=gh answered with something that is not a PR list.",
@@ -118,7 +118,7 @@ final class GitPullRequests {
                                 "--json", "number,title,author,headRefName,url"),
                         dir, Duration.ofSeconds(10));
             } catch (IOException ex) {
-                didNotStart(ex, dir, Bundle.GitStatusLine_ghNotFound());
+                didNotStart(ex, dir, Bundle.GitStatusLine_ghNotFound(org.nmox.studio.core.process.InstallHints.of("gh")));
                 return;
             }
             if (r.exitCode() != 0) {
@@ -253,7 +253,7 @@ final class GitPullRequests {
                                 "repos/{owner}/{repo}/pulls/" + pull.number() + "/comments"),
                         dir, Duration.ofSeconds(15));
             } catch (IOException ex) {
-                didNotStart(ex, dir, Bundle.GitStatusLine_ghNotFound());
+                didNotStart(ex, dir, Bundle.GitStatusLine_ghNotFound(org.nmox.studio.core.process.InstallHints.of("gh")));
                 return;
             }
             if (r.exitCode() != 0) {

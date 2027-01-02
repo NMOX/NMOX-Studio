@@ -224,8 +224,13 @@ public final class FxBrowserPanel extends JPanel {
         DisposedSceneRace.installOnThisThread();
         webView = new WebView();
         engine = webView.getEngine();
-        engine.titleProperty().addListener((obs, old, title)
-                -> SwingUtilities.invokeLater(() -> titleListener.titleChanged(title)));
+        engine.titleProperty().addListener((obs, old, title) -> {
+            if (title != null) {
+                SwingUtilities.invokeLater(() -> titleListener.titleChanged(title));
+            } else {
+                onFx(this::titleFromThePage);
+            }
+        });
         engine.locationProperty().addListener((obs, old, loc) -> {
             lastLocation = loc; // volatile write on FX; read by the EDT
             SwingUtilities.invokeLater(() -> {
@@ -274,6 +279,25 @@ public final class FxBrowserPanel extends JPanel {
                 new javafx.scene.layout.StackPane(webView);
         viewportPane.setStyle("-fx-background-color: #2b2b2b;");
         fxPanel.setScene(new Scene(viewportPane));
+    }
+
+    /**
+     * FX thread. WebKit's own title goes to null when a module script sets one
+     * while the page loads, as the scripts of most frameworks do; the page has
+     * it all the same (measured 3.24.29: the tab went back to "Browser").
+     */
+    private void titleFromThePage() {
+        if (engine.getTitle() != null) {
+            return; // it came by itself
+        }
+        String title;
+        try {
+            title = engine.executeScript("document.title") instanceof String said ? said : null;
+        } catch (RuntimeException noPage) {
+            title = null;
+        }
+        String shown = title;
+        SwingUtilities.invokeLater(() -> titleListener.titleChanged(shown));
     }
 
     /** FX thread. Caps the WebView to a device viewport, or frees it. */

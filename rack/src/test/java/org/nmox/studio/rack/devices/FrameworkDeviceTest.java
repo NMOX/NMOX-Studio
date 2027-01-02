@@ -428,6 +428,14 @@ class FrameworkDeviceTest {
             settle(rack);
             assertThat(probe.data).extracting(Signal::payload)
                     .anyMatch(u -> u.contains("trycloudflare.com"));
+            // what ngrok gives a free account today; until 3.24.29 the public address never came up
+            tunnel.onFinished(0);
+            TunnelDevice ngrok = new TunnelDevice();
+            rack.addDevice(ngrok);
+            rack.connect(ngrok.getPort("url"), probe.getPort("data"));
+            ngrok.onLine("lvl=info msg=\"started tunnel\" addr=http://localhost:8000 url=https://shop.ngrok-free.dev");
+            settle(rack);
+            assertThat(probe.data).extracting(Signal::payload).contains("https://shop.ngrok-free.dev");
         } finally {
             rack.shutdown();
         }
@@ -435,9 +443,10 @@ class FrameworkDeviceTest {
 
     // ---------------- SURGE / DevServerDevice: readiness + address-in-use ----------------
 
+    /** Until 3.24.29 the first line was the sign, whatever it said: with npm that is npm's echo of the script, before anything listens. */
     @Test
-    @DisplayName("SURGE first output line fires READY and announces a URL")
-    void devServerReadyOnFirstLine() throws IOException {
+    @DisplayName("SURGE: npm's echo of the script opens nothing, and the address the server prints is opened once")
+    void devServerReadyAtThePrintedAddress() throws IOException {
         Rack rack = rackWith("package.json");
         try {
             DevServerDevice surge = new DevServerDevice();
@@ -446,9 +455,17 @@ class FrameworkDeviceTest {
             rack.addDevice(probe);
             rack.connect(surge.getPort("ready"), probe.getPort("trig"));
 
-            surge.onLine("VITE v5  ready in 300 ms");
+            surge.onLine("> demo@1.0.0 dev");
+            surge.onLine("> node server.js");
             settle(rack);
-            assertThat(probe.trig).as("READY fires on the first line").isNotEmpty();
+            assertThat(probe.trig).as("nothing listens yet").isEmpty();
+            assertThat(surge.announcedUrl()).isNull();
+
+            surge.onLine("\u001B[32m  Local:\u001B[0m   \u001B[36mhttp://localhost:\u001B[1m4321\u001B[22m/\u001B[39m");
+            surge.onLine("  Local:   http://localhost:4321/");
+            settle(rack);
+            assertThat(probe.trig).hasSize(1);
+            assertThat(surge.announcedUrl()).isEqualTo("http://localhost:4321/");
         } finally {
             rack.shutdown();
         }

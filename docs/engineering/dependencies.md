@@ -232,6 +232,7 @@ that changes without the tree changing. Package C4 of
 | `.github/workflows/platform-walk.yml` | apt |
 | `.github/workflows/template-journeys.yml` | apt, pip |
 | `.github/workflows/update-gauntlet.yml` | apt |
+| `scripts/install-hints.py` | Chocolatey |
 | `scripts/live/server/Dockerfile` | apt |
 | `scripts/probes/left-out-above/install.sh` | apt, npm, releases on GitHub |
 | `scripts/probes/pyright-trust/run.sh` | npm |

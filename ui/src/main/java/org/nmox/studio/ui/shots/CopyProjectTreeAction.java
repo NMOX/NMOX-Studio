@@ -31,7 +31,7 @@ import org.openide.util.RequestProcessor;
 @ActionReference(path = "Menu/Tools", position = 99)
 @Messages({
     "CTL_CopyProjectTree=Copy Project Tree as Markdown",
-    "CopyProjectTreeAction_noProject=Copy Project Tree: no project is aimed",
+    "CopyProjectTreeAction_noProject=Copy Project Tree: no project is open",
     "CopyProjectTreeAction_entry=entry",
     "CopyProjectTreeAction_entries=entries",
     "CopyProjectTreeAction_copied=Copied the project tree of {0} as Markdown — {1}",

@@ -1,11 +1,15 @@
 package org.nmox.studio.rack.projectstudio;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.nmox.studio.core.process.InstallHints;
 import org.nmox.studio.core.process.ProcessSupport;
+import org.nmox.studio.core.process.ToolLocator;
+import org.nmox.studio.rack.devices.ProjectInspector;
 
 /**
  * The environment doctor: one honest answer to "what does this machine
@@ -26,106 +30,172 @@ public final class EnvironmentDoctor {
     private EnvironmentDoctor() {
     }
 
+    /**
+     * The programs the project in {@code dir} is built and run with, its own
+     * package manager among them: what the checkup is asked about most, so it
+     * comes first. Empty for a folder without a manifest. Reads the disk.
+     */
+    public static List<String> neededBy(File dir) {
+        List<String> tools = new ArrayList<>();
+        ProjectInspector.detectKinds(dir).forEach((kind, where) -> {
+            switch (kind) {
+                case NODE, WEBPACK, GRUNT, GULP, BOWER, RESCRIPT, TACT ->
+                    tools.addAll(List.of("node", ProjectInspector.nodePackageManager(where)));
+                case BUN -> tools.add("bun");
+                case DENO -> tools.add("deno");
+                case RUST -> tools.add("cargo");
+                case GO -> tools.add("go");
+                case ELIXIR -> tools.add("mix");
+                case ERLANG -> tools.add("erl");
+                case GLEAM -> tools.add("gleam");
+                case CLOJURE -> tools.add("clojure");
+                case FOUNDRY -> tools.add("forge");
+                case CLARITY -> tools.add("clarinet");
+                case SWIFT -> tools.add("swift");
+                case DOTNET -> tools.add("dotnet");
+                case DART -> tools.add("dart");
+                case SCALA -> tools.add("sbt");
+                case HASKELL -> tools.add("stack");
+                case ZIG -> tools.add("zig");
+                case OCAML -> tools.add("dune");
+                case CRYSTAL -> tools.add("crystal");
+                case JULIA -> tools.add("julia");
+                case NIM -> tools.add("nim");
+                case DLANG -> tools.add("dub");
+                case RACKET -> tools.add("racket");
+                case VLANG -> tools.add("v");
+                case CAIRO -> tools.add("scarb");
+                case MOVE -> tools.add("sui");
+                case AIKEN -> tools.add("aiken");
+                case FORTRAN -> tools.add("fpm");
+                case ADA -> tools.add("alr");
+                case ELM -> tools.add("elm");
+                case PURESCRIPT -> tools.addAll(List.of("spago", "purs"));
+                case MAVEN -> tools.addAll(List.of("java", "mvn"));
+                case GRADLE -> tools.addAll(List.of("java", "gradle"));
+                case PYTHON -> tools.add("python3");
+                case RUBY -> tools.add("ruby");
+                case PHP -> tools.addAll(List.of("php", "composer"));
+                case CMAKE -> tools.add("cmake");
+                case STATIC, MAKE, LEARN, NONE -> { } // a plain page is served by the IDE itself
+            }
+        });
+        return tools.stream().distinct().toList();
+    }
+
+    /** The full list with what the project in {@code dir} needs on top; a null folder changes nothing. */
+    public static List<String[]> checklist(File dir) {
+        List<String[]> checks = checklist();
+        List<String> first = dir == null ? List.of() : neededBy(dir);
+        checks.sort(java.util.Comparator.comparingInt(check -> first.contains(check[0]) ? first.indexOf(check[0]) : first.size()));
+        return checks;
+    }
+
     /** The full checkup list: core tools, toolchains, then REPL interpreters. */
     public static List<String[]> checklist() {
-        // {binary, purpose, install hint} — hints favor Homebrew on the
-        // assumption the doctor's OS hint column stays honest per-entry
-        List<String[]> checks = new ArrayList<>(List.of(
-                new String[]{"git", "version control — TIMELINE, project init", "brew install git"},
-                new String[]{"node", "JavaScript runtime — most web tooling", "brew install node"},
-                new String[]{"npm", "package manager — CRATE, NPM-9000", "ships with node"},
-                new String[]{"pnpm", "Node package manager — AUTO lanes honor pnpm-lock", "brew install pnpm"},
-                new String[]{"yarn", "Node package manager — AUTO lanes honor yarn.lock", "brew install yarn"},
-                new String[]{"biome", "one-toolchain lint+format — PURITY/GLOSS auto lanes", "brew install biome"},
-                new String[]{"cwebp", "WebP conversion — Image Kit (Web)", "brew install webp"},
-                new String[]{"sass", "Sass → CSS — Compile to CSS in the SCSS editor", "npm i -g sass"},
-                new String[]{"stylelint-lsp", "modern CSS lint diagnostics in the editor", "npm i -g stylelint-lsp stylelint"},
+        // {binary, purpose}; how to get one on this system is the table's to say (InstallHints)
+        List<String[]> named = List.of(
+                new String[]{"git", "version control — TIMELINE, project init"},
+                new String[]{"node", "JavaScript runtime — most web tooling"},
+                new String[]{"npm", "package manager — CRATE, NPM-9000"},
+                new String[]{"pnpm", "Node package manager — AUTO lanes honor pnpm-lock"},
+                new String[]{"yarn", "Node package manager — AUTO lanes honor yarn.lock"},
+                new String[]{"biome", "one-toolchain lint+format — PURITY/GLOSS auto lanes"},
+                new String[]{"cwebp", "WebP conversion — Image Kit (Web)"},
+                new String[]{"sass", "Sass → CSS — Compile to CSS in the SCSS editor"},
+                new String[]{"stylelint-lsp", "modern CSS lint diagnostics in the editor"},
                 // v2.85.0 put the F5 wall here ("needs typescript 5"); 3.10.0 took it down:
                 // TypeScript 7's compiler is its own language server, and the editor starts it
-                new String[]{"tsc", "TypeScript compiler for builds — the editor uses version 7 too, and the installed app carries one; 5 and 6 are served by typescript-language-server", "npm i -g typescript"},
-                new String[]{"docker", "containers — HARBOR, Docker panel", "Docker Desktop"},
-                new String[]{"java", "JVM — Maven lanes, jshell space", "brew install openjdk"},
-                new String[]{"mvn", "Maven builds", "brew install maven"},
-                new String[]{"cargo", "Rust toolchain", "brew install rustup && rustup default stable"},
+                new String[]{"tsc", "TypeScript compiler for builds — the editor uses version 7 too, and the installed app carries one; 5 and 6 are served by typescript-language-server"},
+                new String[]{"docker", "containers — HARBOR, Docker panel"},
+                new String[]{"java", "JVM — Maven lanes, jshell space"},
+                new String[]{"mvn", "Maven builds"},
+                new String[]{"cargo", "Rust toolchain"},
                 // rustup ships a rust-analyzer PROXY that exists but dies
                 // until the component is added — the v1.303.0 honesty row
                 // ("found — but its version command failed") is the point
-                new String[]{"rust-analyzer", "Rust language server", "rustup component add rust-analyzer"},
-                new String[]{"golangci-lint", "Go aggregate linter", "brew install golangci-lint"},
-                new String[]{"stellar", "Stellar/Soroban CLI (smart contracts)", "brew install stellar-cli"},
-                new String[]{"solana", "Solana CLI (keys, airdrops, deploys)", "brew install solana"},
-                new String[]{"anchor", "Anchor framework CLI (Solana programs)", "cargo install avm && avm install latest"},
-                new String[]{"scarb", "Cairo/Starknet build tool (also serves the LSP)", "brew install scarb"},
-                new String[]{"sui", "Sui CLI (Move smart contracts: build/test/localnet)", "brew install sui"},
-                new String[]{"aptos", "Aptos CLI (Move smart contracts, Aptos dialect)", "brew install aptos"},
-                new String[]{"clarinet", "Clarinet (Clarity/Stacks contracts: check/test/devnet)", "brew install clarinet"},
-                new String[]{"aiken", "Aiken (Cardano validators: check/build)", "brew install aiken"},
-                new String[]{"go", "Go toolchain", "brew install go"},
-                new String[]{"python3", "Python — tooling and spaces", "brew install python"},
-                new String[]{"ruby", "Ruby toolchain", "brew install ruby"},
-                new String[]{"php", "PHP toolchain", "brew install php"},
-                new String[]{"composer", "PHP package manager", "brew install composer"},
-                new String[]{"mysql", "MySQL/MariaDB client", "brew install mysql-client"},
-                new String[]{"nginx", "web server", "brew install nginx"},
-                new String[]{"apachectl", "Apache HTTP server", "preinstalled on macOS / apt install apache2"},
-                new String[]{"bun", "Bun runtime", "brew install oven-sh/bun/bun"},
-                new String[]{"deno", "Deno runtime", "brew install deno"},
-                new String[]{"mix", "Elixir/BEAM toolchain", "brew install elixir"},
-                new String[]{"gleam", "Gleam — BEAM language + built-in LSP", "brew install gleam"},
-                new String[]{"julia", "Julia — scientific computing, Pkg lanes", "brew install julia"},
-                new String[]{"nim", "Nim — systemsy + expressive, nimble lanes", "brew install nim"},
-                new String[]{"nimble", "Nim package manager — CRATE/VERITAS lanes", "ships with nim"},
-                new String[]{"dub", "D package manager — dub run/build/test lanes", "brew install dub"},
-                new String[]{"racket", "Racket — the language-oriented Lisp, raco lanes", "brew install minimal-racket"},
-                new String[]{"elm", "Elm — no-runtime-exceptions web apps, reactor/make lanes", "brew install elm"},
-                new String[]{"spago", "PureScript build tool — spago run/build/test lanes", "npm i -g spago"},
-                new String[]{"purs", "PureScript compiler — powers spago + the REPL", "npm i -g purescript"},
-                new String[]{"v", "V — fast-compiling, memory-safe; v run/./test lanes + vweb", "brew install vlang"},
-                new String[]{"fpm", "Fortran Package Manager — fpm run/build/test lanes", "brew install fpm"},
-                new String[]{"fortls", "Fortran language server — completion/hover in the editor", "pip install fortls"},
-                new String[]{"v-analyzer", "V language server — completion/hover in the editor", "v install v-analyzer"},
-                new String[]{"ada_language_server", "Ada language server — ships with GNAT/Alire toolchains", "alr toolchain --select"},
-                new String[]{"svelteserver", "Svelte language server — completion/hover in .svelte files", "npm install -g svelte-language-server"},
-                new String[]{"vscode-eslint-language-server", "ESLint language server — lint squiggles as you type (v1.213.0)", "npm install -g vscode-langservers-extracted"},
-                new String[]{"ng", "Angular CLI — HALO's serve/build/test/generate lanes", "npm install -g @angular/cli"},
-                new String[]{"gst", "GNU Smalltalk — the classic live-object language, REPL space", "brew install gnu-smalltalk"},
-                new String[]{"swipl", "SWI-Prolog — logic programming, REPL space", "brew install swi-prolog"},
-                new String[]{"tclsh", "Tcl — the embeddable scripting classic, REPL space", "ships with macOS / brew install tcl-tk"},
-                new String[]{"guile", "GNU Guile — the GNU Scheme, REPL space", "brew install guile"},
-                new String[]{"alr", "Alire — the Ada package manager, alr run/build lanes", "get alr from alire.ada.dev (no brew formula)"},
-                new String[]{"odin", "Odin — data-oriented systems language, run space", "brew install odin"},
-                new String[]{"instantfpc", "Free Pascal script runner — Pascal run space", "ships with fpc (brew install fpc)"},
-                new String[]{"cobc", "GnuCOBOL compiler — COBOL run space", "brew install gnucobol"},
-                new String[]{"haxe", "Haxe — one codebase, many targets; run space", "brew install haxe"},
-                new String[]{"janet", "Janet — the embeddable Lisp, REPL space", "brew install janet"},
-                new String[]{"wasm-tools", "wasm-tools (WebAssembly Component Model: validate/print .wit)", "brew install wasm-tools"},
-                new String[]{"dotnet", ".NET SDK — C#/F# build/run/test", "brew install dotnet-sdk"},
+                new String[]{"rust-analyzer", "Rust language server"},
+                new String[]{"golangci-lint", "Go aggregate linter"},
+                new String[]{"stellar", "Stellar/Soroban CLI (smart contracts)"},
+                new String[]{"solana", "Solana CLI (keys, airdrops, deploys)"},
+                new String[]{"anchor", "Anchor framework CLI (Solana programs)"},
+                new String[]{"scarb", "Cairo/Starknet build tool (also serves the LSP)"},
+                new String[]{"sui", "Sui CLI (Move smart contracts: build/test/localnet)"},
+                new String[]{"aptos", "Aptos CLI (Move smart contracts, Aptos dialect)"},
+                new String[]{"clarinet", "Clarinet (Clarity/Stacks contracts: check/test/devnet)"},
+                new String[]{"aiken", "Aiken (Cardano validators: check/build)"},
+                new String[]{"go", "Go toolchain"},
+                new String[]{"python3", "Python — tooling and spaces"},
+                new String[]{"ruby", "Ruby toolchain"},
+                new String[]{"php", "PHP toolchain"},
+                new String[]{"composer", "PHP package manager"},
+                new String[]{"mysql", "MySQL/MariaDB client"},
+                new String[]{"nginx", "web server"},
+                new String[]{"apachectl", "Apache HTTP server"},
+                new String[]{"bun", "Bun runtime"},
+                new String[]{"deno", "Deno runtime"},
+                new String[]{"mix", "Elixir/BEAM toolchain"},
+                new String[]{"gleam", "Gleam — BEAM language + built-in LSP"},
+                new String[]{"julia", "Julia — scientific computing, Pkg lanes"},
+                new String[]{"nim", "Nim — systemsy + expressive, nimble lanes"},
+                new String[]{"nimble", "Nim package manager — CRATE/VERITAS lanes"},
+                new String[]{"dub", "D package manager — dub run/build/test lanes"},
+                new String[]{"racket", "Racket — the language-oriented Lisp, raco lanes"},
+                new String[]{"elm", "Elm — no-runtime-exceptions web apps, reactor/make lanes"},
+                new String[]{"spago", "PureScript build tool — spago run/build/test lanes"},
+                new String[]{"purs", "PureScript compiler — powers spago + the REPL"},
+                new String[]{"v", "V — fast-compiling, memory-safe; v run/./test lanes + vweb"},
+                new String[]{"fpm", "Fortran Package Manager — fpm run/build/test lanes"},
+                new String[]{"fortls", "Fortran language server — completion/hover in the editor"},
+                new String[]{"v-analyzer", "V language server — completion/hover in the editor"},
+                new String[]{"ada_language_server", "Ada language server — ships with GNAT/Alire toolchains"},
+                new String[]{"svelteserver", "Svelte language server — completion/hover in .svelte files"},
+                new String[]{"vscode-eslint-language-server", "ESLint language server — lint squiggles as you type (v1.213.0)"},
+                new String[]{"ng", "Angular CLI — HALO's serve/build/test/generate lanes"},
+                new String[]{"gst", "GNU Smalltalk — the classic live-object language, REPL space"},
+                new String[]{"swipl", "SWI-Prolog — logic programming, REPL space"},
+                new String[]{"tclsh", "Tcl — the embeddable scripting classic, REPL space"},
+                new String[]{"guile", "GNU Guile — the GNU Scheme, REPL space"},
+                new String[]{"alr", "Alire — the Ada package manager, alr run/build lanes"},
+                new String[]{"odin", "Odin — data-oriented systems language, run space"},
+                new String[]{"instantfpc", "Free Pascal script runner — Pascal run space"},
+                new String[]{"cobc", "GnuCOBOL compiler — COBOL run space"},
+                new String[]{"haxe", "Haxe — one codebase, many targets; run space"},
+                new String[]{"janet", "Janet — the embeddable Lisp, REPL space"},
+                new String[]{"wasm-tools", "wasm-tools (WebAssembly Component Model: validate/print .wit)"},
+                new String[]{"dotnet", ".NET SDK — C#/F# build/run/test"},
                 // v1.235.0: CMake became a first-class IDE lane in v1.233.0
                 // (configure → build → ctest); the Doctor should say whether
                 // the tool behind the buttons exists
-                new String[]{"cmake", "CMake — configure/build lane + ctest", "brew install cmake"},
-                new String[]{"dart", "Dart SDK", "brew install dart-sdk"},
-                new String[]{"zig", "Zig toolchain", "brew install zig"},
-                new String[]{"sbt", "Scala build tool", "brew install sbt"},
-                new String[]{"stack", "Haskell Stack", "brew install haskell-stack"},
-                new String[]{"dune", "OCaml build system", "brew install dune"},
-                new String[]{"crystal", "Crystal toolchain", "brew install crystal"},
-                new String[]{"swift", "Swift toolchain", "xcode-select --install"},
-                new String[]{"gradle", "Gradle build tool", "brew install gradle"},
-                new String[]{"forge", "Foundry — smart-contract build/test", "curl -L https://foundry.paradigm.xyz | bash"},
-                new String[]{"anvil", "local EVM devnet — ANVIL device", "curl -L https://foundry.paradigm.xyz | bash"},
-                new String[]{"cast", "Ethereum RPC/ABI multitool", "curl -L https://foundry.paradigm.xyz | bash"},
-                new String[]{"chisel", "Solidity REPL — learning space", "curl -L https://foundry.paradigm.xyz | bash"},
-                new String[]{"solc", "Solidity compiler", "brew install solidity"},
+                new String[]{"cmake", "CMake — configure/build lane + ctest"},
+                new String[]{"dart", "Dart SDK"},
+                new String[]{"zig", "Zig toolchain"},
+                new String[]{"sbt", "Scala build tool"},
+                new String[]{"stack", "Haskell Stack"},
+                new String[]{"dune", "OCaml build system"},
+                new String[]{"crystal", "Crystal toolchain"},
+                new String[]{"swift", "Swift toolchain"},
+                new String[]{"gradle", "Gradle build tool"},
+                new String[]{"forge", "Foundry — smart-contract build/test"},
+                new String[]{"anvil", "local EVM devnet — ANVIL device"},
+                new String[]{"cast", "Ethereum RPC/ABI multitool"},
+                new String[]{"chisel", "Solidity REPL — learning space"},
+                new String[]{"solc", "Solidity compiler"},
                 // Vyper: Foundry compiles .vy when this is on PATH, and the editor speaks the language
-                new String[]{"vyper", "Vyper compiler (Pythonic EVM contracts; Foundry compiles .vy with it)", "pip3 install vyper (or: pipx install vyper)"},
-                new String[]{"slither", "static analysis for Solidity", "pip3 install slither-analyzer"},
-                new String[]{"solhint", "Solidity linter — TYPEGUARD lane", "npm install -g solhint"},
-                new String[]{"webpack", "classic bundler — FORGE webpack lane", "npm install -g webpack-cli"},
-                new String[]{"grunt", "classic task runner — DYNAMO grunt lane", "npm install -g grunt-cli"},
-                new String[]{"gulp", "classic task runner — DYNAMO gulp lane", "npm install -g gulp-cli"},
-                new String[]{"bower", "classic web package manager — CRATE bower lane", "npm install -g bower"},
-                new String[]{"coffee", "CoffeeScript compiler", "npm install -g coffeescript"}));
+                new String[]{"vyper", "Vyper compiler (Pythonic EVM contracts; Foundry compiles .vy with it)"},
+                new String[]{"slither", "static analysis for Solidity"},
+                new String[]{"solhint", "Solidity linter — TYPEGUARD lane"},
+                new String[]{"webpack", "classic bundler — FORGE webpack lane"},
+                new String[]{"grunt", "classic task runner — DYNAMO grunt lane"},
+                new String[]{"gulp", "classic task runner — DYNAMO gulp lane"},
+                new String[]{"bower", "classic web package manager — CRATE bower lane"},
+                new String[]{"coffee", "CoffeeScript compiler"});
+        List<String[]> checks = new ArrayList<>();
+        for (String[] tool : named) {
+            String by = InstallHints.broughtBy(tool[0]);
+            checks.add(new String[]{tool[0], tool[1], by.equals(tool[0]) ? InstallHints.of(tool[0])
+                : "comes with " + by + ": " + InstallHints.of(tool[0])});
+        }
         // every distinct REPL interpreter the learning catalog can launch
         Map<String, String[]> repls = new LinkedHashMap<>();
         for (LearningCatalog.Space space : LearningCatalog.all()) {

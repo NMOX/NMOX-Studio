@@ -17,6 +17,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CommandExecutorTest {
 
     @Test
+    @DisplayName("a folder that is gone is called gone, and no tool missing")
+    void folderGone() {
+        java.io.File gone = new java.io.File("target/no-such-folder");
+        for (String system : List.of("error=2, No such file or directory", "CreateProcess error=267, The directory name is invalid")) {
+            assertThat(CommandExecutor.friendlyLaunchFailure(List.of("npm"), gone, new java.io.IOException(system)))
+                    .isEqualTo("launch failed: the folder " + gone + " is not there any more");
+        }
+        assertThat(CommandExecutor.friendlyLaunchFailure(List.of("npm"), new java.io.File("target"), new java.io.IOException("error=2")))
+                .startsWith("NPM NOT FOUND");
+    }
+
+    @Test
     @DisplayName("Should strip ANSI color and OSC sequences")
     void shouldStripAnsi() {
         assertThat(CommandExecutor.stripAnsi("[32m✓ built in 1.2s[0m"))

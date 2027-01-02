@@ -75,11 +75,13 @@ class RealPipelineTest {
         Files.writeString(dir.resolve("server.js"), """
                 const http = require('http');
                 const srv = http.createServer((req, res) => res.end('ok'));
-                srv.listen(0, '127.0.0.1', () => {
+                console.log('bundling');
+                console.log('still bundling');
+                setTimeout(() => srv.listen(0, '127.0.0.1', () => {
                     const port = srv.address().port;
                     console.log('PID ' + process.pid);
                     console.log('Local: http://localhost:' + port + '/');
-                });
+                }), 3000);
                 """);
     }
 
@@ -191,6 +193,11 @@ class RealPipelineTest {
         assertThat(realUrl).as("SURGE must announce the server's real URL").isNotNull();
         assertThat(childPid).as("server must log its PID").isGreaterThan(0);
         assertThat(ProcessHandle.of(childPid)).as("server alive while serving").isPresent();
+
+        // npm echoes the script and the server prints two lines three seconds before it
+        // listens; until 3.24.29 the first of them opened the guessed address
+        assertThat(urlProbe.received).as("one address, and it is the server's").hasSize(1);
+        assertThat(surge.announcedUrl()).isEqualTo(realUrl);
 
         // STOP by cable, like the rack would
         surge.receive(surge.getPort("stop"), Signal.trigger(true));

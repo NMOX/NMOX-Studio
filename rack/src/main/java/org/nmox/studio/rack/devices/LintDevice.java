@@ -298,7 +298,7 @@ public class LintDevice extends CommandDevice {
         if (!toolProbe.test("slither")) {
             onEdt(() -> {
                 statusLcd.setTextColor(RackStyle.LCD_AMBER);
-                statusLcd.setText("NO SLITHER ON PATH — " + SlitherReport.INSTALL_HINT);
+                statusLcd.setText("NO SLITHER ON PATH — " + org.nmox.studio.core.process.InstallHints.of("slither"));
             });
             return;
         }

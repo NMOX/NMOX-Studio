@@ -43,7 +43,7 @@ import org.openide.util.RequestProcessor;
 @ActionReference(path = "Menu/Tools", position = 91)
 @Messages({
     "CTL_CheckMarkdownLinksAction=Check Markdown Links…",
-    "CheckMarkdownLinksAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "CheckMarkdownLinksAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "CheckMarkdownLinksAction_none=Markdown links: no Markdown files under {0}",
     "CheckMarkdownLinksAction_aimMoved=Markdown links: the project changed while checking — nothing published. Run again.",
     "# {0} - files read, {1} - the same number, for the plural; {2} - links checked, {3} - the same number",

@@ -127,6 +127,15 @@ class TeamWorkspaceWindowTest {
     }
 
     @Test
+    @DisplayName("the sample request says that it expects a server; a file of the project's own says nothing")
+    void theSampleSaysWhatItExpects(@TempDir File fresh, @TempDir File own) throws Exception {
+        assertThat(((javax.swing.JTextArea) field(loaded(fresh), "responseBody")).getText())
+                .contains("http://localhost:3000", "expects a server of yours", "base_url");
+        WorkspaceIO.save(own, Workspace.starter("Payments", "List all charges", "Staging"));
+        assertThat(((javax.swing.JTextArea) field(loaded(own), "responseBody")).getText()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a newer version's file this one cannot read survives load and save, and no starter is shown for it")
     void newerInAnotherShapeSurvives(@TempDir File dir) throws Exception {
         File f = new File(dir, WorkspaceIO.FILENAME);

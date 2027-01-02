@@ -1,12 +1,9 @@
 package org.nmox.studio.ui.actions;
 
-import org.nmox.studio.core.spi.LiveRuns;
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
-import java.util.List;
-import java.util.Map;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -14,7 +11,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import org.nmox.studio.rack.engine.CommandExecutor;
 import org.nmox.studio.rack.projectstudio.Experiments;
 import org.nmox.studio.rack.projectstudio.ProjectTemplates;
 import org.nmox.studio.rack.service.RackService;
@@ -58,13 +54,9 @@ import org.openide.util.NbBundle.Messages;
     "NewExperimentAction_browseSpacesTip=Languages, frameworks, and libraries — sample code, a tutorial, a live REPL",
     "NewExperimentAction_title=New Experiment",
     "NewExperimentAction_creating=Creating experiment…",
-    "NewExperimentAction_installing=Installing dependencies with {0}…",
-    "NewExperimentAction_runLabel={0} install — {1}",
-    "NewExperimentAction_installStopped=Install stopped — run {0} install when you are ready",
     "NewExperimentAction_couldNotCreate=Could not create the experiment: {0}",
     "NewExperimentAction_messageName=Message",
-    "NewExperimentAction_installed=Dependencies installed — press F6 and follow EXPERIMENT.md",
-    "NewExperimentAction_installFailed={0} install failed (exit {1}) — Tools ▸ Environment Doctor can help"
+    "NewExperimentAction_installed=Dependencies installed — press F6 and follow EXPERIMENT.md"
 })
 public final class NewExperimentAction implements ActionListener {
 
@@ -85,11 +77,20 @@ public final class NewExperimentAction implements ActionListener {
         name.getAccessibleContext().setAccessibleName(Bundle.NewExperimentAction_nameA11y());
         JCheckBox installBox = new JCheckBox(
                 Bundle.NewExperimentAction_installBox(), true);
+        org.nmox.studio.rack.projectstudio.ToolLine toolLine = new org.nmox.studio.rack.projectstudio.ToolLine();
+        Runnable askForTool = () -> {
+            String tool = ((ProjectTemplates) template.getSelectedItem()).tool();
+            toolLine.ask(tool);
+            installBox.setVisible("npm".equals(tool));
+        };
+        template.addActionListener(a -> askForTool.run());
+        askForTool.run();
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 8, 8, 8));
         JPanel rows = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
         rows.add(new JLabel(Bundle.NewExperimentAction_templateLabel()));
         rows.add(template);
+        rows.add(toolLine);
         rows.add(new JLabel(Bundle.NewExperimentAction_nameLabel()));
         rows.add(name);
         rows.add(installBox);
@@ -151,40 +152,8 @@ public final class NewExperimentAction implements ActionListener {
                     // at the user's explicit request, in a pre-trusted dir;
                     // the package.json guard keeps non-Node stacks silent.
                     if (install && new File(dir, "package.json").isFile()) {
-                        String pm = org.nmox.studio.rack.devices.ProjectInspector
-                                .nodePackageManager(dir);
-                        // joins the toolbar ■ (v2.71.0), like the wizard's install
-                        String runLabel = Bundle.NewExperimentAction_runLabel(pm, dir.getName());
-                        String runId = "experiment-setup:" + dir.getAbsolutePath() + "#" + System.nanoTime();
-                        org.netbeans.api.progress.ProgressHandle installing =
-                                org.netbeans.api.progress.ProgressHandle.createHandle(runLabel, () -> {
-                                    LiveRuns.stop(runId);
-                                    return true;
-                                });
-                        // the spawn leaves the EDT (v2.73.0 review)
-                        org.openide.util.RequestProcessor.getDefault().post(() -> {
-                        // the experiments home was trusted when it was made, so this asks nothing;
-                        // it is what holds the claim, rather than where the folder is meant to be (3.17.0)
-                        if (!org.nmox.studio.rack.service.WorkspaceTrust.requestTrust(dir)) {
-                            return; // the question says why
-                        }
-                        StatusDisplayer.getDefault()
-                                .setStatusText(Bundle.NewExperimentAction_installing(pm));
-                        installing.start();
-                        CommandExecutor.Handle setup = CommandExecutor.run("Experiment Setup", dir, Map.of(),
-                                List.of(pm, "install"), line -> {
-                                }, code -> {
-                                    installing.finish();
-                                    LiveRuns.remove(runId);
-                                    if (LiveRuns.wasStoppedByUser(runId)) {
-                                        StatusDisplayer.getDefault().setStatusText(
-                                                Bundle.NewExperimentAction_installStopped(pm));
-                                        return;
-                                    }
-                                    reportInstall(pm, code);
-                                });
-                        LiveRuns.add(new LiveRuns.Run(runId, runLabel, setup::kill));
-                        });
+                        org.nmox.studio.rack.projectstudio.DependencyInstall.start(dir, "Experiment Setup",
+                                () -> StatusDisplayer.getDefault().setStatusText(Bundle.NewExperimentAction_installed()));
                     }
                     // the teaching moment: the walkthrough is the first
                     // thing the learner sees, open in the editor
@@ -206,18 +175,6 @@ public final class NewExperimentAction implements ActionListener {
                 handle.finish();
             }
         });
-    }
-
-    /**
-     * Says how the install went — a silent failure here recreates the
-     * v1.212.0 empty-lambda class (a learner with no Node would press
-     * Run into a wall with no explanation).
-     */
-    private static void reportInstall(String pm, int code) {
-        SwingUtilities.invokeLater(() -> StatusDisplayer.getDefault().setStatusText(
-                org.nmox.studio.core.util.PlainStatus.text(code == 0
-                ? Bundle.NewExperimentAction_installed()
-                : Bundle.NewExperimentAction_installFailed(pm, String.valueOf(code)))));
     }
 
     /** The manager's Open re-uses the same guide-opening path (v2.36.1). */

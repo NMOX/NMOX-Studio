@@ -557,7 +557,9 @@ final class BlockCanvas extends JComponent {
         g.fillRect(0, 0, getWidth(), getHeight());
         if (layout == null) {
             g.setColor(Color.GRAY);
-            g.drawString("Aim a project to start composing", 16, 24);
+            String open = Bundle.BlockStudioTopComponent_aimToCompose();
+            g.drawString(open, getComponentOrientation().isLeftToRight() ? 16
+                    : getWidth() - 16 - g.getFontMetrics().stringWidth(open), 24);
             g.dispose();
             return;
         }

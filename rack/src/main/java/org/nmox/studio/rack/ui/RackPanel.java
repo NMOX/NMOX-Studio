@@ -931,16 +931,19 @@ public class RackPanel extends JPanel implements Rack.Listener {
         int cy = empty ? Math.max(70, getHeight() / 3) : stackBottom + Math.min(free / 2, 90);
         if (empty) {
             g.setFont(RackStyle.TITLE_FONT);
-            g.setColor(new Color(255, 255, 255, 40));
+            g.setColor(EMPTY_HINT);
             String big = Bundle.RackPanel_rackEmpty();
             g.drawString(big, cx - g.getFontMetrics().stringWidth(big) / 2, cy);
             cy += 22;
         }
         g.setFont(RackStyle.LABEL_FONT);
-        g.setColor(new Color(255, 255, 255, 30));
+        g.setColor(EMPTY_HINT);
         String hint = Bundle.RackPanel_rackEmptyHint();
         g.drawString(hint, cx - g.getFontMetrics().stringWidth(hint) / 2, cy);
     }
+
+    /** What the bare rails say. White at 30 of 255 until 3.24.29, which nobody could read on them. */
+    static final Color EMPTY_HINT = new Color(255, 255, 255, 150);
 
     /** Two rack units of bare rail: less than that and the line would crowd the stack. */
     static final int BARE_RAIL_MIN = RackStyle.UNIT * 2;

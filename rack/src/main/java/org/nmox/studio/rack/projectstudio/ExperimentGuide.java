@@ -49,8 +49,8 @@ public final class ExperimentGuide {
         return switch (t) {
             case VANILLA -> new Stack("index.html",
                     "change the heading text",
-                    "a static dev server starts, the ⇄ serving chip lights on the status line, and the page opens in the in-app Browser (⌥⌘4).",
-                    "reload the Browser tab and your change is live.",
+                    "a small web server of the IDE's own starts, the ⇄ serving chip lights on the status line, and the page opens in the in-app Browser (⌥⌘4).",
+                    "the Browser shows the page again the moment you save.",
                     WEB_POWERS);
             case VITE_REACT -> new Stack("src/App.jsx",
                     "change the heading text in the JSX",
@@ -142,14 +142,14 @@ public final class ExperimentGuide {
             case CLASSIC_WEB_JQUERY -> new Stack("js/app.js",
                     "change what the ready handler does",
                     "the site is served as-is — no build step — and the ⇄ serving chip lights.",
-                    "reload the Browser tab after a save.",
+                    "the Browser shows the page again the moment you save.",
                     new String[] {
                         "jQuery's API completes after `$.` and `$(sel).` — the vendored library is detected from the script tag.",
                         "`class=\"` completion and the class↔rule ⌘-click jumps work across the HTML and CSS.", });
             case CLASSIC_WEB_MOOTOOLS -> new Stack("js/app.js",
                     "change the class or its greeting",
                     "the site is served as-is — no build step — and the ⇄ serving chip lights.",
-                    "reload the Browser tab after a save.",
+                    "the Browser shows the page again the moment you save.",
                     new String[] {
                         "MooTools' API completes — Class, Extends, and the Element family are known.",
                         "`class=\"` completion and the class↔rule ⌘-click jumps work across the HTML and CSS.", });

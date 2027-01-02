@@ -113,9 +113,8 @@ The rest of this document is the same seven beats, spelled out.
 **See:** three columns. **START** leads with *New Experiment… ⌥⌘K*,
 then *New Project…*, *New Learning Space…*, *Open Folder…*. **FIRST
 STEPS** is a checklist that ticks itself from records the product keeps
-— a recent project, a run, a server going live, an KVASIR consent, a
-learning space — and every row is a door: click it and the thing
-happens. **TOOLING** opens each window with its real chord. The footer
+— a recent project, a run, a file saved while its server is live — and
+every row is a door: click it and the thing happens. **TOOLING** opens each window with its real chord. The footer
 carries the version.
 
 **Say:** "Nothing on this page is a tutorial you read. Every row is a
@@ -135,8 +134,8 @@ it prints `Local: http://localhost:4200/`, the status line grows a
 resolves the printed address the way the server bound it — no copying a
 URL, no switching apps.
 The ■ right of Debug is now enabled: its tooltip names exactly what it
-would stop. Glance at the Welcome: "Run something" and "See a server go
-live" have ticked themselves.
+would stop. Glance at the Welcome: "Run something" has ticked itself,
+and "Change it and save" will at the first save.
 
 **Say:** "The product doesn't guess that it's serving. The server
 printed an address, the product heard it, and now every other surface —

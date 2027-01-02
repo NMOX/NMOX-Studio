@@ -71,7 +71,7 @@ import org.openide.windows.WindowManager;
     "ProjectExplorerTopComponent_detecting=detecting…",
     "ProjectExplorerTopComponent_newProject=New Project…",
     "ProjectExplorerTopComponent_open=Open…",
-    "ProjectExplorerTopComponent_openTooltip=Aim the whole IDE — rack, studio, workbench — at a project directory",
+    "ProjectExplorerTopComponent_openTooltip=Open a project folder for the whole IDE — rack, studio, workbench",
     "ProjectExplorerTopComponent_noToolchain=no toolchain yet",
     "ProjectExplorerTopComponent_running=RUNNING",
     "ProjectExplorerTopComponent_clickToOpen=— click to open in the Browser",
@@ -87,8 +87,8 @@ import org.openide.windows.WindowManager;
     "ProjectExplorerTopComponent_forgetFile=Forget — the file stays on disk",
     "ProjectExplorerTopComponent_filesGather=files you open will gather here",
     "ProjectExplorerTopComponent_projects=PROJECTS",
-    "ProjectExplorerTopComponent_aimed=(aimed)",
-    "ProjectExplorerTopComponent_clickToAim=— click to aim the IDE here",
+    "ProjectExplorerTopComponent_aimed=(open)",
+    "ProjectExplorerTopComponent_clickToAim=— click to open it",
     "ProjectExplorerTopComponent_forgetProject=Forget — the project stays on disk",
     "ProjectExplorerTopComponent_tooling=TOOLING",
     "ProjectExplorerTopComponent_taskRack=Task Rack",
@@ -671,8 +671,8 @@ public final class ProjectExplorerTopComponent extends TopComponent {
             org.nmox.studio.rack.projectstudio.NewProjectDialog dialog =
                     new org.nmox.studio.rack.projectstudio.NewProjectDialog(this);
             dialog.setVisible(true);
-            if (dialog.getCreatedProject() != null) {
-                // the dialog aimed the rack; surface the studio for step two
+            if (dialog.getCreatedProject() != null && !dialog.isOpenInEditor()) {
+                // a template of the person's own: nobody knows its first file, so the studio is step two
                 openWindow("ProjectStudioTopComponent");
             }
         } catch (RuntimeException | LinkageError ex) {

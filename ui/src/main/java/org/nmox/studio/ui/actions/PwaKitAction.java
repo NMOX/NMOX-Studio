@@ -37,7 +37,7 @@ import org.openide.util.NbBundle.Messages;
 @ActionReference(path = "Menu/File/AddToProject", position = 20)
 @Messages({
     "CTL_PwaKitAction=PWA Kit…",
-    "PwaKitAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "PwaKitAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "PwaKitAction_appNameField=App name",
     "PwaKitAction_shortNameField=Short name",
     "PwaKitAction_themeField=Theme color",

@@ -30,7 +30,7 @@ import org.openide.util.lookup.ServiceProvider;
 @ServiceProvider(service = SymbolProvider.class)
 @org.openide.util.NbBundle.Messages({
     "NmoxSymbolProvider_displayName=NMOX project symbols",
-    "NmoxSymbolProvider_aimProject=Aim a project to search its symbols.",
+    "NmoxSymbolProvider_aimProject=Open a project to search its symbols.",
     "NmoxSymbolProvider_truncated=Large project — symbols indexed from the first {0} files only.",
     "NmoxSymbolProvider_couldNotOpen=Could not open {0}: {1}"
 })

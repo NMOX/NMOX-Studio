@@ -52,7 +52,8 @@ it. Installing from the DMG by hand works the same way.
 [latest release](https://github.com/NMOX/NMOX-Studio/releases/latest) —
 macOS `.dmg`, Windows `-setup.exe`, Debian/Ubuntu `.deb`, generic Linux
 `.tar.gz`. All four bundle their own Java runtime, so the app needs
-nothing else; a JavaScript project also needs Node and npm. The
+nothing else. A plain HTML page runs as it is; a JavaScript project also
+needs Node and npm. The
 `-portable.zip` is the one bring-your-own-Java artifact (needs Java 21+ on
 PATH, or launch with `--jdkhome <path-to-jdk>`).
 
@@ -265,7 +266,10 @@ PHP Web (LEMP, with compose file and front controller), and Classic Web
 (jQuery). Each template arrives with lint/format/test configs wired and
 a git repo initialized — one scaffold commit that, when the wizard runs
 the install for you, also holds the lockfile, so your first `git status`
-is clean.
+is clean. The dialog says what the chosen template needs, whether it was
+found, and the command that installs it on your system. *Vanilla Web* and
+the Classic Web templates need nothing. When the project is made, the file
+to change is open in the editor and a line says what to press.
 
 **The file tree** is Project Studio (⇧⌘E). Right-click a file or folder
 for New, Cut, Copy, Paste, Delete and Rename, and — as in VS Code's
@@ -322,7 +326,7 @@ script from package.json (the first it has), `cargo run`, `go run`,
 `dotnet run`, a Python project's `main.py`, `app.py` or `src/main.py` (the
 first it has), PHP's own server for a PHP project's `public` folder, or for
 the project itself when `index.php` is there, and for a plain folder of
-HTML a small static server. Both servers take the first free port from
+HTML a small web server of the IDE's own, which needs no other tool. Both servers take the first free port from
 8000. A Node project with none of those three
 scripts says so when you press ▶ and shows its scripts in the NPM
 Explorer, where a double-click runs one; a Python or PHP project with
@@ -3206,15 +3210,17 @@ right there, streaming progress onto the REPL screen. Spaces live in
 
 ### First Steps, on the Welcome page
 
-A fourth Welcome column lists the six first gestures — open a project,
-run something in the rack, see a server go live, ask KVASIR about code,
-try a learning space, point an agent at the IDE — and ticks each one
-from records the product already keeps (recent projects, the rack's
-flight recorder, the serving registry, your KVASIR consent,
-`~/.nmox/learn`, the Agent Port's started-once record). Every row is a
-door: click it and the gesture's window or action opens. Hover a step
-for its gesture. A tick never un-ticks; the column disappears when all
-six are done, or when you press **Hide this list**.
+A fourth Welcome column lists the three steps of a first session: make a
+project, run it, and see your own change on the page. Each is ticked from
+what you did: a project in the recent list, a launch in the rack's flight
+recorder, and a file of the project saved while its server was live. Every
+row is a door: click it and the window or action opens. Hover a step for
+its gesture. A tick never un-ticks; the column disappears when the three
+are done, or when you press **Hide this list**.
+
+Below them stand three things to try later, which hold nothing open: a
+learning space, asking KVASIR about code, and connecting an agent to the
+IDE.
 
 ### The Help menu's three answers
 
@@ -3324,8 +3330,9 @@ six are done, or when you press **Hide this list**.
   and take minutes; one that has said nothing for ten is ended. A single
   file that belongs to no project is different: the window waits for its
   server, for half a minute at most and once.
-- **Port already in use**: the error names the process squatting on it
-  (SONAR will kill it).
+- **Port already in use**: a balloon names the port. Click it for the table
+  of which program holds which port, where you can end that program. SONAR's
+  VIEW opens the same table.
 - **A device's GO does nothing**: check its LCD — devices explain
   themselves in words, and the GO tooltip shows the exact command it
   would run, so you can try it in a terminal.

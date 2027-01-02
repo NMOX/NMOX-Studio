@@ -37,7 +37,7 @@ import org.openide.util.NbBundle.Messages;
     "StandardsKitAction_contactInvalid=security.txt needs a real contact address (RFC 9116) — \"{0}\" doesn''t look like one.",
     "StandardsKitAction_urlStillExample=That is the example site, not yours — put your own address in the Site URL, or these files will point at a domain you do not own.",
     "StandardsKitAction_contactStillExample=That is the example address — security.txt is a promise that someone answers it, so it needs a mailbox you actually read.",
-    "StandardsKitAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "StandardsKitAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "StandardsKitAction_urlField=Site URL",
     "StandardsKitAction_nameField=Site name",
     "StandardsKitAction_contactField=Security contact",

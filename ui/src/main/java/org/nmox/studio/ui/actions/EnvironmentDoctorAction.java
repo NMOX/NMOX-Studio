@@ -6,6 +6,7 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.io.File;
 import java.util.List;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -46,6 +47,7 @@ import org.openide.util.RequestProcessor;
     "EnvironmentDoctorAction_skippedMark=—",
     "EnvironmentDoctorAction_probingProgress=Probing…  {0}/{1}",
     "EnvironmentDoctorAction_skipped=skipped — {0}",
+    "EnvironmentDoctorAction_neededHere=needed by {0} · {1}",
     "EnvironmentDoctorAction_present={0} of {1} tools present"
 })
 public final class EnvironmentDoctorAction implements ActionListener {
@@ -80,11 +82,15 @@ public final class EnvironmentDoctorAction implements ActionListener {
         panel.add(status, BorderLayout.SOUTH);
         panel.setPreferredSize(new Dimension(780, 480));
 
-        List<String[]> checks = EnvironmentDoctor.checklist();
+        File project = org.nmox.studio.rack.service.RackService.getDefault().getRack().getProjectDir();
         // probes run off the EDT and stream into the table as they land;
         // the drop-in scan (~/.nmox/doctor.d, v1.305.0) is file IO and
         // rides the same lane — the dir is read fresh on every open
         RequestProcessor.getDefault().post(() -> {
+            // somebody who opens this has often just installed something
+            org.nmox.studio.core.process.ToolLocator.forgetMisses();
+            List<String> needed = project == null ? List.of() : EnvironmentDoctor.neededBy(project);
+            List<String[]> checks = EnvironmentDoctor.checklist(project);
             java.util.Set<String> taken = new java.util.HashSet<>();
             for (String[] check : checks) {
                 taken.add(check[0]);
@@ -94,7 +100,8 @@ public final class EnvironmentDoctorAction implements ActionListener {
             int total = checks.size() + yours.probes().size();
             List<EnvironmentDoctor.Finding> findings = new java.util.ArrayList<>();
             for (String[] check : checks) {
-                findings.add(EnvironmentDoctor.probe(check[0], check[1], check[2]));
+                findings.add(EnvironmentDoctor.probe(check[0], needed.contains(check[0])
+                        ? Bundle.EnvironmentDoctorAction_neededHere(project.getName(), check[1]) : check[1], check[2]));
                 publish(model, status, findings, yours.skipped(), total);
             }
             for (org.nmox.studio.rack.projectstudio.UserProbes.Custom custom

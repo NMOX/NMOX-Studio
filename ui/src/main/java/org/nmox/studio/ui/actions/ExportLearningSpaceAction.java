@@ -36,7 +36,7 @@ import org.openide.util.NbBundle.Messages;
 @ActionReference(path = "Menu/File", position = 114)
 @Messages({
     "CTL_ExportLearningSpaceAction=Export as Learning Space…",
-    "ExportLearningSpaceAction_aimFirst=Aim the studio at the project you want to export first.",
+    "ExportLearningSpaceAction_aimFirst=Open the learning space you want to export first.",
     "ExportLearningSpaceAction_nameField=Space name",
     "ExportLearningSpaceAction_blurbField=One-line blurb",
     "ExportLearningSpaceAction_categoryField=Category",

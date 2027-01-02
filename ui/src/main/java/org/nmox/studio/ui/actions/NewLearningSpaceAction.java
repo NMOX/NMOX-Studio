@@ -2,16 +2,13 @@ package org.nmox.studio.ui.actions;
 
 import org.nmox.studio.core.util.PlainText;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JLabel;
@@ -23,7 +20,6 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import org.nmox.studio.core.process.ToolLocator;
 import org.nmox.studio.rack.projectstudio.LearningCatalog;
 import org.nmox.studio.rack.projectstudio.LearningSpace;
 import org.nmox.studio.rack.service.RackService;
@@ -61,11 +57,7 @@ import org.openide.util.NbBundle.Messages;
     "NewLearningSpaceAction_heading=Learn by doing — pick a language, framework, or library:",
     "NewLearningSpaceAction_title=New Learning Space",
     "NewLearningSpaceAction_couldNotCreate=Could not create the learning space: {0}",
-    "NewLearningSpaceAction_messageName=Message",
-    "NewLearningSpaceAction_requiresChecking=requires {0} — checking…",
-    "NewLearningSpaceAction_requiresFound=requires {0} — ✓ found",
-    "NewLearningSpaceAction_requiresMissing=requires {0} — ✗ not found",
-    "NewLearningSpaceAction_requiresMissingHint=requires {0} — ✗ not found · {1}"
+    "NewLearningSpaceAction_messageName=Message"
 })
 public final class NewLearningSpaceAction implements ActionListener {
 
@@ -113,10 +105,6 @@ public final class NewLearningSpaceAction implements ActionListener {
     /** Scrollbar, selection border and cell padding the text does not get. */
     private static final int LIST_TEXT_INSET = 40;
 
-
-    private static final Color TOOL_OK = new Color(96, 176, 96);
-    private static final Color TOOL_MISSING = new Color(214, 143, 60);
-    private static final Color TOOL_PROBING = new Color(128, 128, 128);
 
     /** Catalog reads touch ~/.nmox/learn-catalog.d — disk IO off the EDT. */
     private static final org.openide.util.RequestProcessor CATALOG_RP =
@@ -180,15 +168,19 @@ public final class NewLearningSpaceAction implements ActionListener {
         });
 
         // availability up front: does this machine have the space's tool?
-        JLabel availability = new JLabel(" ");
+        org.nmox.studio.rack.projectstudio.ToolLine availability = new org.nmox.studio.rack.projectstudio.ToolLine();
         availability.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 2, 0, 2));
-        Map<String, Boolean> probeCache = new HashMap<>(); // EDT-confined, dialog-lifetime
+        Runnable askForTool = () -> {
+            LearningCatalog.Space space = list.getSelectedValue();
+            String tool = space == null ? null : requiredTool(space);
+            availability.ask(tool, tool == null ? "" : LearningSpace.installHint(space));
+        };
         list.addListSelectionListener(ev -> {
             if (!ev.getValueIsAdjusting()) {
-                updateAvailability(list, availability, probeCache);
+                askForTool.run();
             }
         });
-        updateAvailability(list, availability, probeCache);
+        askForTool.run();
 
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -245,57 +237,6 @@ public final class NewLearningSpaceAction implements ActionListener {
         } catch (Exception ignored) {
             // the tutorial is on disk regardless; the file tree can open it
         }
-    }
-
-    /**
-     * Availability up front: probes the selected space's required tool
-     * with ToolLocator OFF the EDT, caches verdicts per tool name for
-     * the dialog's lifetime, and drops stale results — a probe only
-     * lands if the selection still requires the tool it probed (the NPM
-     * explorer's currentProjectDir guard, in miniature).
-     */
-    private static void updateAvailability(JList<LearningCatalog.Space> list,
-            JLabel label, Map<String, Boolean> cache) {
-        LearningCatalog.Space space = list.getSelectedValue();
-        String tool = space == null ? null : requiredTool(space);
-        if (tool == null) {
-            label.setText(" ");
-            return;
-        }
-        Boolean found = cache.get(tool);
-        if (found != null) {
-            renderAvailability(label, tool, found, LearningSpace.installHint(space));
-            return;
-        }
-        label.setForeground(TOOL_PROBING);
-        label.setText(Bundle.NewLearningSpaceAction_requiresChecking(tool));
-        org.openide.util.RequestProcessor.getDefault().post(() -> {
-            // present = ToolLocator resolves the bare name to a real path
-            boolean resolved = !ToolLocator.resolve(tool).equals(tool);
-            SwingUtilities.invokeLater(() -> {
-                cache.put(tool, resolved);
-                LearningCatalog.Space now = list.getSelectedValue();
-                if (now != null && tool.equals(requiredTool(now))) {
-                    renderAvailability(label, tool, resolved, LearningSpace.installHint(now));
-                }
-            });
-        });
-    }
-
-    private static void renderAvailability(JLabel label, String tool, boolean found,
-            String installHint) {
-        label.setForeground(found ? TOOL_OK : TOOL_MISSING);
-        label.setText(PlainText.plain(availabilityText(tool, found, installHint)));
-    }
-
-    /** The availability line, pure: the ✓/✗ verdict plus the OS-appropriate install command. */
-    static String availabilityText(String tool, boolean found, String installHint) {
-        if (found) {
-            return Bundle.NewLearningSpaceAction_requiresFound(tool);
-        }
-        return installHint == null || installHint.isBlank()
-                ? Bundle.NewLearningSpaceAction_requiresMissing(tool)
-                : Bundle.NewLearningSpaceAction_requiresMissingHint(tool, installHint);
     }
 
     /**

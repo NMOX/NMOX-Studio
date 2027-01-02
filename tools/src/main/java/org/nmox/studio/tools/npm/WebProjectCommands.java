@@ -17,14 +17,6 @@ import org.nmox.studio.rack.devices.RunEntry;
  */
 final class WebProjectCommands {
 
-    /**
-     * The STATIC lane's fixed port — shared with the Run consumer, which
-     * announces {@code http://localhost:STATIC_PORT/} when python's
-     * "Serving HTTP on 0.0.0.0" banner appears (the banner itself never
-     * contains a localhost URL for the scan to find).
-     */
-    static final int STATIC_PORT = 8000;
-
     /** Where the PHP lane starts to look for a free port, as IGNITION's does. */
     static final int PHP_PORT = 8000;
 
@@ -166,21 +158,9 @@ final class WebProjectCommands {
                 // a package manager, not a build system - CRATE installs
                 return null;
             case STATIC:
-                // the same command IGNITION's static lane runs, so the
-                // IDE's Run and the rack agree on what "run" means here.
-                // -u is load-bearing (v1.216.0, the v1.37.0 lesson
-                // relearned): piped python block-buffers its "Serving
-                // HTTP on" banner, so without it the line consumer never
-                // sees the announce and the serving chain stays dark.
-                // the port is PROBED, not pinned (v1.320.0): python's
-                // http.server refuses a busy port outright — it has no
-                // http-server-style upward scan — and the learner walk of
-                // space #89 died on exactly that. The banner parse carries
-                // whatever port actually bound, so the serving chain follows.
-                return ActionProvider.COMMAND_RUN.equals(action)
-                        ? List.of("python3", "-u", "-m", "http.server",
-                                String.valueOf(org.nmox.studio.core.util.FreePorts
-                                        .firstFreeFrom(STATIC_PORT))) : null;
+                // the same command IGNITION's static lane runs, so the IDE's Run and the rack
+                // agree on what "run" means here: a server of our own, at a free port
+                return ActionProvider.COMMAND_RUN.equals(action) ? org.nmox.studio.core.process.PlainServer.command() : null;
             // ---- v1.163.0: the kinds the rack always spoke but F6/F11
             // silently greyed — commands mirror the rack device tables ----
             case BUN:

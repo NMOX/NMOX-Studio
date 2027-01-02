@@ -1,7 +1,6 @@
 package org.nmox.studio.rack.projectstudio;
 
 import org.nmox.studio.core.util.PlainText;
-import org.nmox.studio.core.spi.LiveRuns;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -10,8 +9,6 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.io.File;
 import java.io.IOException;
-import java.util.List;
-import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
@@ -24,7 +21,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import org.nmox.studio.rack.engine.CommandExecutor;
 import org.nmox.studio.rack.service.RackService;
 import org.nmox.studio.rack.service.WorkspaceTrust;
 import org.openide.DialogDisplayer;
@@ -40,7 +36,7 @@ import org.openide.NotifyDescriptor;
     "NewProjectDialog_nameField=Project name",
     "NewProjectDialog_locationField=Project location",
     "NewProjectDialog_templateList=Project template",
-    "NewProjectDialog_installBox=Run npm install after creating",
+    "NewProjectDialog_installBox=Install its packages after creating",
     "NewProjectDialog_createButton=Create Project",
     "NewProjectDialog_cancelButton=Cancel",
     "NewProjectDialog_templateSkipped=Template {0} skipped: {1}",
@@ -56,12 +52,7 @@ import org.openide.NotifyDescriptor;
     "NewProjectDialog_alreadyExists={0} already exists in that location.",
     "NewProjectDialog_danglingLink={0} is a broken link in that location — remove it or pick another name.",
     "NewProjectDialog_createFailed=Could not create the project: {0}",
-    "NewProjectDialog_installing=Installing dependencies with {0}…",
-    "NewProjectDialog_installRunLabel={0} install — {1}",
-    "NewProjectDialog_installStopped=Install stopped — run {0} install when you are ready",
     "NewProjectDialog_installed=Dependencies installed — press Run to start your project",
-    "NewProjectDialog_installFailedStatus={0} install failed (exit {1})",
-    "NewProjectDialog_installFailedDialog=<html><b>{0} install didn''t finish.</b><br><br>Your project files were created fine — only the dependency<br>download failed (exit code {1}).<br><br>Two places to look:<br>&nbsp;&nbsp;• <b>Output ▸ Project Setup</b> — the full log of what {0} said<br>&nbsp;&nbsp;• <b>Tools ▸ Environment Doctor</b> — shows whether Node and {0} are installed<br><br>You can also just run <code>{0} install</code> again later.</html>",
     "NewProjectDialog_creating=Creating…"
 })
 public class NewProjectDialog extends JDialog {
@@ -89,11 +80,14 @@ public class NewProjectDialog extends JDialog {
     }
     private final JCheckBox installBox = new JCheckBox(Bundle.NewProjectDialog_installBox(), true);
     private final JLabel previewLabel = new JLabel(" ");
+    private final ToolLine toolLine = new ToolLine();
     private final JButton createButton = new JButton(Bundle.NewProjectDialog_createButton());
     private final JButton cancelButton = new JButton(Bundle.NewProjectDialog_cancelButton());
     private final JButton browseButton = new JButton("…");
 
     private File createdProject;
+    /** The file to change first, open in the editor by now; null where nobody knows it. */
+    private File firstEdit;
 
     /**
      * Built-ins immediately, drop-ins a beat later: the wizard must open
@@ -153,7 +147,19 @@ public class NewProjectDialog extends JDialog {
                 return this;
             }
         });
-        templateList.addListSelectionListener(e -> updatePreview());
+        templateList.addListSelectionListener(e -> {
+            updatePreview();
+            if (!e.getValueIsAdjusting()) {
+                askForTool();
+            }
+        });
+        // a tool installed while this dialog stands is seen when the person comes back to it
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowActivated(java.awt.event.WindowEvent e) {
+                askForTool();
+            }
+        });
         nameField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override
             public void insertUpdate(javax.swing.event.DocumentEvent e) {
@@ -226,9 +232,12 @@ public class NewProjectDialog extends JDialog {
         c.gridy = 3;
         c.weighty = 0;
         c.fill = GridBagConstraints.HORIZONTAL;
-        form.add(installBox, c);
+        form.add(toolLine, c);
 
         c.gridy = 4;
+        form.add(installBox, c);
+
+        c.gridy = 5;
         form.add(previewLabel, c);
 
         createButton.addActionListener(e -> createProject());
@@ -242,7 +251,8 @@ public class NewProjectDialog extends JDialog {
         add(form, BorderLayout.CENTER);
         add(buttons, BorderLayout.SOUTH);
         updatePreview();
-        setSize(560, 480);
+        askForTool();
+        setSize(560, 500);
         setLocationRelativeTo(parent);
     }
 
@@ -319,6 +329,31 @@ public class NewProjectDialog extends JDialog {
                 .replaceAll("^-+|-+$", "");
     }
 
+    /** What the chosen template needs, and whether there is anything to install. */
+    private void askForTool() {
+        Object chosen = templateList.getSelectedValue();
+        toolLine.ask(toolOf(chosen));
+        installBox.setVisible(chosen instanceof UserTemplates.Custom own ? own.files().containsKey("package.json") : "npm".equals(toolOf(chosen)));
+    }
+
+    /** The program a template's project needs, or null where a drop-in does not show one. */
+    static String toolOf(Object template) {
+        if (template instanceof ProjectTemplates built) {
+            return built.tool();
+        }
+        String manifest = template instanceof UserTemplates.Custom own ? own.files().get("package.json") : null;
+        if (manifest == null) {
+            return null;
+        }
+        org.json.JSONObject json;
+        try {
+            json = new org.json.JSONObject(manifest);
+        } catch (org.json.JSONException notYet) {
+            json = null; // a {{name}} that stands for more than a string; what it pins is not known then
+        }
+        return org.nmox.studio.rack.devices.ProjectInspector.nodePackageManager(json, ((UserTemplates.Custom) template).files()::containsKey);
+    }
+
     private void updatePreview() {
         previewLabel.setText(Bundle.NewProjectDialog_willCreate(targetDir().getAbsolutePath()));
     }
@@ -384,84 +419,37 @@ public class NewProjectDialog extends JDialog {
                 createdProject = dir;
                 // aim the rack: the template's patch mounts automatically
                 RackService.getDefault().openProject(dir);
+                File edit = FirstEdit.of(template, dir);
+                firstEdit = edit != null && FirstEdit.open(edit) ? edit : null;
                 // package.json guard: an install in a project that has no
                 // manifest (PHP built-in, a make-based custom) can only fail
                 if (installBox.isSelected() && new File(dir, "package.json").isFile()) {
-                    // Manager resolved via the v1.60.0 detection so a
-                    // manager-pinning template installs with its own tool.
-                    String pm = org.nmox.studio.rack.devices.ProjectInspector
-                            .nodePackageManager(dir);
-                    // the install joins the toolbar ■ (v2.71.0): a hung
-                    // registry fetch is the beginner's most common wall,
-                    // and it had no stop on screen
-                    String runLabel = Bundle.NewProjectDialog_installRunLabel(pm, dir.getName());
-                    String runId = "project-setup:" + dir.getAbsolutePath() + "#" + System.nanoTime();
-                    org.netbeans.api.progress.ProgressHandle installing =
-                            org.netbeans.api.progress.ProgressHandle.createHandle(runLabel, () -> {
-                                LiveRuns.stop(runId);
-                                return true;
-                            });
-                    // the spawn leaves the EDT (v2.73.0 review — the v1.57.0
-                    // class, here since the install shipped in v2.36.0)
-                    org.openide.util.RequestProcessor.getDefault().post(() -> {
-                    // Asked for a built-in too (3.17.0). Its yes was stored above, so there is
-                    // no question about the folder itself. What the wizard did not write is what
-                    // lies ABOVE it: a project made inside somebody's clone is part of that
-                    // repository, and its tools read the repository's settings.
-                    if (!WorkspaceTrust.requestTrust(dir)) {
-                        return; // the question says why; the project itself is there
-                    }
-                    org.openide.awt.StatusDisplayer.getDefault()
-                            .setStatusText(Bundle.NewProjectDialog_installing(pm));
-                    installing.start();
-                    CommandExecutor.Handle handle = CommandExecutor.run("Project Setup", dir, Map.of(),
-                            List.of(pm, "install"), line -> {
-                            }, code -> {
-                                installing.finish();
-                                LiveRuns.remove(runId);
-                                if (LiveRuns.wasStoppedByUser(runId)) {
-                                    // STOP reads STOPPED (v2.69.15), one registry over:
-                                    // the user ended it, so no "didn't finish" dialog
-                                    org.openide.awt.StatusDisplayer.getDefault().setStatusText(
-                                            Bundle.NewProjectDialog_installStopped(pm));
-                                    return;
-                                }
-                                if (code == 0) {
-                                    // the lockfile joins the scaffold commit (still on the
-                                    // pump thread — four bounded git spawns, never the EDT)
-                                    ProjectTemplates.foldLockfileIntoInitialCommit(dir);
-                                }
-                                reportInstall(pm, code);
-                            });
-                    LiveRuns.add(new LiveRuns.Run(runId, runLabel, handle::kill));
+                    DependencyInstall.start(dir, "Project Setup", () -> {
+                        // the lockfile joins the scaffold commit: four bounded git spawns, on the pump thread
+                        ProjectTemplates.foldLockfileIntoInitialCommit(dir);
+                        org.openide.awt.StatusDisplayer.getDefault().setStatusText(Bundle.NewProjectDialog_installed());
+                        // the packages took their time: Run may run another project by now
+                        if (dir.equals(RackService.getDefault().getRack().getProjectDir())) {
+                            sayNext(edit, dir);
+                        }
                     });
+                } else {
+                    sayNext(edit, dir);
                 }
                 dispose();
             });
         });
     }
 
-    /**
-     * Says how the dependency install went. It used to say nothing at all —
-     * both callbacks were empty lambdas — so a failed install (no Node on
-     * PATH being the common one for a beginner) was invisible: the output
-     * went to a tab the product deliberately never fronts, the exit code was
-     * discarded, and the next thing that happened was a SECOND, equally
-     * unexplained failure when they pressed Run. Success is a quiet status
-     * line; failure is a dialog that names the two places to look.
-     */
-    private static void reportInstall(String pm, int code) {
-        if (code == 0) {
-            org.openide.awt.StatusDisplayer.getDefault()
-                    .setStatusText(Bundle.NewProjectDialog_installed());
-            return;
+    private static void sayNext(File edit, File dir) {
+        if (edit != null) {
+            javax.swing.SwingUtilities.invokeLater(() -> FirstEdit.say(edit, dir));
         }
-        org.openide.awt.StatusDisplayer.getDefault()
-                .setStatusText(org.nmox.studio.core.util.PlainStatus.text(Bundle.NewProjectDialog_installFailedStatus(pm, String.valueOf(code))));
-        org.openide.NotifyDescriptor d = new org.openide.NotifyDescriptor.Message(
-                Bundle.NewProjectDialog_installFailedDialog(PlainText.escape(pm), String.valueOf(code)),
-                org.openide.NotifyDescriptor.WARNING_MESSAGE);
-        org.openide.DialogDisplayer.getDefault().notifyLater(d);
+    }
+
+    /** Whether the project was made and its first file to change is open, so there is no window to bring forward. */
+    public boolean isOpenInEditor() {
+        return firstEdit != null;
     }
 
     /** Locks the form while creation runs; the button says why. */

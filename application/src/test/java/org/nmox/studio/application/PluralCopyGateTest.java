@@ -114,6 +114,12 @@ class PluralCopyGateTest {
         // what that thing does. Nothing is being counted.
         m.put("CheckTranslationsAction_findingMismatch",
                 "VERB: {1} is the catalog KEY — that key formats with different arguments");
+        m.put("ProjectStudioTopComponent_aimNoManifest",
+                "VERB: {0} is a menu item's name — that item makes a project");
+        m.put("DependencyInstall_noNetwork",
+                "VERB: {0} is a package manager's name — npm needs the network");
+        m.put("TasksTopComponent_headerEmpty",
+                "VERB: {1} is a button's label — that button adds a card");
         m.put("TrustedFolders_covered",
                 "VERB: {0} is a folder's path — that folder stays trusted");
         m.put("JdbcApply_moreDigits",

@@ -59,6 +59,9 @@ final class App implements AutoCloseable {
         return Files.createTempDirectory(parent, "nmox-journey-").toRealPath();
     }
 
+    /** For {@code Stage.start}: a page that is served opens in the in-app Browser, as it does for a person. */
+    static final String OPENS_PAGES = "(opens pages)";
+
     /** @param jdk what the app runs on, or null for the runtime an installer put beside it */
     App(Path appDir, Path agentJar, Path jdk, Path work, Path out, Journal journal, List<String> arguments) throws IOException {
         this.folder = appDir;
@@ -72,7 +75,8 @@ final class App implements AutoCloseable {
         // the page a Run serves is fetched by the journey; no browser of any kind is opened for it
         Path preferences = userDir.resolve("config/Preferences/org/nmox/NMOX/Studio/rack.properties");
         Files.createDirectories(preferences.getParent());
-        Files.writeString(preferences, "run.openServedPage=false\n");
+        boolean opensPages = arguments.contains(OPENS_PAGES);
+        Files.writeString(preferences, "run.openServedPage=" + opensPages + "\n");
 
         boolean windows = windows();
         Path program = appDir.resolve("bin").resolve(windows ? "nmoxstudio64.exe" : "nmoxstudio");
@@ -86,7 +90,7 @@ final class App implements AutoCloseable {
             if (jdk != null) {
                 command.addAll(List.of("--jdkhome", jdk.toString()));
             }
-            command.addAll(arguments);
+            command.addAll(arguments.stream().filter(a -> !a.equals(OPENS_PAGES)).toList());
             ProcessBuilder pb = new ProcessBuilder(command);
             pb.environment().clear();
             pb.environment().putAll(environment(System.getenv(), home, work.resolve("tools")));

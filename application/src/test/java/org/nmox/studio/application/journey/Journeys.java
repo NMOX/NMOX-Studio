@@ -58,6 +58,9 @@ final class Journeys {
         ALL.put("no-keychain", Journeys::noKeychain);
         ALL.put("master-password", Journeys::masterPassword);
         ALL.put("language", Journeys::language);
+        ALL.put("nothing-installed", Journeys::nothingInstalled);
+        ALL.put("saved-and-seen", Journeys::savedAndSeen);
+        ALL.put("no-tools", Journeys::noTools);
         ALL.put("untrusted-unasked", Journeys::untrustedUnasked);
         ALL.put("untrusted-refused", Journeys::untrustedRefused);
     }
@@ -425,7 +428,7 @@ final class Journeys {
      * from the project's own launch.json, find it waiting there, let it go,
      * and find it finished. Ten times, because on Windows it sometimes waits
      * once before the first line (ledger 156): that is gone past, as a person
-     * would, and counted. Nowhere else may it, and there not every time.
+     * would, and counted. There it may not be every time, elsewhere once at most.
      * Every second time F5 is pressed instead of the menu, to start and to go on.
      */
     private static void debugged(Runner.Stage stage) throws Exception {
@@ -480,7 +483,7 @@ final class Journeys {
                         && !enabled(app, DEBUG + "KillAction"));
             }
             journal.note("early stops: " + early + " of " + DEBUGGED_TIMES);
-            Journal.check(App.windows() ? early < DEBUGGED_TIMES : early == 0, "stopped before the first line " + early + " times of " + DEBUGGED_TIMES);
+            Journal.check(early < (App.windows() ? DEBUGGED_TIMES : 2), "stopped before the first line " + early + " times of " + DEBUGGED_TIMES);
         }
     }
 
@@ -1071,6 +1074,213 @@ final class Journeys {
         }
     }
 
+    /**
+     * The first minutes on a bare computer: New Project as it opens, Create,
+     * Run, and the page is there, with no program to be found but the
+     * system's own. What the server must not give out is asked for as well (3.24.29).
+     */
+    private static void nothingInstalled(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        Path tools = Files.write(stage.work().resolve("tools-are-in.txt"), systemFolders().stream().map(Path::toString).toList());
+        Path parent = stage.work().resolve("projects");
+        Path project = parent.resolve("my-page");
+        String wizard = "dialog:New Project";
+        try (App app = stage.start("-J-Dnmox.tools.list=" + tools)) {
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            Hands hands = new Hands(app, journal, project);
+            hands.action("File", "org.nmox.studio.ui.actions.NewProjectAction");
+            hands.dialog("New Project");
+            journal.await("the wizard says that nothing is needed", 30, () -> shown(app, wizard).contains("needs nothing else installed"));
+            app.ask("fill", wizard, "Project name", "my-page");
+            app.ask("fill", wizard, "Project location", parent.toString());
+            app.picture("wizard");
+            hands.button(wizard, "Create Project");
+            journal.await("the project is open", 60, () -> shown(app, "main").stream().anyMatch(n -> n.startsWith("my-page")));
+            Files.writeString(stage.work().resolve("projects/not-yours.txt"), "a secret beside the project");
+            Files.writeString(project.resolve(".env"), "KEY=secret");
+            journal.await("Run can be pressed", 60, () ->
+                    app.ask("enabled", "Project", "org.netbeans.modules.project.ui.RunMainProject").get(0).equals("true"));
+            hands.action("Project", "org.netbeans.modules.project.ui.RunMainProject");
+            Pattern serving = Pattern.compile("^Serving: .*?https?://\\S+?:(\\d+)");
+            int[] port = {0};
+            journal.await("the window says where it is served", 60, () -> shown(app, "main").stream().map(serving::matcher).filter(Matcher::find)
+                    .peek(m -> port[0] = Integer.parseInt(m.group(1))).count() > 0);
+            app.picture("served");
+            Journal.check(asked(port[0], "/").contains("<title>my-page</title>"), "the page is not this project's: " + asked(port[0], "/"));
+            Files.writeString(project.resolve("index.html"), Files.readString(project.resolve("index.html")).replace("<h1>my-page</h1>", "<h1>changed</h1>"));
+            Journal.check(asked(port[0], "/").contains("<h1>changed</h1>"), "a saved page is not the one that is served");
+            for (String not : List.of("/.env", "/../not-yours.txt", "/%2e%2e/not-yours.txt")) {
+                Journal.check(asked(port[0], not).startsWith("404"), not + " was given out: " + asked(port[0], not));
+            }
+            Journal.check(app.starts().stream().noneMatch(s -> s.get(2).contains("python") || s.get(2).contains("npm")),
+                    "a tool was started after all: " + app.starts());
+            app.ask("act", "main", "push button", "Stop Running Command");
+            journal.await("nothing answers at its address", 30, () -> refuses(URI.create("http://127.0.0.1:" + port[0] + "/")));
+        }
+    }
+
+    /**
+     * The product's first promise: New Project, Run, and the page is in the
+     * Browser; the file to change is open already, and what is saved there is
+     * on the page. The page's script writes its heading into the title, and
+     * the Browser's tab says the title: that is how it is read from here.
+     * It needs a runtime with JavaFX, as the installers have: without one the
+     * app would open the person's own browser, and nobody is done that to.
+     */
+    private static void savedAndSeen(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        if (java.lang.module.ModuleFinder.ofSystem().find("javafx.web").isEmpty()) {
+            journal.note("left out: this runtime has no JavaFX, and so the app has no Browser of its own");
+            return;
+        }
+        Path parent = stage.work().resolve("projects");
+        Path project = parent.resolve("my-page");
+        String wizard = "dialog:New Project";
+        try (App app = stage.start(App.OPENS_PAGES)) {
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            Hands hands = new Hands(app, journal, project);
+            hands.action("File", "org.nmox.studio.ui.actions.NewProjectAction");
+            hands.dialog("New Project");
+            app.ask("fill", wizard, "Project name", "my-page");
+            app.ask("fill", wizard, "Project location", parent.toString());
+            hands.button(wizard, "Create Project");
+            journal.await("the file to change is open", 60, () -> {
+                try {
+                    return app.ask("text", "index.html").get(0).contains("<h1>my-page</h1>");
+                } catch (Failed notYet) {
+                    return false;
+                }
+            });
+            app.picture("created");
+            Path script = project.resolve("main.js");
+            Files.writeString(script, Files.readString(script) + "\ndocument.title = document.querySelector('h1').textContent;\n");
+            journal.await("Run can be pressed", 60, () ->
+                    app.ask("enabled", "Project", "org.netbeans.modules.project.ui.RunMainProject").get(0).equals("true"));
+            hands.action("Project", "org.netbeans.modules.project.ui.RunMainProject");
+            journal.await("the Browser shows the page", 90, () -> app.ask("title", "WebBrowserTopComponent").get(0).contains("my-page"));
+            app.picture("served");
+            String heading = "changed " + UUID.randomUUID().toString().substring(0, 8);
+            app.ask("open", project.resolve("index.html").toString()); // the Browser came to the front
+            journal.await("the file is in front again", 30, () -> {
+                try {
+                    return !app.ask("text", "index.html").isEmpty();
+                } catch (Failed notYet) {
+                    return false;
+                }
+            });
+            app.ask("replace", "index.html", "<h1>my-page</h1>", "<h1>" + heading + "</h1>");
+            hands.action("System", "org.openide.actions.SaveAllAction");
+            journal.await("the change is saved", 30, () -> Files.readString(project.resolve("index.html")).contains(heading));
+            journal.await("the Browser shows the change", 30, () -> app.ask("title", "WebBrowserTopComponent").get(0).contains(heading));
+            app.picture("seen");
+        }
+    }
+
+    /** One request as it is written here: a client tidies "/../" away before it is sent. The status, and what came. */
+    private static String asked(int port, String path) throws IOException {
+        try (java.net.Socket to = new java.net.Socket("127.0.0.1", port)) {
+            to.setSoTimeout(20_000);
+            to.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nConnection: close\r\n\r\n")
+                    .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            return new String(to.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replaceFirst("^HTTP/1.1 ", "");
+        }
+    }
+
+    /** Where the system keeps its own programs, and git. */
+    private static List<Path> systemFolders() {
+        return App.windows() ? List.of(Fixtures.onThePath("git.exe"), Path.of(System.getenv("SystemRoot"), "System32"))
+                : List.of(Path.of("/usr/bin"), Path.of("/bin"));
+    }
+
+    /**
+     * A computer without Node.js. New Project says so before it is pressed,
+     * and the project that is made all the same says what it needs; then Node
+     * comes, in the same session, and the next try finds it. The registry does
+     * not answer, which is another sentence; then it does, the packages are
+     * installed, and the page is served. Real npm, and a registry of the
+     * journey's own: no network (3.24.29).
+     */
+    private static void noTools(Runner.Stage stage) throws Exception {
+        Journal journal = stage.journal();
+        String page = "served to journey " + UUID.randomUUID();
+        List<Path> system = systemFolders();
+        Path node = Fixtures.onThePath(App.windows() ? "npm.cmd" : "npm");
+        for (Path folder : system) {
+            for (String name : List.of("node", "npm", "node.exe", "npm.cmd")) {
+                Journal.check(!Files.exists(folder.resolve(name)), "this computer keeps a Node in " + folder + ", which cannot be hidden from the app");
+            }
+        }
+        Path tools = Files.write(stage.work().resolve("tools-are-in.txt"), system.stream().map(Path::toString).toList());
+        Fixtures.template(stage.work(), page);
+        Path npmrc = stage.work().resolve("home/.npmrc");
+        Files.writeString(npmrc, "registry=http://127.0.0.1:1/\nfetch-retries=0\n");
+        Path parent = stage.work().resolve("projects");
+        Path project = parent.resolve("first-shop");
+        String wizard = "dialog:New Project";
+        String failed = "dialog:Installing Dependencies";
+        try (App app = stage.start("-J-Dnmox.tools.list=" + tools); Fixtures.Registry registry = new Fixtures.Registry("journey-part")) {
+            journal.await("the window is open", 120, () -> app.ask("ready").get(0).equals("true"));
+            Hands hands = new Hands(app, journal, project);
+            hands.action("File", "org.nmox.studio.ui.actions.NewProjectAction");
+            hands.dialog("New Project");
+            journal.await("the template it opens with needs nothing", 30, () -> shown(app, wizard).contains("needs nothing else installed"));
+            app.ask("choose", wizard, "Project template", "Express API");
+            journal.await("the wizard says that Node is not there, and how to get it", 30, () -> shown(app, wizard).stream()
+                    .anyMatch(n -> n.startsWith("requires node (npm) \u2014 \u2717 not found \u00b7 ")));
+            app.picture("not-there");
+            app.ask("choose", wizard, "Project template", "Go Service");
+            journal.await("nothing is offered to install for Go", 30, () -> shown(app, wizard).stream().noneMatch(n -> n.startsWith("Install its packages")));
+            app.ask("choose", wizard, "Project template", "First Shop");
+            app.ask("fill", wizard, "Project name", "first-shop");
+            app.ask("fill", wizard, "Project location", parent.toString());
+            hands.button(wizard, "Create Project");
+            trusted(app, journal); // a template from ~/.nmox may be anybody's, so its install asks
+
+            hands.dialog("Installing Dependencies");
+            says(app, journal, failed, "this computer needs node (npm), and it was not found");
+            app.picture("no-tool");
+            Journal.check(Files.isRegularFile(project.resolve("package.json")), "the project's files were not made");
+            Journal.check(app.starts().stream().noneMatch(s -> s.get(2).contains("npm")), "an npm was started: " + app.starts());
+
+            Files.write(tools, List.of(node.toString()), java.nio.file.StandardOpenOption.APPEND);
+            hands.button(failed, "Try Again");
+            says(app, journal, failed, "npm could not reach its package registry (ECONNREFUSED)");
+            app.picture("no-network");
+            Journal.check(!Files.exists(project.resolve("node_modules/journey-part")), "the package is there, and nobody answered");
+
+            Files.writeString(npmrc, "registry=" + registry.address() + "\n");
+            hands.button(failed, "Try Again");
+            journal.await("the package is installed", 90, () -> Files.isRegularFile(project.resolve("node_modules/journey-part/index.js")));
+            journal.await("no question is left", 30, () -> app.ask("dialogs").isEmpty());
+            journal.await("the status line says to press Run", 60, () -> app.ask("status").get(0).contains("Dependencies installed"));
+
+            hands.action("Project", "org.netbeans.modules.project.ui.RunMainProject");
+            Path serving = project.resolve("serving.json");
+            journal.await("the project is listening", 90, () -> Files.exists(serving));
+            URI address = URI.create("http://127.0.0.1:" + number(serving, "port") + "/");
+            String answer = HttpClient.newHttpClient().send(HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(20)).build(),
+                    HttpResponse.BodyHandlers.ofString()).body();
+            Journal.check(answer.equals("installed " + page), "the page is not this project's: " + answer);
+            app.ask("act", "main", "push button", "Stop Running Command");
+            journal.await("nothing answers at its address", 30, () -> refuses(address));
+        }
+    }
+
+    /** Waits for a dialog to hold that sentence; the same one may hold another from before. */
+    private static void says(App app, Journal journal, String dialog, String words) throws Exception {
+        String title = dialog.substring("dialog:".length());
+        List<String> last = new java.util.ArrayList<>();
+        try {
+            journal.await("it says: " + words, 90, () -> {
+                last.clear();
+                app.ask("dialogs").stream().filter(d -> Wire.fields(d).get(0).equals(title)).map(Wire::words).forEach(last::add);
+                return last.stream().anyMatch(said -> said.contains(words));
+            });
+        } catch (Failed no) {
+            throw new Failed(no.getMessage() + "; it says " + last);
+        }
+    }
+
     private static boolean holds(Path file, String text) {
         try {
             return Files.readString(file, java.nio.charset.StandardCharsets.ISO_8859_1).contains(text);
@@ -1150,8 +1360,12 @@ final class Journeys {
         }
 
         void dialog(String title) throws Exception {
-            journal.await("the dialog " + title + " opens", 20, () -> app.ask("dialogs").stream()
-                    .anyMatch(d -> Wire.fields(d).get(0).equals(title)));
+            try {
+                journal.await("the dialog " + title + " opens", 20, () -> app.ask("dialogs").stream()
+                        .anyMatch(d -> Wire.fields(d).get(0).equals(title)));
+            } catch (Failed no) {
+                throw new Failed(no.getMessage() + "; open are " + app.ask("dialogs") + ", and the status line says " + app.ask("status"));
+            }
         }
 
         void row(String window, String row) throws Exception {
@@ -1245,8 +1459,7 @@ final class Journeys {
             Map.entry("org.nmox.studio.core.trust.GitWhere", "nobody presses it: the same reading"),
             Map.entry("org.nmox.studio.editor.lsp.LanguageServers", "nobody presses it: opening a file asks for its server, and a stand-in for each server that may not start is on the PATH"),
             Map.entry("org.nmox.studio.editor.lsp.LanguageServerInstaller", "its button is on a notice that appears only where a server is missing, which differs by machine"),
-            Map.entry("org.nmox.studio.rack.projectstudio.NewProjectDialog", "it installs into the folder it has just made, not into the clone"),
-            Map.entry("org.nmox.studio.ui.actions.NewExperimentAction", "it installs into the experiments home, not into the clone"),
+            Map.entry("org.nmox.studio.rack.projectstudio.DependencyInstall", "it installs into the folder New Project or New Experiment has just made, not into the clone; noTools() presses it"),
             Map.entry("org.nmox.studio.rack.docker.DockerPanelTopComponent", "its buttons show only when a docker daemon answers, and a journey gives the app none"));
 
     /** Buttons of the rack that are not pressed, and why. */

@@ -73,7 +73,7 @@ import org.openide.windows.TopComponent;
     "TestsExplorerTopComponent_stopName=Stop running test",
     "TestsExplorerTopComponent_statusName=Test discovery status",
     "TestsExplorerTopComponent_stop=Stop",
-    "TestsExplorerTopComponent_aimProject=Aim a project to list its tests.",
+    "TestsExplorerTopComponent_aimProject=Open a project to list its tests.",
     "TestsExplorerTopComponent_scanning=Scanning {0}…",
     "TestsExplorerTopComponent_summary={1,choice,1#{0} test|1<{0} tests} in {3,choice,1#{2} file|1<{2} files}",
     "TestsExplorerTopComponent_truncated= — large project, first {0} files only",
@@ -95,6 +95,7 @@ public final class TestsExplorerTopComponent extends TopComponent {
     private final DefaultTreeModel model = new DefaultTreeModel(rootNode);
     private final JTree tree = new JTree(model);
     private final JLabel status = new JLabel(" ");
+    private final JButton openFolder = org.nmox.studio.core.util.OpenFolderButton.hidden();
     private final ProjectAim.Listener aimListener =
             () -> java.awt.EventQueue.invokeLater(this::aimChanged);
     private volatile long refreshSeq;
@@ -138,7 +139,10 @@ public final class TestsExplorerTopComponent extends TopComponent {
         add(bar, BorderLayout.NORTH);
         add(new JScrollPane(tree), BorderLayout.CENTER);
         status.getAccessibleContext().setAccessibleName(Bundle.TestsExplorerTopComponent_statusName());
-        add(status, BorderLayout.SOUTH);
+        javax.swing.JPanel south = new javax.swing.JPanel(new BorderLayout());
+        south.add(status, BorderLayout.CENTER);
+        south.add(openFolder, BorderLayout.LINE_END);
+        add(south, BorderLayout.SOUTH);
 
         tree.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
@@ -191,6 +195,7 @@ public final class TestsExplorerTopComponent extends TopComponent {
     private void refreshAsync() {
         ProjectAim aim = Lookup.getDefault().lookup(ProjectAim.class);
         File dir = aim == null ? null : aim.projectDir();
+        org.nmox.studio.core.util.OpenFolderButton.show(openFolder, dir == null);
         if (dir == null) {
             rootNode.removeAllChildren();
             model.reload();

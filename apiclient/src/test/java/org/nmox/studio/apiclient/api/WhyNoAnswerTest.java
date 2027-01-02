@@ -16,7 +16,7 @@ class WhyNoAnswerTest {
         ConnectException unknown = new ConnectException();
         unknown.initCause(new ConnectException().initCause(new UnresolvedAddressException()));
         assertThat(ApiClient.why(unknown)).isEqualTo("There is no server by this name.");
-        assertThat(ApiClient.why(new ConnectException())).isEqualTo("Nothing answers at this address.");
+        assertThat(ApiClient.why(new ConnectException())).isEqualTo("Nothing answers at this address. If the server is your own, start it first.");
         assertThat(ApiClient.why(new ConnectException("Network is unreachable")))
                 .as("what the system says of itself is kept").isEqualTo("Network is unreachable");
     }

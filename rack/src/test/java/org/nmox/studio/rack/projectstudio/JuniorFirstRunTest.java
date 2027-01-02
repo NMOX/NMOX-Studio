@@ -49,21 +49,14 @@ class JuniorFirstRunTest {
     @Test
     @DisplayName("a failed dependency install is reported, not swallowed by empty callbacks")
     void installFailureIsReported() throws IOException {
-        String src = read("src/main/java/org/nmox/studio/rack/projectstudio/NewProjectDialog.java");
-        // the exit callback must actually do something
-        assertThat(src)
-                .as("both callbacks used to be empty lambdas, so a failed install "
-                        + "(no Node on PATH) was completely invisible")
-                .contains("reportInstall(pm, code);");
-        assertThat(src).as("a user's Stop reads stopped, not failed (v2.73.0)")
-                .contains("LiveRuns.wasStoppedByUser(runId)");
-        // v2.71.0: the exit callback ALSO withdraws the run from the ■ —
-        // the report call is what this gate exists for, so it is what it reads
-        // and the failure message must name where to look
-        assertThat(src)
-                .as("a beginner needs the two places that hold the answer")
-                .contains("Output ▸ Project Setup")
-                .contains("Tools ▸ Environment Doctor");
+        // New Project and New Experiment share one install since 3.24.29; DependencyInstallTest holds what it says
+        for (String door : new String[]{"src/main/java/org/nmox/studio/rack/projectstudio/NewProjectDialog.java",
+            "../ui/src/main/java/org/nmox/studio/ui/actions/NewExperimentAction.java"}) {
+            assertThat(read(door)).as(door).contains("DependencyInstall.start(dir, ").doesNotContain("\"install\")");
+        }
+        String src = read("src/main/java/org/nmox/studio/rack/projectstudio/DependencyInstall.java");
+        assertThat(src).as("a user's Stop reads stopped, not failed (v2.73.0)").contains("LiveRuns.wasStoppedByUser(id)");
+        assertThat(src).as("it joins the toolbar's stop (v2.71.0)").contains("LiveRuns.add(new LiveRuns.Run(id, label, run::kill))");
     }
 
     @Test

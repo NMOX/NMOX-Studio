@@ -58,29 +58,6 @@ class NewLearningSpaceActionTest {
     }
 
     @Test
-    @DisplayName("The availability line: found is a plain checkmark verdict")
-    void availabilityTextFound() {
-        assertThat(NewLearningSpaceAction.availabilityText("clisp", true, "brew install clisp"))
-                .isEqualTo("requires clisp — ✓ found");
-    }
-
-    @Test
-    @DisplayName("The availability line: a miss shows the OS-appropriate install command")
-    void availabilityTextMissingWithHint() {
-        assertThat(NewLearningSpaceAction.availabilityText("clisp", false, "brew install clisp"))
-                .isEqualTo("requires clisp — ✗ not found · brew install clisp");
-    }
-
-    @Test
-    @DisplayName("The availability line: a miss without a hint stays honest and bare")
-    void availabilityTextMissingWithoutHint() {
-        assertThat(NewLearningSpaceAction.availabilityText("clisp", false, ""))
-                .isEqualTo("requires clisp — ✗ not found");
-        assertThat(NewLearningSpaceAction.availabilityText("clisp", false, null))
-                .isEqualTo("requires clisp — ✗ not found");
-    }
-
-    @Test
     @DisplayName("A query matches on the space name (case-insensitive)")
     void matchesOnName() {
         assertThat(NewLearningSpaceAction.matches(

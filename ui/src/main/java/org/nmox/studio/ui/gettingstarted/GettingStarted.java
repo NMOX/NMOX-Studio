@@ -4,20 +4,21 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Getting Started, the pure half: the five first gestures a new install
- * earns its keep by, and the arithmetic of a checklist that ticks itself
- * from records the product already keeps — never a survey, never a
- * network call. A step, once done, stays done (the store merges, it does
- * not recompute), and the column disappears when all five are ticked or
- * when the user hides it.
+ * Getting Started, the pure half: the three first gestures of a new install
+ * (make a project, run it, change it and see that), three more to try, and the
+ * arithmetic of a checklist that ticks itself from records the product already
+ * keeps — never a survey, never a network call. A step, once done, stays done
+ * (the store merges, it does not recompute). The column disappears when the
+ * three are ticked or when the user hides it: until 3.24.29 it stayed until an
+ * AI had been asked something and an agent been connected.
  */
 @org.openide.util.NbBundle.Messages({
-    "GettingStarted_projectLabel=Open a project",
-    "GettingStarted_projectGesture=Open Folder…  ⌥⌘O",
+    "GettingStarted_projectLabel=Make a project",
+    "GettingStarted_projectGesture=New Project…  ⇧⌘N",
     "GettingStarted_runLabel=Run something",
     "GettingStarted_runGesture=▶ (F6), or GO on a rack device  ⌘9",
-    "GettingStarted_serveLabel=See a server go live",
-    "GettingStarted_serveGesture=a serve device lights the ⇄ chip",
+    "GettingStarted_changeLabel=Change it and save",
+    "GettingStarted_changeGesture=the Browser shows a served page again by itself  ⌥⌘4",
     "GettingStarted_kvasirLabel=Ask KVASIR about code",
     "GettingStarted_kvasirGesture=select code → right-click → Ask KVASIR",
     "GettingStarted_learnLabel=Try a learning space",
@@ -55,18 +56,21 @@ public final class GettingStarted {
     public record Step(String key, String label, String gesture, Target target) {
     }
 
-    /** The five, in the order a first session naturally takes them. */
+    /** The three that make a first session, in order. */
     public static final List<Step> STEPS = List.of(
             new Step("project", Bundle.GettingStarted_projectLabel(), org.nmox.studio.core.util.Chords.forThisOs(Bundle.GettingStarted_projectGesture()),
-                    Target.action("File", "org.nmox.studio.ui.actions.OpenFolderAction")),
+                    Target.action("File", "org.nmox.studio.ui.actions.NewProjectAction")),
             new Step("run", Bundle.GettingStarted_runLabel(), org.nmox.studio.core.util.Chords.forThisOs(Bundle.GettingStarted_runGesture()),
                     Target.window("RackTopComponent")),
-            new Step("serve", Bundle.GettingStarted_serveLabel(), Bundle.GettingStarted_serveGesture(),
-                    Target.window("RackTopComponent")),
-            new Step("kvasir", Bundle.GettingStarted_kvasirLabel(), Bundle.GettingStarted_kvasirGesture(),
-                    Target.guide("#kvasir--explain-the-last-failure")),
+            new Step("change", Bundle.GettingStarted_changeLabel(), org.nmox.studio.core.util.Chords.forThisOs(Bundle.GettingStarted_changeGesture()),
+                    Target.window("WebBrowserTopComponent")));
+
+    /** Shown below them while the column is there; none of them holds it open. */
+    public static final List<Step> MORE = List.of(
             new Step("learn", Bundle.GettingStarted_learnLabel(), org.nmox.studio.core.util.Chords.forThisOs(Bundle.GettingStarted_learnGesture()),
                     Target.action("File", "org.nmox.studio.ui.actions.NewLearningSpaceAction")),
+            new Step("kvasir", Bundle.GettingStarted_kvasirLabel(), Bundle.GettingStarted_kvasirGesture(),
+                    Target.guide("#kvasir--explain-the-last-failure")),
             // v2.84.0: the Agent Port had eight releases and no place on the
             // first-run checklist; the door is this module's thin action over
             // the rack's, so the door gate can see it in the ui layer
@@ -76,7 +80,7 @@ public final class GettingStarted {
     private GettingStarted() {
     }
 
-    /** Steps done, counted against the five. */
+    /** How many of the three are done. */
     public static int done(Set<String> done) {
         int n = 0;
         for (Step s : STEPS) {
@@ -87,12 +91,12 @@ public final class GettingStarted {
         return n;
     }
 
-    /** "2 of 5" — the heading's count. */
+    /** "2 of 3" — the heading's count. */
     public static String progress(Set<String> done) {
         return Bundle.GettingStarted_progress(String.valueOf(done(done)), String.valueOf(STEPS.size()));
     }
 
-    /** Whether every step is ticked. */
+    /** Whether the three are ticked. */
     public static boolean allDone(Set<String> done) {
         return done(done) == STEPS.size();
     }

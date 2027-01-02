@@ -85,6 +85,11 @@ public final class LoopbackUrls {
         }
     };
 
+    /** Whether anything listens on this port of this machine, on either loopback stack. Off the event thread. */
+    public static boolean answers(int port) {
+        return prober.connects("127.0.0.1", port) || prober.connects("::1", port);
+    }
+
     /** EDT-safe: true only for http(s) URLs whose host is localhost. */
     public static boolean needsProbe(String url) {
         URI uri = parse(url);

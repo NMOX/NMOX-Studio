@@ -139,7 +139,7 @@ class ProjectStudioFileSelectionTest {
         SwingUtilities.invokeAndWait(() -> tc[0] = new ProjectStudioTopComponent());
         SwingUtilities.invokeAndWait(tc[0]::componentOpened);
         try {
-            assertThat(footer(tc[0])).endsWith("(no manifest yet)");
+            assertThat(footer(tc[0])).endsWith("(no project here yet: New… makes one)");
 
             Files.writeString(dir.resolve("go.mod"), "module shop\n");
             FileTreePanel panel = findPanel(tc[0]);

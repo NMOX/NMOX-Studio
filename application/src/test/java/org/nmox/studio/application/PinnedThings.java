@@ -84,6 +84,7 @@ final class PinnedThings {
     /** Scripts that fetch from an address known only when they run, and why it is no download. */
     private static final Map<String, String> ASKS_ITS_OWN = Map.of(
             "scripts/dockerize-proof.sh", "asks the containers it started for a page, on 127.0.0.1",
+            "scripts/install-hints.py", "asks package registries whether the names in install-hints.txt are there, and keeps nothing of the answers",
             "scripts/live.sh", "asks the container it started whether it is ready, on the port docker gave it");
 
     private static final Pattern VERSION = Pattern.compile("(?<![\\d.])v?(\\d+(?:\\.\\d+)+)(?![\\d])");

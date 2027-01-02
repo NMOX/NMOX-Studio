@@ -50,7 +50,7 @@ import org.openide.windows.TopComponent;
     "ProjectStudioTopComponent_newButton=New…",
     "ProjectStudioTopComponent_newTooltip=Create a project from a template, infra pre-wired in the rack",
     "ProjectStudioTopComponent_openButton=Open…",
-    "ProjectStudioTopComponent_openTooltip=Aim the studio (and the rack) at an existing project",
+    "ProjectStudioTopComponent_openTooltip=Open an existing project here and in the rack",
     "ProjectStudioTopComponent_openChooserTitle=Open Project Directory",
     "ProjectStudioTopComponent_recentButton=Recent ▾",
     "ProjectStudioTopComponent_noRecentProjects=(no recent projects)",
@@ -63,7 +63,8 @@ import org.openide.windows.TopComponent;
     "ProjectStudioTopComponent_openAsProjectFailed=Open as project failed: {0}",
     "ProjectStudioTopComponent_terminalButton=Terminal",
     "ProjectStudioTopComponent_terminalTooltip=Open a terminal — in the project directory when the platform supports it",
-    "ProjectStudioTopComponent_aimNoManifest=(no manifest yet)",
+    "# {0} - the label of the button that makes a project",
+    "ProjectStudioTopComponent_aimNoManifest=(no project here yet: {0} makes one)",
     "ProjectStudioTopComponent_aimStaticSite=(static site)",
     "ProjectStudioTopComponent_aimLearningSpace=(learning space)",
     "ProjectStudioTopComponent_terminalFallbackStatus=Terminal: Window ▸ IDE Tools ▸ Terminal"
@@ -288,7 +289,7 @@ public final class ProjectStudioTopComponent extends TopComponent {
             case NODE:
                 return "";
             case NONE:
-                return "  " + Bundle.ProjectStudioTopComponent_aimNoManifest();
+                return "  " + Bundle.ProjectStudioTopComponent_aimNoManifest(Bundle.ProjectStudioTopComponent_newButton());
             case STATIC:
                 return "  " + Bundle.ProjectStudioTopComponent_aimStaticSite();
             case LEARN:

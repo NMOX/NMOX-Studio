@@ -20,6 +20,37 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-01: v3.24.29
+
+Packages F1, F2, F3 and F5 of the developer-experience plan.
+
+1. **The first line of output is not the server's.** SURGE took any line for
+   "ready", and with npm the first line is npm's own. A test said "the first
+   line fires READY", so the mistake was held in place by its own proof.
+2. **A "no" was remembered as long as a "yes".** A tool looked for once and not
+   found was missing until the next start, and the person who had just
+   installed it was told to install it.
+3. **The easiest template asked for the most.** *Vanilla Web*, which is the
+   choice for somebody with no tools, needed Node and a package from the
+   network to show one page.
+4. **A word of ours was in front of everybody.** "Aim" is the rack's word, and
+   thirty sentences said it to people who had never seen a rack. A search for the
+   plain keys missed two with a digit in their names; the gate reads values.
+5. **SpotBugs found a second copy.** The new question to a port was written
+   beside one that had been there since 1.259.0 and was better: it goes round
+   a proxy.
+6. **Every test was green and ▶ was grey.** The page server starts a class of
+   ours from its own jar. In a test the class lies in a folder; in the app the
+   platform gives its place as `jar:file:/…/core.jar!/`, and making a file of
+   that threw. Only the journey that makes a page, runs it and changes it
+   showed it. What starts the IDE's own classes is walked before it is reviewed.
+7. **A library's "hidden" is the system's word.** Java's file server keeps back
+   what `Files.isHidden` calls hidden, and on Windows that is a mark nobody sets
+   on an `.env`. The comment beside our code said "a file that begins with a
+   dot", and on a Mac that was true.
+8. **A page server has two doors.** The path was guarded, and the page a folder
+   answers with, `index.html`, was not: as a link it gave out what it led to.
+
 ## 2027-01-01: v3.24.28
 
 Packages L0, M1 and E1 of the developer-experience plan.

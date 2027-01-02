@@ -33,10 +33,12 @@ tu sistema desde
 | Debian, Ubuntu | `nmox-studio_<version>_amd64.deb` | `sudo apt install ./nmox-studio_<version>_amd64.deb` |
 | Otro Linux | `NMOX-Studio-<version>-linux.tar.gz` | Descomprímelo y ejecuta `bin/nmoxstudio`. |
 
-Cada uno de estos archivos trae su propio entorno de ejecución de Java, así
-que no tienes nada más que instalar. Solo el zip portátil necesita Java 21
-o posterior ya instalado en la máquina. Tus proyectos siguen necesitando sus
-propias herramientas: un proyecto de JavaScript necesita Node y npm.
+Cada uno de estos archivos trae su propio entorno de ejecución de Java,
+así que no tienes nada más que instalar. Solo el zip portátil necesita
+Java 21 o posterior ya instalado en la máquina. Tus proyectos siguen
+necesitando sus propias herramientas: un proyecto de JavaScript necesita
+Node y npm. Una página sencilla de HTML, CSS y JavaScript no necesita
+ninguna.
 
 El archivo de macOS está hecho para Apple silicon, el de Windows para x64 y
 los de Linux para x86-64. En cualquier otro procesador, usa el zip portátil

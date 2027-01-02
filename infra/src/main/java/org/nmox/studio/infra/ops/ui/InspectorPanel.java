@@ -53,7 +53,7 @@ import org.openide.util.NbBundle.Messages;
     "Inspector_connectSsh=ssh",
     "Inspector_connectSshTooltip=Open an ssh session to this host in the IDE's Terminal",
     "Inspector_deploy=Deploy…",
-    "Inspector_deployTooltip=Build the aimed project's Dockerfile on this host and run it",
+    "Inspector_deployTooltip=Build the open project's Dockerfile on this host and run it",
     "Inspector_probe=Probe now",
     "Inspector_probeTooltip=Ask the host for its load, memory, disk and containers",
     "Inspector_open=Open in Browser",

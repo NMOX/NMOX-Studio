@@ -47,7 +47,7 @@ import org.openide.util.NbBundle.Messages;
     "ClassicKitAction_lineChanged=  ✓ {0}",
     "ClassicKitAction_lineKept=  – {0}",
     "ClassicKitAction_lineStatus=  ({0})",
-    "ClassicKitAction_aimFirst=Aim the studio at a project first (open a folder or project).",
+    "ClassicKitAction_aimFirst=Open a project first: File ▸ Open Folder…",
     "ClassicKitAction_vendoredRadio=Vendored — pinned builds copied into vendor/, script tags wired into index.html",
     "ClassicKitAction_npmRadio=npm — added to package.json dependencies (no network run here)",
     "ClassicKitAction_libraryHeading=Add a classic library:",

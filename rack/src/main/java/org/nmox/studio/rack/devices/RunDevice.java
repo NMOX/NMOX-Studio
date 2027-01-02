@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import org.nmox.studio.core.process.PlainServer;
 import org.nmox.studio.rack.model.Port;
 import org.nmox.studio.rack.model.Signal;
 import org.nmox.studio.rack.model.SignalType;
@@ -33,7 +34,6 @@ public class RunDevice extends CommandDevice {
         "rescript", "webpack"};
 
     /** The static lane's preferred port; probed upward when busy (v1.320.0). */
-    private static final String STATIC_PORT = "8000";
 
     /** The php lane's preferred port; probed upward when busy (v1.320.0). */
     private static final int PHP_PORT = 8000;
@@ -97,7 +97,7 @@ public class RunDevice extends CommandDevice {
     }
 
     /**
-     * The serving lanes' announcements: python's http.server prints
+     * The serving lanes' announcements: the plain server prints
      * "Serving HTTP on ..." the moment it listens, webpack-dev-server
      * prints its local URL, php -S prints its "Development Server"
      * banner (its port is read via {@link ServeUrls#bannerPort} — the
@@ -118,7 +118,7 @@ public class RunDevice extends CommandDevice {
         }
         if (line.contains("Serving HTTP")) {
             announceWeb("http://localhost:" + ServeUrls.bannerPort(
-                    line, Integer.parseInt(STATIC_PORT)));
+                    line, PlainServer.PORT));
             return;
         }
         if (phpLane && line.contains("Development Server")) {
@@ -132,6 +132,14 @@ public class RunDevice extends CommandDevice {
                 announceWeb(url);
             }
         }
+    }
+
+    /** The page server is the IDE's own; what a runner has is Python's. */
+    @Override
+    protected List<String> ciCommand() {
+        List<String> command = buildCommand();
+        return command != null && PlainServer.shown(command) != null
+                ? List.of("python3", "-m", "http.server", String.valueOf(PlainServer.PORT)) : command;
     }
 
     /** URL then READY through the one home (CommandDevice.announceServing). */
@@ -249,21 +257,9 @@ public class RunDevice extends CommandDevice {
             // the port is probed, not pinned (v1.320.0)
             case "php" -> RunEntry.php(commandDir(), org.nmox.studio.core.util.FreePorts.firstFreeFrom(PHP_PORT));
             case "make" -> List.of("make", "run");
-            // the 2005 stack: serve the folder itself; python3 is a
-            // Doctor-probed staple, and READY/URL fire on its banner
-            // -u is load-bearing: http.server prints its "Serving HTTP on"
-            // banner to stdout, which python block-buffers when it isn't a
-            // TTY. Without -u the banner sits in the buffer, onLine never
-            // sees it, and the lane serves without ever announcing itself —
-            // no READY, no URL jack, no serving chip. (The access log is
-            // stderr, so output looked fine while the announcement was lost.)
-            // port probed, not pinned (v1.320.0): python has no upward scan,
-            // so a busy 8000 killed space #89's first Run — the front-door
-            // space whose promise is "nothing to configure". READY/URL ride
-            // the banner, so a shifted port announces itself correctly.
-            case "static" -> List.of("python3", "-u", "-m", "http.server",
-                    String.valueOf(org.nmox.studio.core.util.FreePorts
-                            .firstFreeFrom(Integer.parseInt(STATIC_PORT))));
+            // the 2005 stack: the folder itself, served by the IDE's own Java (3.24.29; python3 until then).
+            // The port is probed and the banner names it, so READY and the URL follow where it really is.
+            case "static" -> PlainServer.command();
             case "webpack" -> List.of("npx", "webpack", "serve", "--mode", "development");
             // a TypeScript entry runs without a build (futures F7, v2.69.0):
             // JavaScript entries keep precedence, then index.ts / main.ts /

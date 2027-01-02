@@ -106,7 +106,7 @@ public class AnvilDevice extends CommandDevice {
         if (!anvilOnPath()) {
             // FAIL + DONE, so a cabled lane hears the verdict (the refusal
             // family's one home; the 2026-09-17 rack audit)
-            refuseLaunch("anvil not found — curl -L https://foundry.paradigm.xyz | bash");
+            refuseLaunch("anvil not found — " + org.nmox.studio.core.process.InstallHints.of("anvil"));
             return;
         }
         accountCount.set(0);

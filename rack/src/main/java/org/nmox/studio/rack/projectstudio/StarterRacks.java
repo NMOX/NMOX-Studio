@@ -48,6 +48,9 @@ import static org.nmox.studio.rack.projectstudio.RackPresets.add;
  */
 public final class StarterRacks {
 
+    /** SCOPE opens the Browser of the IDE, as Run does; on its own it opens the system's (TARGET's first place, for saved racks). */
+    private static final Map<String, String> IN_APP = Map.of("target", "1");
+
     /** A named wiring, so the log can say which starter a project received. */
     public record Starter(String id, Consumer<Rack> wiring) {
         /** Serializes the wiring to patch JSON, loadable via {@code RackIO}. */
@@ -102,7 +105,7 @@ public final class StarterRacks {
         RackDevice reflex = add(rack, DeviceType.REFLEX, Map.of("armed", "false", "filter", "1"));
         RackDevice deps = add(rack, DeviceType.PACKAGE_MANAGER, null);
         RackDevice server = add(rack, DeviceType.DEV_SERVER, Map.of("server", "1", "port", "2"));
-        RackDevice browser = add(rack, DeviceType.BROWSER, Map.of("url", "http://localhost:5173"));
+        RackDevice browser = add(rack, DeviceType.BROWSER, Map.of("url", "http://localhost:5173", "target", "1"));
         RackDevice build = add(rack, DeviceType.BUILD, Map.of("tool", "1"));
         RackDevice test = add(rack, DeviceType.TEST, Map.of("framework", "2"));
         RackDevice console = add(rack, DeviceType.CONSOLE, null);
@@ -121,7 +124,7 @@ public final class StarterRacks {
         RackDevice deps = add(rack, DeviceType.PACKAGE_MANAGER, null);
         RackDevice reflex = add(rack, DeviceType.REFLEX, Map.of("armed", "false", "filter", "1"));
         RackDevice test = add(rack, DeviceType.TEST, null);
-        RackDevice browser = add(rack, DeviceType.BROWSER, null);
+        RackDevice browser = add(rack, DeviceType.BROWSER, IN_APP);
         RackDevice console = add(rack, DeviceType.CONSOLE, null);
         wire(rack, halo.getPort("url"), browser.getPort("url"));
         wire(rack, halo.getPort("ready"), browser.getPort("open"));
@@ -162,8 +165,9 @@ public final class StarterRacks {
 
     /** A static site: serve it and open it, nothing to build. */
     static final Consumer<Rack> STATIC = rack -> {
-        RackDevice server = add(rack, DeviceType.DEV_SERVER, Map.of("server", "2", "port", "4"));
-        RackDevice browser = add(rack, DeviceType.BROWSER, Map.of("url", "http://localhost:8080"));
+        // IGNITION on its static target (TARGETS index 23): it needs no tool (3.24.29; npx http-server until then)
+        RackDevice server = add(rack, DeviceType.RUN, Map.of("target", "23"));
+        RackDevice browser = add(rack, DeviceType.BROWSER, IN_APP);
         RackDevice console = add(rack, DeviceType.CONSOLE, null);
         wire(rack, server.getPort("url"), browser.getPort("url"));
         wire(rack, server.getPort("ready"), browser.getPort("open"));

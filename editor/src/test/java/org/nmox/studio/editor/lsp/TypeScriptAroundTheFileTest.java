@@ -204,7 +204,7 @@ class TypeScriptAroundTheFileTest {
     /** Where the tools were found this session: the way to put a server on the PATH without one. */
     @SuppressWarnings("unchecked")
     private static Map<String, String> located() throws Exception {
-        Field cache = ToolLocator.class.getDeclaredField("CACHE");
+        Field cache = ToolLocator.class.getDeclaredField("FOUND");
         cache.setAccessible(true);
         return (Map<String, String>) cache.get(null);
     }

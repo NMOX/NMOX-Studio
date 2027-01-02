@@ -38,9 +38,6 @@ import org.nmox.studio.rack.engine.DiagnosticsBus;
  */
 final class SlitherReport {
 
-    /** The same hint the Environment Doctor shows beside slither (parity-tested). */
-    static final String INSTALL_HINT = "pip3 install slither-analyzer";
-
     /** Ceiling on the report read; past it the report is refused, never truncated. */
     static final long MAX_REPORT_BYTES = 8L * 1024 * 1024;
 

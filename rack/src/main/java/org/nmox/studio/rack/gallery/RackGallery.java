@@ -60,7 +60,7 @@ import org.openide.util.NbBundle;
     "RackGallery_starterExpressName=Node HTTP Service",
     "RackGallery_starterExpressDescription=SURGE runs the service and, the moment it is READY, PING calls its health route; every lane lands on MONITOR.",
     "RackGallery_starterStaticName=Static Site",
-    "RackGallery_starterStaticDescription=SURGE serves the folder and SCOPE opens it when ready — nothing to build.",
+    "RackGallery_starterStaticDescription=IGNITION serves the folder and SCOPE opens it when ready — nothing to build.",
     "RackGallery_starterBeamName=BEAM Project",
     "RackGallery_starterBeamDescription=CRATE fetches dependencies, then VERITAS runs the suite; REFLEX re-tests on every save and IGNITION runs the app.",
     "RackGallery_starterFoundryName=Foundry Contracts",

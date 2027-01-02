@@ -86,7 +86,7 @@ import org.openide.util.NbBundle.Messages;
     // deploy
     "DeployDialog_title=Deploy",
     "# {0} - the host's label",
-    "DeployDialog_to=Deploy the aimed project to {0}",
+    "DeployDialog_to=Deploy the open project to {0}",
     "DeployDialog_app=App name",
     "DeployDialog_hostPort=Port on the host",
     "DeployDialog_containerPort=Port the image listens on",

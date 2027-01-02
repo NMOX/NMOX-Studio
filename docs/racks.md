@@ -487,13 +487,13 @@ What a project with no saved rack starts with, decided by what the project is.
 
 ### Static Site
 
-> SURGE serves the folder and SCOPE opens it when ready — nothing to build.
+> IGNITION serves the folder and SCOPE opens it when ready — nothing to build.
 
-- **Devices:** SURGE, SCOPE, MONITOR
+- **Devices:** IGNITION, SCOPE, MONITOR
 - **Wiring:**
-  - `SURGE URL ▸ SCOPE URL`
-  - `SURGE READY ▸ SCOPE OPEN`
-  - `SURGE OUT ▸ MONITOR IN`
+  - `IGNITION URL ▸ SCOPE URL`
+  - `IGNITION READY ▸ SCOPE OPEN`
+  - `IGNITION OUT ▸ MONITOR IN`
 
 ### BEAM Project
 

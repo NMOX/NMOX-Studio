@@ -332,7 +332,8 @@ class UserTemplatesTest {
                         + " been copied from anywhere — pre-trusting it would"
                         + " silence the exact prompt WorkspaceTrust exists for")
                 .contains("if (!custom) {\n                WorkspaceTrust.trust(dir);");
-        assertThat(src)
+        assertThat(src).as("the install is the shared one").contains("DependencyInstall.start(dir, ").doesNotContain("CommandExecutor");
+        assertThat(Files.readString(Path.of("src/main/java/org/nmox/studio/rack/projectstudio/DependencyInstall.java"), StandardCharsets.UTF_8))
                 .as("the optional install spawn on a custom template must ask"
                         + " first (the v1.224.0 spawn-ledger law)")
                 .contains("if (!WorkspaceTrust.requestTrust(dir)) {");

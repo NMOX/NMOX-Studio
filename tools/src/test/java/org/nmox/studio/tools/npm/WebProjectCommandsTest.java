@@ -314,18 +314,9 @@ class WebProjectCommandsTest {
     @DisplayName("A static site runs by serving the folder — the exact command the rack's lane uses")
     void staticServesTheFolder() {
         File d = dir.toFile();
-        // -u is load-bearing: piped python block-buffers the "Serving
-        // HTTP on" banner without it (v1.37.0, relearned v1.216.0), and
-        // the banner is what triggers the serving announce.
         assertThat(WebProjectCommands.commandFor(d, ProjectKind.STATIC, ActionProvider.COMMAND_RUN))
-                .satisfies(cmd -> {
-                    // probed port since v1.320.0: shape + range, not a literal
-                    java.util.List<String> c = new java.util.ArrayList<>(cmd);
-                    org.assertj.core.api.Assertions.assertThat(c.subList(0, 4))
-                            .containsExactly("python3", "-u", "-m", "http.server");
-                    org.assertj.core.api.Assertions.assertThat(
-                            Integer.parseInt(c.get(4))).isBetween(8000, 8019);
-                });
+                .contains("org.nmox.studio.core.process.PlainServer")
+                .last().asString().matches("80[01]\\d");
         assertThat(WebProjectCommands.commandFor(d, ProjectKind.STATIC, ActionProvider.COMMAND_BUILD)).isNull();
         assertThat(WebProjectCommands.commandFor(d, ProjectKind.STATIC, ActionProvider.COMMAND_TEST)).isNull();
         assertThat(WebProjectCommands.commandFor(d, ProjectKind.STATIC, ActionProvider.COMMAND_CLEAN)).isNull();
@@ -524,11 +515,9 @@ class WebProjectCommandsTest {
         // pinned constant — on any machine where 8000 is free, probe and
         // constant agree, so only a wiring gate diverges. Pin both halves.
         String commands = java.nio.file.Files.readString(java.nio.file.Path.of(
-                "src/main/java/org/nmox/studio/tools/npm/WebProjectCommands.java"));
+                "../core/src/main/java/org/nmox/studio/core/process/PlainServer.java"));
         org.assertj.core.api.Assertions.assertThat(commands)
-                .as("the IDE Run button's static lane probes for a free port"
-                        + " — python's http.server has no upward scan")
-                .contains("firstFreeFrom");
+                .as("the static lane probes for a free port: its server refuses a busy one").contains("firstFreeFrom(PORT)");
         String provider = java.nio.file.Files.readString(java.nio.file.Path.of(
                 "src/main/java/org/nmox/studio/tools/npm/WebProjectActionProvider.java"));
         org.assertj.core.api.Assertions.assertThat(provider)

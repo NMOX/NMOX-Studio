@@ -862,7 +862,7 @@
       },
       "install": {
         "mac": "xcode-select --install",
-        "linux": "curl -s https://swift.org/keys/all-keys.asc | gpg --import - && sudo apt install swiftlang",
+        "linux": "see swift.org/install/linux",
         "windows": "winget install Swift.Toolchain"
       },
       "files": [
@@ -911,7 +911,7 @@
       "install": {
         "mac": "brew install kotlin",
         "linux": "sudo snap install kotlin --classic",
-        "windows": "winget install JetBrains.Kotlin"
+        "windows": "see kotlinlang.org/docs/command-line.html"
       },
       "files": [
         {
@@ -1054,7 +1054,7 @@
       "install": {
         "mac": "brew install ghc",
         "linux": "sudo apt install ghc",
-        "windows": "winget install GHCup.GHCup"
+        "windows": "see haskell.org/ghcup"
       },
       "files": [
         {
@@ -1148,7 +1148,7 @@
       "install": {
         "mac": "brew install erlang",
         "linux": "sudo apt install erlang",
-        "windows": "winget install Erlang.Erlang"
+        "windows": "winget install Erlang.ErlangOTP"
       },
       "files": [
         {
@@ -1195,7 +1195,7 @@
       "install": {
         "mac": "brew install clojure/tools/clojure",
         "linux": "sudo apt install clojure",
-        "windows": "scoop install clojure"
+        "windows": "see clojure.org/guides/install_clojure"
       },
       "files": [
         {
@@ -1242,7 +1242,7 @@
       "install": {
         "mac": "brew install scala",
         "linux": "sudo apt install scala",
-        "windows": "winget install scala.scala"
+        "windows": "see scala-lang.org/download"
       },
       "files": [
         {
@@ -1290,7 +1290,7 @@
       },
       "install": {
         "mac": "brew install julia",
-        "linux": "sudo apt install julia",
+        "linux": "see julialang.org/install",
         "windows": "winget install Julialang.Julia"
       },
       "files": [
@@ -1339,7 +1339,7 @@
       "install": {
         "mac": "brew install nim",
         "linux": "sudo apt install nim",
-        "windows": "winget install nim-lang.nim"
+        "windows": "winget install nim.nim"
       },
       "files": [
         {
@@ -1479,8 +1479,8 @@
       },
       "install": {
         "mac": "brew install gnu-smalltalk",
-        "linux": "sudo apt install gnu-smalltalk",
-        "windows": "see smalltalk.gnu.org (WSL recommended)"
+        "linux": "see gnu.org/software/smalltalk",
+        "windows": "see gnu.org/software/smalltalk (WSL recommended)"
       },
       "files": [
         {
@@ -1713,7 +1713,7 @@
       "install": {
         "mac": "brew install fpc",
         "linux": "sudo apt install fpc",
-        "windows": "winget install FreePascal.Compiler"
+        "windows": "winget install FreePascal.FreePascalCompiler"
       },
       "files": [
         {
@@ -1843,7 +1843,7 @@
       "install": {
         "mac": "brew install haxe",
         "linux": "sudo apt install haxe",
-        "windows": "winget install Haxe.Haxe"
+        "windows": "winget install HaxeFoundation.Haxe"
       },
       "files": [
         {
@@ -1889,8 +1889,8 @@
       },
       "install": {
         "mac": "brew install janet",
-        "linux": "sudo apt install janet",
-        "windows": "winget install Janet.Janet"
+        "linux": "see janet-lang.org/docs/index.html",
+        "windows": "winget install JanetLang.Janet"
       },
       "files": [
         {
@@ -2780,7 +2780,7 @@
       "install": {
         "mac": "brew install openjdk maven",
         "linux": "sudo apt-get install -y openjdk-21-jdk maven",
-        "windows": "winget install EclipseAdoptium.Temurin.21.JDK Apache.Maven"
+        "windows": "winget install EclipseAdoptium.Temurin.21.JDK && scoop install maven    # Maven is in Scoop (scoop.sh); or see maven.apache.org/install.html"
       },
       "files": [
         {
@@ -2833,7 +2833,7 @@
       "install": {
         "mac": "brew install php composer",
         "linux": "sudo apt-get install -y php php-cli php-mbstring unzip && curl -sS https://getcomposer.org/installer | php && sudo mv composer.phar /usr/local/bin/composer",
-        "windows": "winget install PHP.PHP.8.3 && winget install Composer.Composer"
+        "windows": "winget install PHP.PHP.8.3 && scoop install composer    # Composer is in Scoop (scoop.sh); or see getcomposer.org/download"
       },
       "files": [
         {
@@ -3536,7 +3536,7 @@
       },
       "install": {
         "mac": "Install Docker Desktop from docker.com (includes the `docker compose` plugin)",
-        "linux": "sudo apt install docker.io docker-compose-plugin && sudo systemctl start docker",
+        "linux": "sudo apt install docker.io docker-compose-v2 && sudo systemctl start docker",
         "windows": "Install Docker Desktop from docker.com (includes the `docker compose` plugin)"
       },
       "files": [
@@ -3635,7 +3635,7 @@
       },
       "install": {
         "mac": "brew install gleam",
-        "linux": "brew install gleam",
+        "linux": "see gleam.run/getting-started/installing",
         "windows": "scoop install gleam"
       },
       "files": [
@@ -4303,7 +4303,7 @@
       "install": {
         "mac": "brew install solana",
         "linux": "sh -c \"$(curl -sSfL https://release.anza.xyz/stable/install)\"",
-        "windows": "winget install Anza.Agave"
+        "windows": "see solana.com/docs/intro/installation"
       },
       "files": [
         {
@@ -4455,7 +4455,7 @@
       "install": {
         "mac": "brew install scarb",
         "linux": "curl --proto '=https' --tlsv1.2 -sSf https://docs.swmansion.com/scarb/install.sh | sh",
-        "windows": "winget install SoftwareMansion.Scarb"
+        "windows": "see docs.swmansion.com/scarb/download"
       },
       "files": [
         {
@@ -4597,7 +4597,7 @@
       },
       "install": {
         "mac": "brew install clarinet",
-        "linux": "brew install clarinet    # linuxbrew; or see docs.stacks.co/clarinet",
+        "linux": "see docs.stacks.co",
         "windows": "see docs.stacks.co/clarinet/overview#installation"
       },
       "files": [
@@ -4663,7 +4663,7 @@
       },
       "install": {
         "mac": "brew install aiken",
-        "linux": "brew install aiken    # linuxbrew; or see aiken-lang.org/installation-instructions",
+        "linux": "npm install -g @aiken-lang/aiken",
         "windows": "see aiken-lang.org/installation-instructions"
       },
       "files": [
