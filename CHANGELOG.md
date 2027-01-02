@@ -4,6 +4,44 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.35] - 2027-01-02
+
+**After a crash you can report what happened.** Start NMOX Studio again and it
+offers you a report with the end of the crashed session's log. Until now the
+log had been moved aside by then, and the report said nothing about the crash.
+
+### Added
+
+- **The next start says that the last one did not close properly**, once, and a
+  click opens the report. It holds the last error before the crash, and the
+  first lines of Java's own crash file where there is one. The rest of that
+  file holds your environment, so it stays out.
+- **An error inside NMOX Studio that nothing caught says so**, once for each
+  kind and at most five times in a session, and a click opens a report about it.
+  Nothing is sent, as before: you read the report and press Submit on GitHub.
+- **A title for the report.** It was the version number, and nothing else.
+- **What to do if it does not start**, in [INSTALL.md](INSTALL.md): the place of
+  the log on each system, how to start from a terminal, and the three causes met
+  so far.
+
+### Changed
+
+- The platform's own error window points to **Report a Problem…** and not to a
+  log file, in fifteen languages.
+- The forty lines of log in a report are not spent on the list of modules that
+  each start writes, and the last error in the end of the log stays among them.
+
+### Fixed
+
+- **An error right before a crash is in the log.** The platform keeps the last
+  seconds in memory, and they were lost with the app. An error is written to the
+  disk in a moment now, and the log is complete when a report reads it.
+- **What a project's own run printed cannot leave its block in a report.** A
+  line of three backticks ended the block, and what came after it was part of
+  your public issue.
+- Your login in the short name that Windows gives a home folder is taken out of
+  a report.
+
 ## [3.24.34] - 2027-01-02
 
 **You can mend a sentence of NMOX Studio, in a document or in your own language,
@@ -29626,6 +29664,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.35]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.34...v3.24.35
 [3.24.34]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.33...v3.24.34
 [3.24.33]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.32...v3.24.33
 [3.24.32]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.31...v3.24.32

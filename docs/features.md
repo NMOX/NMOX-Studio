@@ -178,7 +178,8 @@ Rack faceplates keep their panel vocabulary on purpose.
   bundled release notes, and the unseen ones once after an update),
   **Report a Problem…** drafts a bug report with the version, OS, Java
   and a redacted log tail (home path as `~`, credentials as `[redacted]`, mail addresses as `<email>`)
-  that YOU submit on GitHub — the product sends nothing; **Keyboard
+  that YOU submit on GitHub — the product sends nothing. After a crash the
+  next start offers it with the end of the crashed session's log; **Keyboard
   Shortcuts…** lists every NMOX chord from the running keymap, never a
   hand-kept list, with Copy as Markdown.
 

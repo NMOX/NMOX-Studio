@@ -258,11 +258,15 @@ it. With the portable zip, delete
 another account on the same computer: the setup mends it only for the person
 who runs it.
 
+If it does not start at all, [INSTALL.md](../INSTALL.md#if-it-does-not-start)
+says where its log is on each system, and the three causes met so far.
+
 **Help ▸ Report a Problem…** opens a GitHub issue with your version,
 operating system, how it was installed and the last errors from the log
 already filled in, with tokens, passwords, mail addresses and home paths
-taken out where they can be recognised. It sends nothing by itself: you read it
-and press Submit. **Help ▸ Ask a Question…** opens the question form in
+taken out where they can be recognised. After a crash the next start offers
+that report with the end of the crashed session's log in it. It sends nothing
+by itself: you read it and press Submit, for which you need a GitHub account. **Help ▸ Ask a Question…** opens the question form in
 [Discussions](https://github.com/NMOX/NMOX-Studio/discussions), where an
 answer stays findable. A security defect is reported privately:
 [SECURITY.md](../SECURITY.md) says how and what counts.

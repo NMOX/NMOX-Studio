@@ -195,6 +195,15 @@ class ProblemReportTest {
     }
 
     @Test
+    @DisplayName("The short name Windows gives a home folder is that folder too")
+    void theShortName() {
+        String home = "C:\\Users\\someonelong";
+        assertThat(ProblemReport.redact("# C:\\Users\\SOMEON~1\\AppData\\Local\\Temp\\hs_err_pid1.log and c:/users/someon~1/x", home, "someonelong"))
+                .isEqualTo("# ~\\AppData\\Local\\Temp\\hs_err_pid1.log and ~/x");
+        assertThat(ProblemReport.redact("C:\\Users\\Public\\x", home, "someonelong")).isEqualTo("C:\\Users\\Public\\x");
+    }
+
+    @Test
     @DisplayName("One long stack trace does not push the error before it out of the tail")
     void aTraceIsFolded() {
         String trace = "SEVERE: the reason\njava.io.IOException: gone\n"
@@ -237,7 +246,7 @@ class ProblemReportTest {
         assertThat(ProblemReport.howInstalled(null)).isEmpty();
         assertThat(ProblemReport.howInstalled("/opt/nmox-studio-3.24.13/platform")).as("the archive's own folder, unpacked in /opt")
                 .isEqualTo("portable zip, .tar.gz or built from source");
-        assertThat(ProblemReport.compose("v", "o", "j", java.util.List.of("Language: en"), "", null))
+        assertThat(ProblemReport.compose("v", "o", "j", java.util.List.of("Language: en"), "", "", ProblemReport.Before.NOTHING, null))
                 .contains("**What you expected**").contains("- Java: j\n- Language: en\n");
     }
 

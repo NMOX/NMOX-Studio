@@ -352,6 +352,23 @@ final class App implements AutoCloseable {
         }
     }
 
+    /**
+     * Ends the app as a crash does, with no word to it. On Linux the JVM is
+     * given the signal a fault in native code raises, and writes its crash file;
+     * on a Mac that would put a window of the system's on the screen.
+     */
+    void crashes() throws IOException, InterruptedException {
+        takeCensus();
+        if (System.getProperty("os.name").startsWith("Linux")) {
+            new ProcessBuilder("kill", "-SEGV", String.valueOf(pid)).start().waitFor(20, TimeUnit.SECONDS);
+        } else {
+            ProcessHandle.of(pid).ifPresent(ProcessHandle::destroyForcibly);
+        }
+        if (!launcher.waitFor(60, TimeUnit.SECONDS)) {
+            throw new Failed("the app runs on after it was killed");
+        }
+    }
+
     /** Asks the app to end as File, Exit does, and says how it went. */
     boolean exits() throws IOException, InterruptedException {
         takeCensus();

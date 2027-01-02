@@ -28,6 +28,7 @@ labels: bug
 ## Log
 
 <!-- messages.log, the last few hundred lines. Remove anything private.
+     After a crash and a new start, the log you want is messages.log.1.
      macOS:   ~/Library/Application Support/nmoxstudio/dev/var/log/messages.log
      Linux:   ~/.nmoxstudio/dev/var/log/messages.log
      Windows: %APPDATA%\nmoxstudio\dev\var\log\messages.log -->

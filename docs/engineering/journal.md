@@ -20,6 +20,21 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-02: v3.24.35
+
+Packages R1 and R2 of the developer-experience plan.
+
+1. **The report had the right place to look and the log was not there.** All
+   that the plan asked for was built and its tests were green. Then the journey
+   killed the app half a second after an error, and the file did not hold it:
+   the platform writes its log some seconds late. Only a real kill shows that.
+2. **A listener that waits for the window misses the start.** The first version
+   began to listen when the main window was up, and an error at the start is the
+   one a person most needs to report.
+3. **The plan asked for something that would have cost us every report.** A label
+   in the address is a 404 page for anybody who may not set one. One look at the
+   other product's documentation, before the line was written.
+
 ## 2027-01-02: v3.24.34
 
 Packages J1 and J2 of the developer-experience plan.

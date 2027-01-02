@@ -4,14 +4,14 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
-import java.io.IOException;
-import java.io.RandomAccessFile;
-import java.nio.charset.StandardCharsets;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.Locale;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.nmox.studio.core.util.Versions;
 import org.openide.DialogDisplayer;
@@ -28,7 +28,8 @@ import org.openide.util.RequestProcessor;
  * Help ▸ Report a Problem… — a bug report with the right diagnostics and
  * nothing secret. The log tail is read OFF the EDT and bounded (the last
  * 64 KB of messages.log, then the last {@link ProblemReport#MAX_LOG_LINES}
- * lines), redacted (home path, login, credential shapes), and shown in an
+ * lines), and so is that of the session before, which holds the crash a
+ * person writes about after they have started again ({@link LastSession}). It is redacted (home path, login, credential shapes), and shown in an
  * EDITABLE dialog that says exactly what leaves: nothing, until the user
  * opens the pre-filled GitHub issue page and presses Submit there, or
  * copies the text. NMOX Studio sends no bytes anywhere.
@@ -40,6 +41,7 @@ import org.openide.util.RequestProcessor;
     "CTL_ReportProblemAction=Report a Problem…",
     "ReportProblemAction_gathering=Gathering diagnostics…",
     "ReportProblemAction_areaName=Problem report, editable",
+    "ReportProblemAction_subject=What went wrong, in a few words:",
     "ReportProblemAction_noteWhole=This is the whole report. NMOX Studio sends nothing.",
     "ReportProblemAction_noteOpen=Open on GitHub pre-fills a new issue that you submit yourself; Copy puts the text on the clipboard.",
     "ReportProblemAction_open=Open on GitHub",
@@ -53,24 +55,61 @@ import org.openide.util.RequestProcessor;
 public final class ReportProblemAction implements ActionListener {
 
     private static final RequestProcessor RP = new RequestProcessor("Report a Problem", 1, true);
-    private static final int LOG_READ_BYTES = 64 * 1024;
+    /** A title longer than this is cut: it goes into the address as well. */
+    private static final int MAX_SUBJECT = 120;
 
     @Override
     public void actionPerformed(ActionEvent e) {
+        open(null);
+    }
+
+    /** The report, about one error when {@code about} is one. Any thread. */
+    static void open(Throwable about) {
         StatusDisplayer.getDefault().setStatusText(Bundle.ReportProblemAction_gathering());
         RP.post(() -> {
-            String tail = ProblemReport.logPart(readLogTail(),
-                    System.getProperty("user.home"), System.getProperty("user.name"));
+            LoggedErrors.writeOut(); // or the log ends some seconds before what the person has just seen
             String version = runningVersion();
             String os = System.getProperty("os.name") + " " + System.getProperty("os.version")
                     + " (" + System.getProperty("os.arch") + ")";
             String java = System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")";
             String body = ProblemReport.compose(version, os, java, environment(System.getProperty("netbeans.home"),
                     Locale.getDefault(), System.getenv("XDG_SESSION_TYPE"), System.getenv("XDG_CURRENT_DESKTOP")),
-                    tail, lastFailure());
+                    errorText(about), logPart(readLogTail()), before(LastSession.broken()), lastFailure());
             String title = "NMOX Studio " + (version == null ? "dev" : version) + ": ";
             SwingUtilities.invokeLater(() -> dialog(title, body));
         });
+    }
+
+    private static String logPart(String log) {
+        return ProblemReport.logPart(log, System.getProperty("user.home"), System.getProperty("user.name"));
+    }
+
+    /** One error with its trace, as a log would hold it. */
+    static String errorText(Throwable about) {
+        if (about == null) {
+            return "";
+        }
+        StringWriter trace = new StringWriter();
+        about.printStackTrace(new PrintWriter(trace, true));
+        return logPart(trace.toString());
+    }
+
+    /**
+     * What the session before left. After one that ended well only its last
+     * error is told: the rest of a good day is nobody's business.
+     */
+    static ProblemReport.Before before(boolean broken) {
+        String log = LastSession.log();
+        String home = System.getProperty("user.home");
+        String user = System.getProperty("user.name");
+        return new ProblemReport.Before(broken, broken ? logPart(log)
+                : ProblemReport.shortLines(ProblemReport.lastError(ProblemReport.redact(log, home, user))),
+                broken ? ProblemReport.shortLines(ProblemReport.redact(LastSession.crash(), home, user)) : "");
+    }
+
+    private static File logFolder() {
+        File userdir = Places.getUserDirectory();
+        return userdir == null ? null : new File(new File(userdir, "var"), "log");
     }
 
     /**
@@ -122,26 +161,22 @@ public final class ReportProblemAction implements ActionListener {
 
     /** The last 64 KB of the userdir's messages.log; empty when absent. */
     static String readLogTail() {
-        File userdir = Places.getUserDirectory();
-        if (userdir == null) {
-            return "";
-        }
-        File log = new File(new File(new File(userdir, "var"), "log"), "messages.log");
-        if (!log.isFile()) {
-            return "";
-        }
-        try (RandomAccessFile raf = new RandomAccessFile(log, "r")) {
-            long len = raf.length();
-            int n = (int) Math.min(len, LOG_READ_BYTES);
-            raf.seek(len - n);
-            byte[] buf = new byte[n];
-            raf.readFully(buf);
-            String s = new String(buf, StandardCharsets.UTF_8);
-            int nl = s.indexOf('\n');
-            return n < len && nl >= 0 ? s.substring(nl + 1) : s; // drop a torn first line
-        } catch (IOException ex) {
-            return "";
-        }
+        File folder = logFolder();
+        return folder == null ? "" : LastSession.end(new File(folder, "messages.log"));
+    }
+
+    /** Where the person says what went wrong. Enter goes on to the report: the button it would press is Cancel. */
+    static JTextField subjectField(JTextArea report) {
+        JTextField subject = org.nmox.studio.core.util.TextDirection.followsReader(new JTextField());
+        subject.addActionListener(enter -> report.requestFocusInWindow());
+        return subject;
+    }
+
+    /** The title of the issue: the version, and what the person says went wrong. */
+    static String titled(String title, String subject) {
+        String said = ProblemReport.redact(subject.strip(), System.getProperty("user.home"), System.getProperty("user.name"));
+        return title + (said.length() <= MAX_SUBJECT ? said
+                : said.substring(0, said.offsetByCodePoints(0, said.codePointCount(0, MAX_SUBJECT))) + "\u2026");
     }
 
     private static void dialog(String title, String body) {
@@ -157,7 +192,16 @@ public final class ReportProblemAction implements ActionListener {
         JPanel note = new JPanel(new java.awt.GridLayout(2, 1));
         note.add(new JLabel(Bundle.ReportProblemAction_noteWhole()));
         note.add(new JLabel(Bundle.ReportProblemAction_noteOpen()));
-        panel.add(note, java.awt.BorderLayout.NORTH);
+        JTextField subject = subjectField(area);
+        JLabel asked = new JLabel(Bundle.ReportProblemAction_subject());
+        asked.setLabelFor(subject);
+        JPanel named = new JPanel(new java.awt.BorderLayout(6, 0));
+        named.add(asked, java.awt.BorderLayout.LINE_START);
+        named.add(subject, java.awt.BorderLayout.CENTER);
+        JPanel top = new JPanel(new java.awt.BorderLayout(0, 6));
+        top.add(note, java.awt.BorderLayout.NORTH);
+        top.add(named, java.awt.BorderLayout.SOUTH);
+        panel.add(top, java.awt.BorderLayout.NORTH);
         panel.add(org.nmox.studio.ui.util.DialogFit.toScreen(new JScrollPane(area)), java.awt.BorderLayout.CENTER);
         Object open = Bundle.ReportProblemAction_open();
         Object copy = Bundle.ReportProblemAction_copy();
@@ -170,7 +214,7 @@ public final class ReportProblemAction implements ActionListener {
             copy(text);
             StatusDisplayer.getDefault().setStatusText(Bundle.ReportProblemAction_copied());
         } else if (open.equals(answer)) {
-            String url = ProblemReport.issueUrl(title, text);
+            String url = ProblemReport.issueUrl(titled(title, subject.getText()), text);
             if (ProblemReport.clipped(url)) {
                 copy(text);
                 StatusDisplayer.getDefault().setStatusText(Bundle.ReportProblemAction_clipped());
