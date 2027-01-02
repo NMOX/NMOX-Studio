@@ -44,6 +44,11 @@ Claude Code** pour obtenir la ligne unique que Claude Code attend à la place :
 claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "Authorization: Bearer TOKEN"
 ```
 
+Ce bloc contient le jeton, ne le mettez donc pas dans un commit : un
+`.mcp.json` dans le dossier d’un projet finit d’ordinaire dans git. La ligne
+pour Claude Code garde le jeton dans `~/.claude.json`, dans votre dossier
+personnel, et pour ce projet seulement.
+
 Le jeton n’est jamais journalisé. Sauf demande contraire, il n’existe que dans
 cette boîte de dialogue et meurt avec le port, si bien que le démarrage suivant
 a une nouvelle adresse et un nouveau jeton. Cochez **Conserver cette adresse et
@@ -76,7 +81,7 @@ le schéma contre la sortie réelle), et porte l’annotation
 | `diagnostics` | Ce que les linters et les vérificateurs signalent en ce moment | `file` (filtre par sous-chaîne) |
 | `find_symbol` | Où un nom est déclaré — le même index qu’Aller au symbole (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | La structure d’un fichier — les éléments mêmes du Navigateur | `file` |
-| `search_text` | Les lignes qui contiennent un littéral, sans tenir compte de la casse, avec des bornes et chaque plafond signalé ; les fichiers `.env`, les fichiers rc des gestionnaires de paquets et les clés privées ne sont jamais parcourus | `query`, `limit` |
+| `search_text` | Les lignes qui contiennent un littéral, sans tenir compte de la casse, avec des bornes et chaque plafond signalé ; les fichiers `.env` et `.mcp.json`, les fichiers rc des gestionnaires de paquets, les variables et l’état de Terraform et les clés privées ne sont jamais parcourus | `query`, `limit` |
 | `editor_state` | Le fichier en cours de modification (l’onglet d’éditeur qui a le focus, sinon celui affiché dans la zone d’édition) et tous les onglets ouverts, les non enregistrés signalés | — |
 | `rack_devices` | Les appareils montés sur le rack de tâches, dans l’ordre | — |
 

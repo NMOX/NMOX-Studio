@@ -4,6 +4,53 @@ All notable changes to NMOX Studio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.24.28] - 2027-01-01
+
+**You can connect an AI agent to the IDE without committing its token, and
+without showing the agent the keys that your runs print.**
+
+The Agent Port lets an agent such as Claude Code read what the IDE knows: what
+is running, what failed, what is open.
+
+### Security
+
+- **What your runs print reaches an agent without the keys in it.** The live
+  output was passed on as it was printed, and so were the commands in the run
+  history, a `--token` in them included. Both, and what the linters and
+  compilers report, go through the rule that already guards what KVASIR is
+  sent. A private key over many lines is left out whole. The rule knows the shapes of secrets; one that looks like an ordinary word
+  is not recognized.
+- **More files that hold secrets are never read for an agent.** `.mcp.json`,
+  where the port's own token is pasted, was one it would search. So were
+  `.envrc`, `.dev.vars`, Terraform's variables and state, service account files
+  and some thirty more. The names of the keys in such files were found as
+  symbols, too. The [user guide](docs/user-guide.md#kvasir--explain-the-last-failure)
+  has the whole list.
+
+### Changed
+
+- **Copy for Claude Code comes first in the Agent Port's dialog.** Its command
+  keeps the token in your own settings. The dialog now says that the other
+  block holds the token and is not for a commit. If you pasted it into a
+  project's `.mcp.json` and committed that, untick **Keep this address and
+  token** first if it is ticked, then stop the port and start it again. The
+  old token ends with the port.
+
+### Fixed
+
+- **In Arabic and Hebrew the port's address is written the right way round.**
+  It read `54061:127.0.0.1`.
+
+### Documentation
+
+- The first pages say that a JavaScript project needs Node and npm. They said
+  that there is nothing else to install, which is true of the app only.
+- The site, the tour and the features page promised that quitting ends
+  everything. They name the exception now, as the README does, and each of their
+  promises is held to a test or to a known limit.
+- The page on rack devices says that a plugin is code like any other, and that
+  Workspace Trust does not hold it back.
+
 ## [3.24.27] - 2027-01-01
 
 **On a Linux without a keyring service, a key you removed stays removed, and the
@@ -29288,6 +29335,7 @@ Initial release. (Earlier in its life this project's entire UI displayed
   (tar.gz/deb), plus a portable zip — built and published by a
   tag-triggered release workflow.
 
+[3.24.28]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.27...v3.24.28
 [3.24.27]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.26...v3.24.27
 [3.24.26]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.25...v3.24.26
 [3.24.25]: https://github.com/NMOX/NMOX-Studio/compare/v3.24.24...v3.24.25

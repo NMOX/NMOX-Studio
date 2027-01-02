@@ -48,7 +48,13 @@ Every document here is current; the v0.x-era papers were removed in
   3.24.8, product and architecture in one: a question belongs to the
   project it was asked in, the front page says what the code does, the
   first hour, the release's waits, the platform's age. Packages with their
-  proofs, their order and a status table. **Take the next package from here.**
+  proofs, their order and a status table. Done or held; the three that
+  are not done are carried by the next paper.
+- **[dx-plan-3.25.md](./dx-plan-3.25.md)** — the work order after
+  3.24.27, written from a developer's seat: the first hour on a bare
+  machine, the agent's day, the extender's evening, what the door shows,
+  the contributor and the report. Packages with their proofs, their order
+  and a status table. **Take the next package from here.**
 - **[compatibility.md](./compatibility.md)** — everything a user keeps
   from one version to the next: project files, drop-ins, keychain names,
   settings, module names, flags, the Agent Port's tools and the Device

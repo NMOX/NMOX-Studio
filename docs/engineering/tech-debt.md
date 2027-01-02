@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-33 items.
+35 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -43,7 +43,7 @@ code again is a decision; one you only remember making is a guess.
 | 155 | security | What is looked for above a trusted project is a table: the names left out of it are measured, about half of those in it are read or believed. A tool's own child is not covered. |
 | 153 | security | There is no public suffix list, so two sites under one suffix could read each other's cookie in one project. A session ends with the app. |
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
-| 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's. |
+| 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the owner decided 2027-01-01 that the defaults stay. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
 | 183 | correctness | The editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored and its code pane is small. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and the message about a held connection is wrong where the app's own folder cannot be written. |
@@ -59,12 +59,14 @@ code again is a decision; one you only remember making is a guess.
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
+| 191 | missing feature | A person who uses a screen reader is not told that a run ended or a search found something; JDK 25 has no call that announces a sentence. |
 | 190 | missing feature | On Windows a duplicated experiment holds the contents of its junctions instead of the links, and searches that only read go through a linked folder everywhere. |
 | 154 | missing feature | An OAuth 2 sign-in is not renewed and does not check the answer's `iss`. Keycloak is the only real identity provider it has met. |
 | 152 | missing feature | Run Collection has no repeats, data file or folders. A yes for a file is for its path, not its contents. |
 | 151 | missing feature | The portable zip and copies updated from before 3.18.0 carry no compiler, and a clone opened before its `npm install` is judged by TypeScript 7. |
 | 141 | missing feature | The Ops Hub has created no live server. Old images are never pruned, and it and the Infra Designer do not know each other. |
 | 139 | missing feature | TypeScript 7 leaves Angular templates and Vue without intelligence. |
+| 192 | proof | Go to Symbol reads 2,000 files of a project, the edited package first, and says when it stopped; nobody has measured a larger limit. |
 | 167 | proof | On a Mac, somebody who answers the keychain with Deny may be asked a second time; that was not measured. |
 | 165 | proof | A refused update is still called a networking problem by the platform's own window, and another update centre is not checked. |
 | 148 | proof | KVASIR has met no LM Studio, about 25 pictures show a home path, a LAN address or an email, and three rules about words are held by no gate. |
@@ -119,9 +121,26 @@ code again is a decision; one you only remember making is a guess.
 | 2 | structure | Build, Test and Run each switch over the project's kind. | two of them come to share a command. |
 | 1 | structure | Rack devices place their controls one by one. | a release takes on before and after pictures of every device. |
 | 68 | words | "Workspace" has four meanings, by the owner's decision. | a real user confuses two of them in one place. |
-| 86b | owner | The Windows installer is not signed. | a Windows user is blocked by SmartScreen, or a budget names the purchase. |
+| 86b | owner | The Windows installer is not signed; the owner will buy a certificate and is not ready to yet. | the owner says that it is bought. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.28 (2027-01-01)
+
+### 191. A result that arrives is not spoken
+Status: open [missing feature] A person who uses a screen reader is not told that a run ended or a search found something; JDK 25 has no call that announces a sentence.
+
+Left by the 3.4 plan and never given a number. Swing tells a screen reader
+what has the focus and what changes in it. A build that ends in the rack, a
+result count in a studio and a notification are seen and not heard. To look
+at: whether the platform's notification can take the focus on request, and
+what JavaFX or a later JDK offers.
+
+### 192. What a larger limit for Go to Symbol would cost
+Status: open [proof] Go to Symbol reads 2,000 files of a project, the edited package first, and says when it stopped; nobody has measured a larger limit.
+
+Left by the 3.3 plan and never given a number. `scripts/big-fixture.sh` makes
+the project to measure on.
 
 ## Added by 3.24.26 (2027-01-01)
 
@@ -1115,7 +1134,14 @@ the launchpad does not scroll.
 ## Added by the review of 3.9.0's DB Studio (2026-11-13)
 
 ### 142. What the hostile read of DB Studio's connection URL found and left
-Status: open [security] A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the defaults are the owner's.
+Status: open [security] A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the owner decided 2027-01-01 that the defaults stay.
+
+**The defaults: decided by the owner, 2027-01-01.** Asked whether DB
+Studio should insist on TLS: *"it should not insist; as a tool it should do
+what the developer tells it to do."* PostgreSQL keeps using TLS when it is
+offered, MySQL and MariaDB keep their mode, and the window keeps saying what
+each does. Not to be asked again. What stays open here is the Services
+connection and the order of MySQL's login, as defects, not as a default.
 
 Fixed in the review (tests `LoopbackRuleTest`, `HostileSpecUrlTest`,
 `HumanizeScopeTest`, `NotificationDetailIsPlainTest`): a host NAMED
@@ -2321,10 +2347,15 @@ the platform's, and a run that belongs on both is registered on both
 run: a test runner's tab is a place you return to, a dev server's tab
 is the run's own.
 
-### 86b. Windows Authenticode — a purchase; decided 3.5.12: not now
-Status: standing [owner] The Windows installer is not signed. Reopens when: a Windows user is blocked by SmartScreen, or a budget names the purchase.
+### 86b. Windows Authenticode — a purchase; decided 2027-01-01: yes, later
+Status: standing [owner] The Windows installer is not signed; the owner will buy a certificate and is not ready to yet. Reopens when: the owner says that it is bought.
 
-**Decided (2026-10-02): not purchased now.** The lane is written, gated and
+**Decided again (2027-01-01): yes, and not yet.** The owner wants to pay
+for Windows signing and is not ready to buy it. Not to be asked again. On
+the day it is bought, look the offers and their conditions up afresh; what
+is written below was true when it was read.
+
+**Decided before that (2026-10-02): not purchased now.** The lane is written, gated and
 inert without its secrets. Authenticode buys less than notarization did
 (SmartScreen softens with reputation; it does not refuse the way Gatekeeper
 did), no Windows user has reported the warning as a blocker, and the

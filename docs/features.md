@@ -721,8 +721,9 @@ you its **ssh command** from the context menu.
 
 ## ✅ Proven, not promised
 CI runs real `npm install`/build/test/serve through the actual rack devices
-on every commit. Quitting the IDE reaps every child process — no orphaned
-dev servers, guaranteed and tested. Every commit also clears SpotBugs,
+on every commit. Quitting the IDE ends the processes it started, dev
+servers and their children included; the one exception is a child a script
+put in the background before the script itself ended. Every commit also clears SpotBugs,
 find-sec-bugs, and **per-module JaCoCo coverage floors** on all ten code
 modules — coverage measured on the *testable surface* (pure-Swing windows
 and dialogs are excluded by name with a written reason, not chased with
@@ -739,8 +740,8 @@ build-failing ledger bans every spawn, write and stop primitive from
 the package. Twelve typed tools (`ide_context` for the whole picture;
 `project_state`, `live_servers`, `live_runs`, `run_history`,
 `last_failure`, `diagnostics`, `find_symbol`, `outline`,
-`search_text` — which never reads `.env` files, rc tokens or private
-keys — `editor_state`, `rack_devices`), the same answers as
+`search_text` — which never reads `.env` or `.mcp.json` files, rc tokens or
+private keys — `editor_state`, `rack_devices`), the same answers as
 `nmox://` resources (with templates for the two that take an
 argument), prompts that fold live state into the question, and argument
 completion for the prompt and template that take one; an agent can

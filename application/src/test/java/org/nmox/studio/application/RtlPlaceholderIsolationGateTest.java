@@ -387,6 +387,30 @@ class RtlPlaceholderIsolationGateTest {
                 + "isolate and after the second").isEmpty();
     }
 
+    /** The same colon after an address that is written out: the Agent Port's own was drawn {@code 54061:127.0.0.1} (3.24.28). */
+    @Test
+    @DisplayName("a port after an address that is written out is drawn behind it")
+    void aPortStaysBehindItsAddress() throws IOException {
+        Pattern address = Pattern.compile("(127\\.0\\.0\\.1|localhost):" + LRI + "\\{(\\d+)\\}");
+        List<String> reversed = new ArrayList<>();
+        int addresses = 0;
+        for (Value v : rtlValues()) {
+            Matcher m = address.matcher(v.text());
+            while (m.find()) {
+                addresses++;
+                Object[] args = new Object[10];
+                java.util.Arrays.fill(args, "x");
+                args[Integer.parseInt(m.group(2))] = "4321";
+                String drawn = visual(new MessageFormat(v.text(), Locale.forLanguageTag(v.lang())).format(args));
+                if (!drawn.replaceAll("[\u200e\u200f\u2066-\u2069]", "").contains(m.group(1) + ":4321")) {
+                    reversed.add(v.lang() + " " + v.where() + " " + v.key());
+                }
+            }
+        }
+        assertThat(addresses).as("the population: addresses in the right-to-left bundles").isGreaterThanOrEqualTo(8);
+        assertThat(reversed).as("drawn port first: put a LEFT-TO-RIGHT MARK (U+200E) before the address and after the isolate").isEmpty();
+    }
+
     /**
      * What is written onto an argument with no space is part of the same
      * word: {@code order-button.js}, {@code 120ms}. The isolate ends before

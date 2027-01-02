@@ -549,9 +549,11 @@ line knows your branch; the Team menu is the full git suite.
 
 ## 24. Point an agent at it
 
-**Do:** Tools ▸ **Agent Port (MCP)…** ▸ Copy Config, paste it into
-your agent's `.mcp.json`, and ask the agent what is running, what you
-have open, or where `checkout` is declared.
+**Do:** Tools ▸ **Agent Port (MCP)…** ▸ **Copy for Claude Code**, and run
+the line once in a terminal. For another agent press **Copy Config** and
+paste it into that agent's `.mcp.json`; it holds the token, so
+do not commit it. Then ask the agent what is running, what you have open,
+or where `checkout` is declared.
 
 **See:** A loopback-only MCP server with a per-start token, answering
 from the IDE's own records — `ide_context` in one call (the aimed

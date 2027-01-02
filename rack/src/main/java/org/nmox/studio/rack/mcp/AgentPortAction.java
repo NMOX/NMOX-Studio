@@ -46,7 +46,7 @@ import org.openide.util.RequestProcessor;
 @ActionReference(path = "Menu/Tools", position = 95)
 @Messages({
     "CTL_AgentPortAction=Agent Port (MCP)…",
-    "AgentPortAction_disclosure=<html><body style=''width: {0}''><b>The Agent Port is listening on 127.0.0.1:{1}</b> — loopback only.<br><br>Any program holding the token below can READ, and only read: <i>{2}</i> — and be told when a run starts, a server goes live, or a file you edit changes, and hear a run''s own output at the level it asks for.<br>Nothing it says can run a command or change a file. Paste this into a .mcp.json to connect an agent:</body></html>",
+    "AgentPortAction_disclosure=<html><body style=''width: {0}''><b>The Agent Port is listening on 127.0.0.1:{1}</b> — loopback only.<br><br>Any program holding the token below can READ, and only read: <i>{2}</i> — and be told when a run starts, a server goes live, or a file you edit changes, and hear a run''s own output at the level it asks for.<br>Nothing it says can run a command or change a file.<br><br>For Claude Code, use the first button below: its command keeps the token in your own settings. For another agent, paste this into its .mcp.json. It holds the token, so do not commit it:</body></html>",
     "AgentPortAction_startFailed=The Agent Port could not start: {0}",
     "AgentPortAction_listening=Agent Port listening on 127.0.0.1:{0}",
     "AgentPortAction_configName=MCP client configuration",
@@ -345,8 +345,9 @@ public final class AgentPortAction implements ActionListener {
             StatusDisplayer.getDefault().setStatusText(Bundle.AgentPortAction_claudeCopied());
         });
         JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
-        buttons.add(copy);
+        // the one that keeps the token out of the project's files comes first (3.24.28)
         buttons.add(copyClaude);
+        buttons.add(copy);
 
         // the two opt-in boxes read their state from the preferences alone —
         // a preference read, no keychain, so the EDT never waits here

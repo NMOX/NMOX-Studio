@@ -2,11 +2,12 @@
 
 A Developer-Relations script for showing NMOX Studio to a room or on a
 call. Seven beats, timed, each with what to click, what the audience
-sees, and one line to say. Every menu label, chord and behaviour below
-is true of 2.93.0 — it was checked against the [user guide](user-guide.md),
-the [Kitchen Sink](kitchen-sink.md) and the [changelog](../CHANGELOG.md)
-before it was written down. Chords are macOS: ⌘ command, ⌥ option,
-⇧ shift, ⌃ control.
+sees, and one line to say. It was written for 2.93.0 and checked then
+against the [user guide](user-guide.md), the
+[Kitchen Sink](kitchen-sink.md) and the [changelog](../CHANGELOG.md). Since
+then only beat 6 has been walked again, on 3.24.28, so walk the others once
+before you stand in front of people; where a label differs, the user guide
+is right. Chords are macOS: ⌘ command, ⌥ option, ⇧ shift, ⌃ control.
 
 The shape of the demo is the product's own thesis: **the loop that
 teaches is the loop that closes**. You run a page, break it, and the
@@ -217,10 +218,11 @@ the records you already made, read back."
 
 ### 3:45 — Beat 6: the Agent Port — Tools ▸ Agent Port (MCP)… and one curl
 
-**Click:** Tools ▸ **Agent Port (MCP)…** ▸ **Start**. The dialog shows
-the endpoint, a per-start bearer token, and a ready-made client config
-— **Copy Config** puts the JSON on the clipboard for any MCP client's
-`.mcp.json`. For the room, one curl is the better story. Put the URL
+**Click:** Tools ▸ **Agent Port (MCP)…**. Choosing it starts the port. The
+dialog shows the endpoint, a per-start bearer token, and a ready-made
+client config. **Copy for Claude Code** is the line Claude Code takes;
+**Copy Config** puts the JSON on the clipboard for another client's
+`.mcp.json`, and it holds the token, so do not commit it. For the room, one curl is the better story. Put the URL
 and token in shell variables from the dialog (never on a command line
 you would paste anywhere), then:
 

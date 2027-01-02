@@ -4,9 +4,12 @@ Since v1.55.0, third-party NetBeans modules can contribute devices to the
 Task Rack. The contract is deliberately declarative: you describe the
 device and its jacks, assemble the control surface from the rack's own
 widget vocabulary, and receive callbacks — the Studio hosts your device
-and enforces the house laws for you. You cannot ship an unlabeled knob,
-a red GO button, or a process that bypasses Workspace Trust, because the
-API has no way to express them.
+and enforces the house laws for you. Through this API you cannot make an
+unlabeled knob, a red GO button, or a process that starts without Workspace
+Trust: it has no way to express them. That is a promise about the API, not
+about plugins. A plugin is Java code in the same process as the IDE, and
+what it does beside the API nobody checks, so install only the ones you
+trust, as you would any program.
 
 ## The contract (`org.nmox.studio.core.spi.device`)
 

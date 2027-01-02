@@ -159,7 +159,7 @@ class WindowsBesideTheRackTest {
         assertThat(said).isEmpty();
     }
 
-    /** Fails in a moment, on every system: git knows no such verb. */
+    /** Fails at once, on every system. Not an unknown verb: git looks through the whole PATH for one like it, 20 s on a runner (3.24.28). */
     private static final class Fails extends CommandDevice {
 
         Fails() {
@@ -173,7 +173,7 @@ class WindowsBesideTheRackTest {
 
         @Override
         protected List<String> buildCommand() {
-            return List.of("git", "no-such-verb");
+            return List.of("git", "--no-such-option");
         }
 
         void press() {

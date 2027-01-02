@@ -127,7 +127,11 @@ case "$NAME" in
     ID=$(LLAMA_API_KEY=$SECRET started -e LLAMA_API_KEY "$IMAGE" --host 0.0.0.0 --port "$PORT" -hf bartowski/SmolLM2-135M-Instruct-GGUF:Q4_K_M) || exit 1
     MORE="-Dnmox.live.model=smollm2"
     ready() { curl -fsS -m 5 "http://$AT/health"; }
-    version() { docker exec "$ID" /app/llama-server --version 2>&1 | sed -n 's/^version: [0-9]* (\([0-9a-z]*\)).*/\1/p'; } ;;
+    # its words for its version have changed once (2027-01-01), so they stand in the log as they were said
+    version() {
+      said=$(docker exec "$ID" /app/llama-server --version 2>&1); echo "--version said: $said" >&2
+      echo "$said" | sed -n 's/^version: *//p' | tr -d '(),' | tr ' ' '-'
+    } ;;
   server)
     ssh-keygen -q -t ed25519 -N '' -C nmox-live -f "$WORK/key" || exit 1
     ssh-keygen -q -t ed25519 -N '' -C nmox-live -f "$WORK/other" || exit 1

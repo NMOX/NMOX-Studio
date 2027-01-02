@@ -35,7 +35,8 @@ cho hệ điều hành của bạn từ
 
 Mỗi tệp trên đều mang sẵn môi trường chạy Java của riêng nó, nên bạn không
 phải cài thêm gì. Chỉ bản zip di động mới cần Java 21 trở lên có sẵn trên
-máy.
+máy. Các dự án của bạn vẫn cần công cụ riêng: một dự án JavaScript cần Node
+và npm.
 
 Tệp cho macOS được dựng cho Apple silicon, tệp cho Windows cho x64, còn các
 tệp cho Linux cho x86-64. Trên bộ xử lý khác, hãy dùng bản zip di động cùng

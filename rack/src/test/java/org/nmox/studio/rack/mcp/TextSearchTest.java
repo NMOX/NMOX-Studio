@@ -115,6 +115,28 @@ class TextSearchTest {
     }
 
     @Test
+    @DisplayName("what agents, Terraform, direnv, Wrangler and Google write their keys into is not searched either (3.24.28)")
+    void whatToolsKeepTheirKeysIn() throws Exception {
+        for (String name : java.util.List.of(".mcp.json", ".claude.json", ".envrc", ".dev.vars", ".dev.vars.production",
+                "terraform.tfvars", "prod.auto.tfvars", "prod.tfvars.json", "terraform.tfstate", "terraform.tfstate.backup",
+                "local.settings.json", "service-account.json", "service-account-prod.json", "serviceAccountKey.json",
+                "shop-firebase-adminsdk-x1y2.json", "client_secret_1.json", "AuthKey_1.p8", ".mcp.json.bak", ".pgpass", "auth.json", "Credentials")) {
+            Files.writeString(root.resolve(name), "token hunter2-secret\n");
+        }
+        for (String folder : java.util.List.of(".cursor", ".vscode")) {
+            Files.createDirectories(root.resolve(folder));
+            Files.writeString(root.resolve(folder).resolve("mcp.json"), "token hunter2-secret\n");
+        }
+        java.util.List<String> read = java.util.List.of("main.tf", "mcp.js", "service-account.md", "authors.json",
+                "credentials.ts", "tfvars", "variables.tf", "keys.json");
+        for (String name : read) {
+            Files.writeString(root.resolve(name), "hunter2-secret\n");
+        }
+        assertThat(TextSearch.search(root, "hunter2-secret", 50).hits()).extracting(TextSearch.Hit::file)
+                .containsExactlyInAnyOrderElementsOf(read);
+    }
+
+    @Test
     @DisplayName("an agent's search stays in the project: no linked folder, no link to a file outside or to one with secrets (3.24.26)")
     void staysInTheProject(@TempDir Path out) throws Exception {
         Files.writeString(out.resolve("letter.txt"), "needle outside");

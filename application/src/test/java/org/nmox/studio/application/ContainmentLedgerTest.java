@@ -187,7 +187,11 @@ class ContainmentLedgerTest {
                 + "that reason does not reach a string the product itself emitted. "
                 + "Second, this surface speaks FOUR refusals where the guard answers one "
                 + "null for two of them, so routing would make the root itself read "
-                + "'outside the aimed project', which is false.")
+                + "'outside the aimed project', which is false."),
+            Map.entry("TextSearch.java", "Two questions that the shape joins. Whether a path names a file that holds secrets reads the "
+                + "name as written and the name of what it leads to, and decides nothing about where it lies: outline goes on to "
+                + "SymbolIndexProvider, which does. Whether a link stays in the project compares toRealPath of both sides, the "
+                + "strictest form there is, and refuses what cannot be resolved.")
     );
 
     @Test

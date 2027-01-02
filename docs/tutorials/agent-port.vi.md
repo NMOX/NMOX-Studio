@@ -44,6 +44,11 @@ Dán nó vào `.mcp.json` của tác nhân, hoặc nhấn **Sao chép cho Claude
 claude mcp add --transport http nmox-studio http://127.0.0.1:PORT/mcp --header "Authorization: Bearer TOKEN"
 ```
 
+Khối này chứa mã thông báo, nên đừng commit nó: một tệp `.mcp.json` trong
+thư mục dự án thường được đưa vào git. Dòng dành cho Claude Code giữ mã
+thông báo trong `~/.claude.json`, ở thư mục chính của bạn và chỉ cho dự án
+này.
+
 Token không bao giờ được ghi vào nhật ký. Trừ khi bạn yêu cầu khác, nó chỉ tồn
 tại trong hộp thoại đó và mất đi cùng với cổng, nên lần khởi động sau có địa
 chỉ mới và token mới. Đánh dấu **Giữ địa chỉ và mã thông báo này** thì nó được
@@ -75,7 +80,7 @@ kiểm schema đối chiếu với kết quả thật), và được chú thích
 | `diagnostics` | Những gì các trình soi lỗi và trình kiểm tra đang báo | `file` (lọc theo chuỗi con) |
 | `find_symbol` | Một cái tên được khai báo ở đâu — cùng chỉ mục với Đi tới ký hiệu (⌥⇧⌘O) | `query`, `limit` |
 | `outline` | Cấu trúc của một tệp — chính các mục của Bộ điều hướng | `file` |
-| `search_text` | Các dòng chứa một chuỗi nguyên văn, không phân biệt hoa thường, có giới hạn và báo mọi lần chạm trần; tệp `.env`, tệp rc của trình quản lý gói và khóa riêng không bao giờ được tìm | `query`, `limit` |
+| `search_text` | Các dòng chứa một chuỗi nguyên văn, không phân biệt hoa thường, có giới hạn và báo mọi lần chạm trần; tệp `.env` và `.mcp.json`, tệp rc của trình quản lý gói, biến và trạng thái của Terraform, cùng khóa riêng không bao giờ được tìm | `query`, `limit` |
 | `editor_state` | Tệp đang sửa (thẻ soạn thảo có tiêu điểm, nếu không thì thẻ đang hiện trong vùng soạn thảo) và mọi thẻ đang mở, thẻ chưa lưu được đánh dấu | — |
 | `rack_devices` | Các thiết bị gắn trên giá tác vụ, theo thứ tự | — |
 

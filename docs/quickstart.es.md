@@ -35,7 +35,8 @@ tu sistema desde
 
 Cada uno de estos archivos trae su propio entorno de ejecución de Java, así
 que no tienes nada más que instalar. Solo el zip portátil necesita Java 21
-o posterior ya instalado en la máquina.
+o posterior ya instalado en la máquina. Tus proyectos siguen necesitando sus
+propias herramientas: un proyecto de JavaScript necesita Node y npm.
 
 El archivo de macOS está hecho para Apple silicon, el de Windows para x64 y
 los de Linux para x86-64. En cualquier otro procesador, usa el zip portátil

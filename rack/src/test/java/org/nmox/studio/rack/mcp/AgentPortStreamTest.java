@@ -135,6 +135,37 @@ class AgentPortStreamTest {
     }
 
     @Test
+    @DisplayName("what a run prints reaches the stream without the key in it, in the command as in the output (3.24.28)")
+    void aRunsOutputIsTold() throws Exception {
+        port = AgentPort.start(new McpTools(List.of()), "3.24.28");
+        HttpClient http = HttpClient.newHttpClient();
+        // before anybody listens: what is said then is what makes the next line a secret
+        org.nmox.studio.rack.engine.RackBus.publish("VERITAS", "-----BEGIN PRIVATE KEY-----", true);
+        HttpResponse<java.io.InputStream> stream = http.send(HttpRequest.newBuilder(URI.create(port.url()))
+                .header("Authorization", "Bearer " + port.token())
+                .header("Accept", "text/event-stream").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+        for (int i = 0; i < 500 && !port.subscriptions().wants("info"); i++) {
+            Thread.onSpinWait();
+            TimeUnit.MILLISECONDS.sleep(10);
+        }
+        org.nmox.studio.rack.engine.RackBus.publish("VERITAS", "$ deploy --token hunter2-secret", false);
+        org.nmox.studio.rack.engine.RackBus.publish("VERITAS", "MIIEhunter2", true);
+        org.nmox.studio.rack.engine.RackBus.publish("VERITAS", "-----END PRIVATE KEY-----", true);
+        org.nmox.studio.rack.engine.RackBus.publish("VERITAS", "refused: API_KEY=hunter2-secret", true);
+        org.nmox.studio.rack.engine.RackBus.publish("VERITAS", "[exit 1]", true);
+        StringBuilder heard = new StringBuilder();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(stream.body(), StandardCharsets.UTF_8))) {
+            for (String line = in.readLine(); line != null; line = in.readLine()) {
+                heard.append(line).append('\n');
+                if (line.contains("[exit 1]")) {
+                    break;
+                }
+            }
+        }
+        assertThat(heard).contains("$ deploy [redacted]").contains("refused: [redacted]").doesNotContain("hunter2");
+    }
+
+    @Test
     @DisplayName("every watch the port adds, stop removes — incl. the editor registry (source law)")
     void watchesAreSymmetric() throws Exception {
         String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/org/nmox/studio/rack/mcp/AgentPort.java"));

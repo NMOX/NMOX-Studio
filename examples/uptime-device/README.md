@@ -10,6 +10,10 @@ v1.55.0. It is a standalone Maven project, **not** part of the NMOX Studio
 reactor: a plugin compiles against the published `core` module and ships as
 its own NBM.
 
+A plugin is Java in the same process as the IDE. The Device SPI asks for
+Workspace Trust before it starts a process for you, and nothing asks for
+anything that a plugin does beside it. Install the ones you trust.
+
 ## Build
 
 ```bash

@@ -36,7 +36,8 @@ operasi Anda dari
 
 Setiap berkas ini membawa lingkungan Java-nya sendiri, jadi tidak ada lagi
 yang perlu Anda pasang. Hanya zip portabel yang memerlukan Java 21 atau lebih
-baru yang sudah ada di mesin.
+baru yang sudah ada di mesin. Proyek Anda tetap memerlukan alatnya sendiri:
+proyek JavaScript memerlukan Node dan npm.
 
 Berkas macOS dibuat untuk Apple silicon, berkas Windows untuk x64, dan
 berkas Linux untuk x86-64. Di prosesor lain, pakai zip portabel dengan Java

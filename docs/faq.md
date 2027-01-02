@@ -164,7 +164,7 @@ No. Extensions for VS Code do not run here. What carries over is listed in
 a one-time import of your `settings.json`, and your repository's
 `.vscode/tasks.json`, `launch.json`, `extensions.json` and snippets, read
 as they are. What extends the product instead: a JSON file in
-`~/.nmox/devices.d/` is a new rack device, a folder in
+`~/.nmox/devices.d/` is a new rack device, a JSON file in
 `~/.nmox/templates.d/` is a new project template, and language support
 comes from the language servers you already have. The one for JavaScript
 and TypeScript comes with the installers.

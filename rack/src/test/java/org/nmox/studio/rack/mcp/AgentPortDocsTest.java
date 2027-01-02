@@ -65,6 +65,46 @@ class AgentPortDocsTest {
     }
 
     @Test
+    @DisplayName("the user guide lists exactly the files that are never read for an agent (3.24.28)")
+    void whatIsNeverRead() throws Exception {
+        String guide = Files.readString(new File("../docs/user-guide.md").toPath()).replace("\r\n", "\n");
+        int at = guide.indexOf("**Files an agent never reads.**");
+        assertThat(at).as("the guide has the list").isPositive();
+        List<String> listed = new ArrayList<>();
+        Matcher name = Pattern.compile("`([^`]+)`").matcher(guide.substring(at, guide.indexOf("\n\n", at)));
+        while (name.find()) {
+            listed.add(name.group(1));
+        }
+        assertThat(listed).containsExactlyInAnyOrderElementsOf(TextSearch.SECRET_NAMES);
+    }
+
+    @Test
+    @DisplayName("a page that tells where to paste the block says in the same section that it holds a secret (3.24.28)")
+    void theBlockIsASecret() throws Exception {
+        List<String> silent = new ArrayList<>();
+        int asked = 0;
+        for (File folder : List.of(new File("../docs"), new File("../docs/tutorials"))) {
+            for (File page : folder.listFiles((dir, name) -> name.endsWith(".md"))) {
+                // a translation is asked for the place the other button keeps the token in, which no language translates
+                boolean english = !page.getName().matches(".*\\.[a-z]{2}\\.md");
+                for (String section : Files.readString(page.toPath()).replace("\r\n", "\n").split("\n#+ ")) {
+                    String said = section.replaceAll("(?m)^\\|.*$", "").replaceAll("\\s+", " ");
+                    // the features page names it among the files that are not searched, and tells nobody to paste
+                    if (!said.contains("`.mcp.json`") || page.getName().equals("features.md")) {
+                        continue;
+                    }
+                    asked++;
+                    if (!said.contains(english ? "do not commit it" : "`~/.claude.json`")) {
+                        silent.add(page.getName());
+                    }
+                }
+            }
+        }
+        assertThat(silent).as("the token goes to git when a project's .mcp.json does").isEmpty();
+        assertThat(asked).as("the tutorial in fifteen languages, and the four pages that name it").isGreaterThanOrEqualTo(19);
+    }
+
+    @Test
     @DisplayName("every tool the tutorial's table names exists, and the table is complete")
     void docsToCode() throws Exception {
         String text = tutorial();
