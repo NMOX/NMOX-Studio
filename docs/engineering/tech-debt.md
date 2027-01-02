@@ -35,7 +35,7 @@ code again is a decision; one you only remember making is a guess.
 
 ## Open now
 
-37 items.
+39 items.
 
 | Item | Kind | What is open |
 |---|---|---|
@@ -45,6 +45,7 @@ code again is a decision; one you only remember making is a guess.
 | 150 | security | What the two consent units left: loose files in the home folder run unasked, a tool's own `git -c` overrides the git limits, and leftover keychain values are never cleaned up. |
 | 142 | security | A Services connection has none of DB Studio's URL protections; PostgreSQL uses TLS only if offered; MySQL and MariaDB log in before a self-made certificate is judged. All said in the window; the owner decided 2027-01-01 that the defaults stay. |
 | 134 | security | Of the language servers that wait for trust, most are known to run code by their documentation only, and three are held on doubt. Those that start unasked are measured. |
+| 195 | correctness | INSPECTOR starts the environment's own Python, which mostly has no `debugpy`, and Debug File's hint names the system's Python; an environment behind a link is used without a question. |
 | 183 | correctness | The editor draws some Arabic and Hebrew text wrongly, and Block Studio's canvas is not mirrored and its code pane is small. |
 | 179 | correctness | A connection or deployment held for a folder is offered to another repository cloned there later, and the message about a held connection is wrong where the app's own folder cannot be written. |
 | 178 | correctness | The platform writes a settings file 200 ms after a change and then reads it back, and a value set between the two is replaced by the older one. |
@@ -59,6 +60,7 @@ code again is a decision; one you only remember making is a guess.
 | 137 | cross-platform | Narrow-pane hints are budgeted in characters, and in Hebrew they are cut on Windows and Linux. |
 | 129 | cross-platform | What a runner cannot show was never looked at: a HiDPI screen, ClearType, a user's own fonts, a tiling window manager, Wayland. |
 | 118 | cross-platform | On macOS, Finder and the Dock cannot hand the IDE a folder. It needs a native launcher. |
+| 196 | missing feature | A `backend/manage.py` below a `requirements.txt` in place is not started, and the notice about an older Angular language server names Node as the reason also where the server was only never updated. |
 | 194 | missing feature | On Windows a tool whose installer uses a folder with a version in its name, as Java's, Ruby's, Elixir's and MySQL's do, is found only after the IDE was started again. |
 | 193 | missing feature | Seven learning spaces, Your First Web Page among them, start `npx http-server` or Python's server, though the IDE serves a plain page itself since 3.24.29. |
 | 191 | missing feature | A person who uses a screen reader is not told that a run ended or a search found something; JDK 25 has no call that announces a sentence. |
@@ -85,7 +87,7 @@ code again is a decision; one you only remember making is a guess.
 |---|---|---|---|
 | 99 | cross-platform | The Linux Browser keeps estimated widths, 4 to 8 pixels off a word, and each JavaFX bump must measure the text path again. | v2.173.0 |
 | 82 | missing feature | Angular's language service does not attach to a template without the `.component` suffix: the platform binds servers by project and type, not by file. | v2.37.8 |
-| 140 | proof | A stale Node gets an Angular language server four majors behind, and nothing says so. | v3.23.5 |
+| 140 | proof | PHPUnit stays at 11 in the PHP starter, because 13 needs a newer PHP than the starter asks for. | v3.23.5 |
 | 126 | proof | The platform's table-shaped views (`OutlineView`, `TreeTableView`) and `ListView` were never read for spoken markup. | v3.5.1 |
 | 127 | words | The window system's own docking is not mirrored in Hebrew and Arabic, and a mirrored pane is laid out once from the wrong side when it has no width yet. | v3.5.13 |
 | 106 | words | Other places that show an exception's own message to the person were never counted. | v2.180.0 |
@@ -126,6 +128,26 @@ code again is a decision; one you only remember making is a guess.
 | 86b | owner | The Windows installer is not signed; the owner will buy a certificate and is not ready to yet. | the owner says that it is bought. |
 
 <!-- end of ledger tables -->
+
+## Added by 3.24.30 (2027-01-02)
+
+### 195. What a virtual environment does not have, and where it may lie
+Status: open [correctness] INSPECTOR starts the environment's own Python, which mostly has no `debugpy`, and Debug File's hint names the system's Python; an environment behind a link is used without a question.
+
+Found by the review of package F4. INSPECTOR ends with Python's own "No module
+named debugpy", which is true, and the hint that helps for Debug File installs
+it elsewhere. To do: a hint that names the environment's Python. And `.venv`
+may be a link out of a trusted folder: what it starts then lies in a folder
+nobody was asked about. The trusted project's own code runs in any case, and
+people keep their environments elsewhere on purpose, so it stands until
+somebody shows what the question would protect.
+
+### 196. Two shapes of a repository that are still misread
+Status: open [missing feature] A `backend/manage.py` below a `requirements.txt` in place is not started, and the notice about an older Angular language server names Node as the reason also where the server was only never updated.
+
+Found by the review of package F4. Run looks for Python's first file beside the
+manifest it found first. The notice cannot tell the two reasons apart without
+asking npm; what it says to do helps in both.
 
 ## Added by 3.24.29 (2027-01-01)
 
@@ -906,9 +928,10 @@ it did not run. The ranked product reading of the same list is
   start in the home folder. The tool-level cause was measured
   (`yarn --version`, `python3 -c "import pylsp"`); the same path through
   the IDE, started by `nmox .` in a hostile folder, was **not walked**.
-- A folder that is not a git repository and carries a rack gets the
-  status-line sentence that its rack arrived at rest, and no notice with
-  a click that asks for trust. The git chip's notice is the only one.
+- ~~A folder that is not a git repository and carries a rack gets a
+  status-line sentence and no notice with a click that asks for trust.~~
+  **Closed by 3.24.30**: there was a notice, and only where switches had been
+  left off; a rack whose cables alone wait has one too.
 
 **Seen and not seen.**
 - After the fix the three hostile fixtures left no marker in the
@@ -1526,7 +1549,7 @@ after shutdown). Found and deliberately left, none of them reachable with
   What the platform's client does with it at shutdown was not walked.
 
 ### 140. The project templates: moved to the current lines on 2026-11-13, and what the move did not prove
-Status: closed v3.23.5, remainder open [proof] A stale Node gets an Angular language server four majors behind, and nothing says so.
+Status: closed v3.23.5, remainder open [proof] PHPUnit stays at 11 in the PHP starter, because 13 needs a newer PHP than the starter asks for.
 
 What was measured, and on what, is in
 [tech-debt-closed.md](tech-debt-closed.md) under this number. **Closed by
@@ -1541,7 +1564,9 @@ left:
   server as the catalogue says, misspells a member in `app.component.html`
   and finds the word underlined, with Angular's own reason in the margin, on
   Windows and Linux every night.
-- **A stale Node gets an Angular language server four majors behind.** On Node
+- ~~**A stale Node gets an Angular language server four majors behind**, and
+  nothing says so.~~ **Said since 3.24.30**, once for a project, with what makes
+  it newer (`LanguageServerHealth.reportOldAngular`). What was measured: on Node
   22.9.0 with npm 11.21.2 the same catalog install wrote
   `@angular/language-server ^18.1.2` and `@angular/language-service
   ^19.2.25` into the project: npm picks the newest version whose `engines`

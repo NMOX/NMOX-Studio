@@ -98,6 +98,39 @@ class OpenProjectsBridgeTest {
     }
 
     @Test
+    @DisplayName("a folder that was opened is on its way until the platform has it, and what waits for it runs after that")
+    void onItsWayUntilThePlatformHasIt(@TempDir Path a, @TempDir Path b) throws Exception {
+        RackService service = new RackService();
+        service.switchConfirmer = message -> true;
+        java.util.concurrent.CountDownLatch opening = new java.util.concurrent.CountDownLatch(1);
+        List<String> order = new CopyOnWriteArrayList<>();
+        service.bridgeHook = dir -> {
+            try {
+                opening.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            order.add("main " + dir.getName() + (service.opensAnother(new File("elsewhere")) ? " of an opening that goes on" : ""));
+        };
+        assertThat(service.opensAnother(a.toFile())).as("nothing was opened").isFalse();
+
+        service.openProject(a.toFile());
+        service.openProject(b.toFile());
+        assertThat(service.opensAnother(a.toFile())).as("the one before").isTrue();
+        assertThat(service.opensAnother(b.toFile())).as("the one that is opened").isFalse();
+        service.onceOpened(() -> order.add("pressed"));
+        opening.countDown();
+        service.awaitBridgeIdle();
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+
+        assertThat(order).containsExactly(
+                "main " + a.toFile().getName() + " of an opening that goes on",
+                "main " + b.toFile().getName() + " of an opening that goes on", "pressed");
+        assertThat(service.opensAnother(a.toFile())).as("nothing is on its way any more").isFalse();
+        service.getRack().shutdown();
+    }
+
+    @Test
     @DisplayName("(b) passive aims never invoke the bridge; the next explicit aim still does")
     void passiveAimsNeverTouchThePlatform(@TempDir Path a, @TempDir Path b) {
         RackService service = new RackService();

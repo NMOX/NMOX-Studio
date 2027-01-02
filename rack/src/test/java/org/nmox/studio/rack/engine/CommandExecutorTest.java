@@ -60,6 +60,25 @@ class CommandExecutorTest {
     }
 
     @Test
+    @DisplayName("python is the project's own: the .venv of a trusted folder is what is started")
+    void pythonOfTheProject(@org.junit.jupiter.api.io.TempDir java.nio.file.Path work) throws Exception {
+        boolean windows = org.openide.util.Utilities.isWindows();
+        java.nio.file.Path home = java.nio.file.Files.createDirectories(work.resolve(".venv"));
+        java.nio.file.Files.writeString(home.resolve("pyvenv.cfg"), "home = nowhere\n");
+        // no program at all, so that it cannot run and the refusal names it
+        java.nio.file.Path own = java.nio.file.Files.createDirectories(home.resolve(windows ? "Scripts" : "bin"))
+                .resolve(windows ? "python.exe" : "python3");
+        java.nio.file.Files.writeString(own, "nothing");
+        org.nmox.studio.core.trust.TrustRule.clearForTest(); // or the blanket grant of the tests is what is proven
+        assertThat(org.nmox.studio.core.trust.TrustRule.trust(work.toFile())).isTrue();
+        List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<Integer> exits = new java.util.concurrent.CopyOnWriteArrayList<>();
+        CommandExecutor.run("own-python", work.toFile(), Map.of(), List.of("python3", "-c", "1"), lines::add, exits::add);
+        assertThat(exits).containsExactly(-1);
+        assertThat(lines).singleElement().asString().containsIgnoringCase(own.toString());
+    }
+
+    @Test
     @DisplayName("Children must get the non-interactive guard environment")
     void shouldInjectGuardEnvironment() throws Exception {
         CountDownLatch done = new CountDownLatch(1);

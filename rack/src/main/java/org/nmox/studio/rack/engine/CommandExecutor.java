@@ -3,6 +3,7 @@ package org.nmox.studio.rack.engine;
 import org.nmox.studio.core.util.Threads;
 import org.nmox.studio.core.process.PlainServer;
 import org.nmox.studio.core.process.ProcessSupport;
+import org.nmox.studio.core.process.ProjectPython;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -162,8 +163,9 @@ public final class CommandExecutor {
      * ({@code ${input:token}}). {@code shown} null means the argv itself.
      */
     public static Handle run(String tabName, File dir, Map<String, String> env,
-            List<String> command, String shown, Consumer<String> onLine, IntConsumer onExit) {
+            List<String> asked, String shown, Consumer<String> onLine, IntConsumer onExit) {
 
+        List<String> command = ProjectPython.inPlaceOf(asked, dir);
         String header = "$ " + (shown == null ? String.join(" ", command) : shown);
         InputOutput io = getIO(tabName);
         OutputWriter out = io == null ? null : io.getOut();

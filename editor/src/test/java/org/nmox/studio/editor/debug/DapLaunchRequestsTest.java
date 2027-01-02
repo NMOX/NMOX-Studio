@@ -3,11 +3,15 @@ package org.nmox.studio.editor.debug;
 import java.io.File;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.nmox.studio.core.trust.TrustRule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -126,5 +130,22 @@ class DapLaunchRequestsTest {
             closed.close();
             assertThat(DapDebugAction.answeringAddress("localhost", port)).as("nobody listening").isNull();
         }
+    }
+
+    @Test
+    @DisplayName("a Python program is debugged on its project's environment, looked for where it starts and then in the project's folder")
+    void pythonOfTheProject(@TempDir Path work) throws Exception {
+        Path project = Files.createDirectories(work.resolve("shop"));
+        Path deep = Files.createDirectories(project.resolve("src/app/cli"));
+        assertThat(DapDebugAction.ownPython(deep.toFile(), project.toFile())).isNull();
+        Path home = Files.createDirectories(project.resolve(".venv"));
+        Files.writeString(home.resolve("pyvenv.cfg"), "home = /usr/bin\n");
+        Path python = Files.createDirectories(home.resolve(File.separatorChar == '\\' ? "Scripts" : "bin"))
+                .resolve(File.separatorChar == '\\' ? "python.exe" : "python3");
+        Files.writeString(python, "");
+        assertThat(DapDebugAction.ownPython(deep.toFile(), project.toFile())).as("not a trusted folder").isNull();
+        assertThat(TrustRule.trust(project.toFile())).isTrue();
+        assertThat(DapDebugAction.ownPython(deep.toFile(), project.toFile())).isEqualTo(python.toString());
+        assertThat(DapDebugAction.ownPython(deep.toFile(), null)).isNull();
     }
 }

@@ -36,12 +36,15 @@ final class WebProjectActionProvider implements ActionProvider {
      * take it — then the platform's row and the toolbar's bug button stay
      * disabled, as they were for every web project before.
      */
-    private File debugMainEntry(org.nmox.studio.core.spi.DebugLauncher launcher) {
+    File debugMainEntry(org.nmox.studio.core.spi.DebugLauncher launcher) {
         File dir = FileUtil.toFile(project.getProjectDirectory());
         if (launcher == null || dir == null) {
             return null;
         }
         File entry = DebugEntries.mainEntry(dir, kindCache.get(dir, System.currentTimeMillis()));
+        if (entry == null && kindCache.all(dir, System.currentTimeMillis()).containsKey(ProjectKind.NODE)) {
+            entry = DebugEntries.mainEntry(dir, ProjectKind.NODE); // the part of it that has one, as Run does
+        }
         return entry != null && launcher.supports(entry) ? entry : null;
     }
 
@@ -182,9 +185,10 @@ final class WebProjectActionProvider implements ActionProvider {
             return null;
         }
         return switch (kindCache.get(dir, System.currentTimeMillis())) {
-            case NODE -> NO_SCRIPT;
+            case NODE, BUN -> NO_SCRIPT;
             case PYTHON -> "WebProjectActionProvider_noPythonFile";
             case PHP -> "WebProjectActionProvider_noPhpPage";
+            case GO -> "WebProjectActionProvider_noGoProgram";
             default -> null;
         };
     }
@@ -205,6 +209,9 @@ final class WebProjectActionProvider implements ActionProvider {
             }
             return;
         }
+        if (waitsForTheFolderJustOpened(command, dir)) {
+            return;
+        }
         if (COMMAND_DEBUG.equals(command)) {
             // same door, the project's entry instead of the selection
             org.nmox.studio.core.spi.DebugLauncher launcher = debugLauncher.get();
@@ -215,7 +222,107 @@ final class WebProjectActionProvider implements ActionProvider {
             return;
         }
         Start start = startOf(command);
-        String why = start == null ? saysWhyItDoesNotRun(command) : null;
+        if (start == null && dir != null && COMMAND_RUN.equals(command) && org.nmox.studio.rack.devices.Workspaces.isOne(dir)) {
+            // the folder has packages and no script of its own: one of them is what runs
+            if (choosing) {
+                return; // pressed twice: the question is on its way, or open
+            }
+            choosing = true;
+            RUN_RP.post(() -> {
+                List<Start> packages;
+                try {
+                    packages = WhichPackage.runnable(dir);
+                } catch (RuntimeException | Error broken) {
+                    java.awt.EventQueue.invokeLater(() -> choosing = false);
+                    throw broken;
+                }
+                java.awt.EventQueue.invokeLater(() -> {
+                    try {
+                        Start one = packages.isEmpty() ? null : whichPackage.apply(dir, packages);
+                        if (one != null) {
+                            go(command, context, dir, one);
+                        } else if (packages.isEmpty()) {
+                            sayWhy(command);
+                        }
+                    } finally {
+                        choosing = false;
+                    }
+                });
+            });
+            return;
+        }
+        if (start == null && sayWhy(command)) {
+            return;
+        }
+        go(command, context, dir, start);
+    }
+
+    /** What was opened last. A seam, as the main project is: the tests of this module have no platform that opens one. */
+    interface Opening {
+
+        boolean another(File project);
+
+        void then(Runnable pressed);
+
+        ActionProvider main();
+    }
+
+    static volatile Opening opening = new Opening() {
+        @Override
+        public boolean another(File project) {
+            return org.nmox.studio.rack.service.RackService.getDefault().opensAnother(project);
+        }
+
+        @Override
+        public void then(Runnable pressed) {
+            org.nmox.studio.rack.service.RackService.getDefault().onceOpened(pressed);
+        }
+
+        @Override
+        public ActionProvider main() {
+            org.netbeans.api.project.Project main = org.netbeans.api.project.ui.OpenProjects.getDefault().getMainProject();
+            return main == null ? null : main.getLookup().lookup(ActionProvider.class);
+        }
+    };
+
+    /** A press waits already; the second of two presses is the same one. Event thread. */
+    private static boolean pressed;
+
+    /**
+     * The toolbar goes on belonging to the project before until the platform
+     * has opened the new one. A press in between is about the folder that is
+     * in the window, so it is kept and goes to that one when it is there.
+     */
+    private static boolean waitsForTheFolderJustOpened(String command, File dir) {
+        if (!opening.another(dir)) {
+            return false;
+        }
+        if (!pressed) {
+            pressed = true;
+            opening.then(() -> {
+                pressed = false;
+                ActionProvider main = opening.main();
+                if (main != null && main.isActionEnabled(command, Lookup.EMPTY)) {
+                    main.invokeAction(command, Lookup.EMPTY);
+                }
+            });
+        }
+        return true;
+    }
+
+    /** Whether the question which package is asked, or on its way. */
+    private volatile boolean choosing;
+
+    boolean choosing() {
+        return choosing;
+    }
+
+    /** A seam: the question is a dialog. */
+    static volatile java.util.function.BiFunction<File, List<Start>, Start> whichPackage = WhichPackage::ask;
+
+    /** Says why nothing starts, where there is something to say. */
+    private boolean sayWhy(String command) {
+        String why = saysWhyItDoesNotRun(command);
         if (why != null) {
             noRunScriptStatus.accept(org.openide.util.NbBundle.getMessage(WebProjectActionProvider.class, why));
             org.openide.windows.TopComponent explorer = !NO_SCRIPT.equals(why) ? null
@@ -224,8 +331,11 @@ final class WebProjectActionProvider implements ActionProvider {
                 explorer.open();
                 explorer.requestActive();
             }
-            return;
         }
+        return why != null;
+    }
+
+    private void go(String command, Lookup context, File dir, Start start) {
         if (dir == null || start == null) {
             return;
         }
@@ -403,6 +513,8 @@ final class WebProjectActionProvider implements ActionProvider {
         private volatile long at;
         private volatile File folder;
         private volatile long folderAt;
+        private volatile java.util.Map<ProjectKind, File> all;
+        private volatile long allAt;
 
         KindCache(long ttlMs, java.util.function.Function<File, ProjectKind> detector) {
             this.ttlMs = ttlMs;
@@ -417,6 +529,18 @@ final class WebProjectActionProvider implements ActionProvider {
                 at = now;
             }
             return k;
+        }
+
+        /** Every kind with its folder, looked for as often as the kind. */
+        java.util.Map<ProjectKind, File> all(File dir, long now) {
+            get(dir, now);
+            java.util.Map<ProjectKind, File> found = all;
+            if (found == null || allAt != at) {
+                allAt = at;
+                found = ProjectInspector.detectKinds(dir);
+                all = found;
+            }
+            return found;
         }
 
         /** Where that kind's manifest lies, looked for as often as the kind: it may be one folder down. */
@@ -436,13 +560,26 @@ final class WebProjectActionProvider implements ActionProvider {
     record Start(File at, List<String> command) {
     }
 
-    private Start startOf(String command) {
+    Start startOf(String command) {
         File dir = FileUtil.toFile(project.getProjectDirectory());
         if (dir == null) {
             return null;
         }
         long now = System.currentTimeMillis();
-        return startOf(dir, kindCache.folder(dir, now), kindCache.get(dir, now), command);
+        ProjectKind kind = kindCache.get(dir, now);
+        Start start = startOf(dir, kindCache.folder(dir, now), kind, command);
+        if (start != null) {
+            return start;
+        }
+        // the project is the one whose manifest is in place, and what there is to see may be a part of it: frontend/
+        for (ProjectKind page : List.of(ProjectKind.BUN, ProjectKind.DENO, ProjectKind.NODE)) {
+            File at = kindCache.all(dir, now).get(page);
+            start = at == null || page == kind ? null : startOf(dir, at, page, command);
+            if (start != null) {
+                return start;
+            }
+        }
+        return null;
     }
 
     /**

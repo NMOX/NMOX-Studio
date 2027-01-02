@@ -71,6 +71,8 @@ final class App implements AutoCloseable {
         this.out = out;
         this.journal = journal;
         Path home = Files.createDirectories(work.resolve("home"));
+        // every Windows home has one, and without it Java's file chooser ends in an exception before it opens
+        Files.createDirectories(home.resolve("Desktop"));
         Path userDir = Files.createDirectories(work.resolve("userdir"));
         // the page a Run serves is fetched by the journey; no browser of any kind is opened for it
         Path preferences = userDir.resolve("config/Preferences/org/nmox/NMOX/Studio/rack.properties");
@@ -119,6 +121,7 @@ final class App implements AutoCloseable {
         socket = server.accept();
         socket.setSoTimeout(120_000);
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+        journal.whereItStands(() -> ask("stands"));
         toApp = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
         pid = Long.parseLong(ask("pid").get(0));
     }

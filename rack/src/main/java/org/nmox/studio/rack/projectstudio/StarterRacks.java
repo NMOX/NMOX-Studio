@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import org.json.JSONObject;
 import org.nmox.studio.rack.devices.DeviceType;
 import org.nmox.studio.rack.devices.ProjectInspector;
+import org.nmox.studio.rack.devices.RunEntry;
 import org.nmox.studio.rack.devices.ScriptEntry;
 import org.nmox.studio.rack.devices.ProjectInspector.ProjectKind;
 import org.nmox.studio.rack.model.Port;
@@ -75,11 +76,12 @@ public final class StarterRacks {
     /**
      * Starter ids whose wiring is DERIVED from the folder rather than fixed, so
      * they cannot be listed by {@link #all()} or re-used as a preset: the script
-     * starter's one device carries the folder's own file name. Declared here so
+     * starter's one device carries the folder's own file name, and a
+     * framework's rack has the one console that is for it. Declared here so
      * {@code StarterRacksTest}'s law — every starter handed out is listed, a
      * preset, or derived, exactly one — stays enumerable.
      */
-    static final Set<String> DERIVED = Set.of(SCRIPT);
+    static final Set<String> DERIVED = Set.of(SCRIPT, "framework");
 
     /**
      * Run / debug / test on a save loop, for any toolchain IGNITION, INSPECTOR
@@ -119,8 +121,11 @@ public final class StarterRacks {
     };
 
     /** Angular: HALO serves and opens SCOPE, CRATE installs, VERITAS re-runs on save. */
-    static final Consumer<Rack> ANGULAR = rack -> {
-        RackDevice halo = add(rack, DeviceType.ANGULAR, Map.of("prod", "true"));
+    static final Consumer<Rack> ANGULAR = rack -> served(rack, DeviceType.ANGULAR, Map.of("prod", "true"));
+
+    /** A framework's own console serves and opens SCOPE, CRATE installs, VERITAS re-runs on save. */
+    private static void served(Rack rack, DeviceType framework, Map<String, String> dials) {
+        RackDevice halo = add(rack, framework, dials);
         RackDevice deps = add(rack, DeviceType.PACKAGE_MANAGER, null);
         RackDevice reflex = add(rack, DeviceType.REFLEX, Map.of("armed", "false", "filter", "1"));
         RackDevice test = add(rack, DeviceType.TEST, null);
@@ -131,7 +136,7 @@ public final class StarterRacks {
         wire(rack, reflex.getPort("changed"), test.getPort("run"));
         wire(rack, test.getPort("out"), console.getPort("in"));
         wire(rack, halo.getPort("out"), console.getPort("in"));
-    };
+    }
 
     /** A Node HTTP service: the dev server's READY pings its own health route. */
     static final Consumer<Rack> EXPRESS = rack -> {
@@ -256,7 +261,12 @@ public final class StarterRacks {
 
     /** The starter for the project at {@code projectDir}, or empty for a kind in {@link #BARE}. */
     public static Optional<Starter> forProject(File projectDir) {
-        return forKind(ProjectInspector.detectKind(projectDir), projectDir);
+        var kinds = ProjectInspector.detectKinds(projectDir);
+        ProjectKind first = ProjectInspector.detectKind(projectDir);
+        // what there is to see may be a part of the project: Run starts that too where the project's own language has nothing
+        boolean itsPage = kinds.containsKey(ProjectKind.NODE) && kinds.containsKey(first)
+                && !RunEntry.isThere(kinds.get(first), first);
+        return forKind(itsPage ? ProjectKind.NODE : first, projectDir);
     }
 
     /**
@@ -299,13 +309,25 @@ public final class StarterRacks {
     }
 
     /**
-     * A Node project is one of four things, read from what it declares:
-     * Angular by its {@code angular.json}, a Vite site by the dependency, an
+     * A Node project is one of five things, read from what it declares:
+     * Angular by its {@code angular.json}, a framework that has a console of
+     * its own here by the dependency (before Vite, which some of them bring
+     * along), a Vite site by the dependency, an
      * HTTP service by its framework, else a package with scripts.
      */
     private static Starter nodeStarter(File projectDir) {
         if (ProjectInspector.hasAngular(projectDir)) {
             return new Starter("angular", ANGULAR);
+        }
+        String framework = ProjectInspector.firstDependency(projectDir, "next", "nuxt", "astro", "@sveltejs/kit");
+        if (framework != null) {
+            DeviceType console = switch (framework) {
+                case "next" -> DeviceType.NEXTJS;
+                case "nuxt" -> DeviceType.NUXT;
+                case "astro" -> DeviceType.ASTRO;
+                default -> DeviceType.SVELTEKIT;
+            };
+            return new Starter("framework", rack -> served(rack, console, null));
         }
         if (ProjectInspector.firstDependency(projectDir, "vite") != null) {
             return new Starter("vite", VITE);

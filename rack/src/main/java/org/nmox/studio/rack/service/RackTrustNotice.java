@@ -48,6 +48,10 @@ import org.openide.util.NbBundle;
     "RackTrustNotice_title=This folder\u2019s rack is waiting for a trusted workspace",
     "# {0} = the folder's name, {1} = how many switches were saved on and are off now",
     "RackTrustNotice_detail=Nothing is started in {0} until it is trusted: switches in its rack are left off ({1}) and its devices do not check versions. Click to decide.",
+    "# {0} = the folder's name; the rack has cables and no switch that was saved on (3.24.30)",
+    "RackTrustNotice_detailCables=Nothing is started in {0} until it is trusted, and the cables in its rack carry nothing. Click to decide.",
+    "# {0} = the folder's name, {1} = the languages whose servers wait, as the Language Servers window names them, comma-separated",
+    "RackTrustNotice_detailCablesBoth=Nothing is started in {0} until it is trusted: the cables in its rack carry nothing, its devices do not check versions, and there is no hover, completion or go-to-definition for {1}, whose language servers run the project\u2019s code. Click to decide.",
     "# {0} = the folder's name, {1} = how many switches are off, {2} = the languages whose servers wait, as the Language Servers window names them, comma-separated",
     "RackTrustNotice_detailBoth=Nothing is started in {0} until it is trusted: switches in its rack are left off ({1}), its devices do not check versions, and there is no hover, completion or go-to-definition for {2}, whose language servers run the project\u2019s code. Click to decide."
 })
@@ -125,14 +129,14 @@ final class RackTrustNotice {
     /**
      * Shows the notice for {@code folder} if it is owed one.
      *
-     * @param switchesOff how many switches the mount left off; none, and nothing arrived at rest
+     * @param switchesOff how many switches the mount left off; none where it is the cables that carry nothing
      * @param trusted the trust store's answer, asked again here because a grant may have landed since the mount
      * @param out shows the notice
      * @param ask the trust question for a folder
      * @return whether a notice was shown
      */
     static boolean announce(File folder, int switchesOff, Predicate<File> trusted, Notice out, Consumer<File> ask) {
-        if (folder == null || switchesOff <= 0 || System.getProperty("nmox.shots.dir") != null) {
+        if (folder == null || System.getProperty("nmox.shots.dir") != null) {
             return false;
         }
         if (trusted.test(folder) || gitNoticeCovers.test(folder)) {
@@ -165,11 +169,16 @@ final class RackTrustNotice {
     static String[] noticeText(File folder, int switchesOff, List<String> intelligence) {
         String name = PlainText.oneLine(PlainText.visible(folder.getName()), 80);
         String off = String.valueOf(switchesOff);
-        return new String[] {Bundle.RackTrustNotice_title(),
-            intelligence.isEmpty()
-                    ? Bundle.RackTrustNotice_detail(name, off)
-                    : Bundle.RackTrustNotice_detailBoth(name, off,
-                            PlainText.oneLine(String.join(", ", intelligence), 160))};
+        String languages = PlainText.oneLine(String.join(", ", intelligence), 160);
+        String detail;
+        if (switchesOff == 0) {
+            detail = intelligence.isEmpty() ? Bundle.RackTrustNotice_detailCables(name)
+                    : Bundle.RackTrustNotice_detailCablesBoth(name, languages);
+        } else {
+            detail = intelligence.isEmpty() ? Bundle.RackTrustNotice_detail(name, off)
+                    : Bundle.RackTrustNotice_detailBoth(name, off, languages);
+        }
+        return new String[] {Bundle.RackTrustNotice_title(), detail};
     }
 
     /**

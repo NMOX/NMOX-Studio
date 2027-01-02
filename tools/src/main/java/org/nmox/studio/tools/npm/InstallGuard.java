@@ -2,6 +2,7 @@ package org.nmox.studio.tools.npm;
 
 import java.io.File;
 import org.nmox.studio.core.spi.LiveRuns;
+import org.nmox.studio.rack.devices.Workspaces;
 
 /**
  * Refuses a run while the project's OWN dependency install is still live
@@ -49,16 +50,25 @@ final class InstallGuard {
      */
     static boolean needsInstall(File projectDir) {
         File pkg = new File(projectDir, "package.json");
-        if (!pkg.isFile() || new File(projectDir, "node_modules").isDirectory()) {
+        if (!pkg.isFile() || isInstalledIn(projectDir)) {
             return false;
         }
         try {
             org.json.JSONObject json = new org.json.JSONObject(
                     org.nmox.studio.core.util.BoundedReads.read(pkg.toPath()));
-            return declares(json, "dependencies") || declares(json, "devDependencies");
+            if (!declares(json, "dependencies") && !declares(json, "devDependencies")) {
+                return false;
+            }
+            File whole = Workspaces.around(projectDir);
+            return whole == null || !isInstalledIn(whole);
         } catch (java.io.IOException | RuntimeException malformed) {
             return false;
         }
+    }
+
+    /** Yarn's Plug'n'Play writes one file and no folder, and a package of a workspace has its packages in the workspace's folder. */
+    private static boolean isInstalledIn(File folder) {
+        return new File(folder, "node_modules").isDirectory() || new File(folder, ".pnp.cjs").isFile();
     }
 
     private static boolean declares(org.json.JSONObject json, String key) {

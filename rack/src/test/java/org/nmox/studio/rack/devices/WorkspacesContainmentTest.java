@@ -52,7 +52,10 @@ class WorkspacesContainmentTest {
         assertThat(Workspaces.staysInside("apps/**")).isTrue();
         for (String bad : new String[] {"../x/*", "a/../../b", "/abs/*", "\\\\server\\x", "C:/x/*", "a\\..\\b"}) {
             assertThat(Workspaces.staysInside(bad)).as(bad).isFalse();
+            assertThat(WorkspaceGlob.of(bad)).as("nothing is looked for by " + bad).isEmpty();
         }
+        assertThat(WorkspaceGlob.of("{..,apps}/web")).as("each spelling is asked").singleElement()
+                .satisfies(one -> assertThat(one.segments()).containsExactly("apps", "web"));
     }
 
     @Test
@@ -77,11 +80,11 @@ class WorkspacesContainmentTest {
     @Test
     @DisplayName("a ** walk does not follow a link (source-pinned: the result cannot show it)")
     void walkFollowsNoLink() throws IOException {
-        String src = Files.readString(Path.of("src/main/java/org/nmox/studio/rack/devices/Workspaces.java"));
+        String src = Files.readString(Path.of("src/main/java/org/nmox/studio/rack/devices/WorkspaceGlob.java"));
         String walk = src.substring(src.indexOf("private static void walk("));
-        assertThat(walk.substring(0, walk.indexOf("walk(child, depth - 1, out)")))
+        assertThat(walk.substring(0, walk.indexOf("walk(child, depth - 1, left, out)")))
                 .contains("if (!Trees.isLink(child.toPath())) {");
-        assertThat(src.substring(0, src.indexOf("walk(base, MAX_DEPTH, dirs)"))).contains("!Trees.isLink(base.toPath())");
+        assertThat(src.substring(0, src.indexOf("walk(folder, Workspaces.MAX_DEPTH, left, found)"))).contains("!Trees.isLink(folder.toPath())");
     }
 
     @Test

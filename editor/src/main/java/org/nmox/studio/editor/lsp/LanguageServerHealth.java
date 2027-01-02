@@ -6,6 +6,7 @@ import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.Icon;
@@ -91,6 +92,49 @@ public final class LanguageServerHealth {
                         StatusDisplayer.getDefault().setStatusText(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_copied", install));
                     }
                 });
+    }
+
+    /**
+     * Angular's server is of the project's own major version, or its
+     * templates stay without a word: npm installs the newest one whose
+     * {@code engines} accept the Node that is there, so an old Node gets a
+     * server several versions behind and nothing says so (ledger 140). Said
+     * once for a project; the server is started all the same.
+     *
+     * @param modules the {@code node_modules} both lie in
+     */
+    static void reportOldAngular(File modules) {
+        String server = versionOf(new File(modules, "@angular/language-server"));
+        String core = versionOf(new File(modules, "@angular/core"));
+        if (major(server) < 0 || major(core) <= major(server) || !REPORTED.add("angular:old:" + modules)) {
+            return;
+        }
+        String install = LanguageServerCatalog.forBinary("ngserver").install();
+        java.util.logging.Logger.getLogger(LanguageServerHealth.class.getName()).info(
+                "Angular " + core + " with language server " + server + "; the installed Node decided that version");
+        if (forgeRun()) {
+            return;
+        }
+        notice.show(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_angularOldTitle"),
+                NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_angularOld", core, server, install), () -> {
+                    Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(install), null);
+                    StatusDisplayer.getDefault().setStatusText(NbBundle.getMessage(LanguageServerHealth.class, "LanguageServerHealth_copied", install));
+                });
+    }
+
+    /** An installed package's own version; digits and dots, or nothing. */
+    private static String versionOf(File installed) {
+        try {
+            String version = new org.json.JSONObject(org.nmox.studio.core.util.BoundedReads.read(
+                    new File(installed, "package.json").toPath())).optString("version", "");
+            return version.matches("\\d{1,5}(\\.\\d{1,5}){0,3}([-+][\\w.]{1,20})?") ? version : "";
+        } catch (java.io.IOException | RuntimeException unreadable) {
+            return "";
+        }
+    }
+
+    private static int major(String version) {
+        return version.isEmpty() ? -1 : Integer.parseInt(version.replaceAll("[.+-].*", ""));
     }
 
     /**

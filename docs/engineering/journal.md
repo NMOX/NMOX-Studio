@@ -20,6 +20,35 @@ in the middle described v1.318.0; the plan replaces them, and they can be
 read with `git show v3.23.1:docs/engineering/plan.md`. Only their dated
 lessons are here, under 2026-07-13.
 
+## 2027-01-02: v3.24.30
+
+Package F4 of the developer-experience plan.
+
+1. **The order of an enum was a decision nobody had made.** Which language a
+   folder is came from the order in which the kinds were written down, with
+   Node first. A Django site with a frontend was a Node project for that reason
+   alone. Where the manifest lies says more than its name.
+2. **The refusal was right about the folder and wrong about the project.** "Not
+   installed" looked for a folder called `node_modules`. Yarn writes a file, and a
+   workspace has the folder higher up. A check that blames the person's project
+   asks first how else the same thing can be true.
+3. **A door that is there is not a door everybody passes.** The ledger said that
+   nothing asks for trust in a folder without git. Something did, for racks with
+   a switch left on. Read the condition before building the second one.
+4. **"Comes first now" was true of one language.** The rule moved Node behind
+   the others and left the others among themselves as they were, so a Django
+   site with a small Rust folder was a Rust project. The review read the
+   sentence in the changelog and tried it with other names. A rule that is
+   written as a list of exceptions is tried with a pair that is not on it.
+5. **A pattern over a clone's file is a place where somebody else decides how
+   long the window stands still.** `\S*?([^/\s]+)` took two and a half minutes for
+   a line of 80,000 letters. Cut the line at its blanks and slashes instead.
+6. **One red journey in six was the product's.** On a Windows runner Run started
+   the project before, because the platform opens a folder behind the window and
+   the journey pressed in between. A journey that fails says now which windows
+   are open and where each thread stands, and two threads called "Run, site"
+   were the whole answer. A longer wait would have hidden it.
+
 ## 2027-01-01: v3.24.29
 
 Packages F1, F2, F3 and F5 of the developer-experience plan.
